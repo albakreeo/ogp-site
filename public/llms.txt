@@ -31,11 +31,18 @@ Key facts:
 
 - [Homepage, Arabic](https://www.ogpdigital.com/): services, results, process, growth simulator and the free audit form.
 - [Homepage, English](https://www.ogpdigital.com/en): the same content in English.
+- [Services](https://www.ogpdigital.com/services) ([English](https://www.ogpdigital.com/en/services)): one page per service: paid-ads, tracking-analytics, seo, cro, web-ecommerce, mobile-apps, landing-pages, retargeting (e.g. https://www.ogpdigital.com/en/services/paid-ads).
+- [Case studies](https://www.ogpdigital.com/work) ([English](https://www.ogpdigital.com/en/work)): tania-water, ghiras-alakhlaq, drive-7, daleel-store (e.g. https://www.ogpdigital.com/en/work/tania-water).
+- [Industries](https://www.ogpdigital.com/industries) ([English](https://www.ogpdigital.com/en/industries)): ecommerce, mobile-apps, education, services.
+- [Methodology](https://www.ogpdigital.com/process) ([English](https://www.ogpdigital.com/en/process)): how work starts, the growth cycle and what reports include.
+- [About](https://www.ogpdigital.com/about) ([English](https://www.ogpdigital.com/en/about)): company, founder, partnerships.
+- [FAQ](https://www.ogpdigital.com/faq) ([English](https://www.ogpdigital.com/en/faq)): pricing, timing, reports, contracts, minimum budget, measurement.
+- [Free audit](https://www.ogpdigital.com/free-audit) ([English](https://www.ogpdigital.com/en/free-audit))
 - [Privacy policy, Arabic](https://www.ogpdigital.com/privacy)
 - [Privacy policy, English](https://www.ogpdigital.com/en/privacy)
 
 ## Contact
 
-- Free audit request: https://www.ogpdigital.com/#contact
+- Free audit request: https://www.ogpdigital.com/free-audit
 - Phone and WhatsApp: +966 57 929 4514
 - Email: info@ogpdigital.com

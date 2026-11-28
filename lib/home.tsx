@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import Script from "next/script";
 import "@/app/site.css";
 import { applyContent } from "./content";
 import { getSettings } from "./settings";
 import { buildMetadata } from "./seo";
 import { localize, type Lang } from "./localize";
+import { JsonLd } from "./schema";
+import { Frame } from "./site/ui";
+import { homeFaqSchema, homeSections } from "./site/home-sections";
 
 const html = fs.readFileSync(path.join(process.cwd(), "app", "body.html"), "utf8");
 
@@ -14,11 +16,11 @@ const html = fs.readFileSync(path.join(process.cwd(), "app", "body.html"), "utf8
 export const homeMetadata = async (lang: Lang) => buildMetadata(await getSettings(), lang);
 
 export async function HomePage({ lang }: { lang: Lang }) {
-  const content = localize(applyContent(html, await getSettings()), lang);
+  const content = homeSections(localize(applyContent(html, await getSettings()), lang), lang);
   return (
-    <>
-      <div dangerouslySetInnerHTML={{ __html: content }} />
-      <Script src="/site.js" strategy="afterInteractive" />
-    </>
+    <Frame lang={lang} path="/">
+      <JsonLd data={homeFaqSchema(lang)} />
+      <div className="main-box" dangerouslySetInnerHTML={{ __html: content }} />
+    </Frame>
   );
 }

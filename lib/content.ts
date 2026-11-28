@@ -12,7 +12,6 @@ export const CONTENT_FIELDS = [
   { key: "process_h2", label: "Process heading", group: "Section headings (H2)", long: false },
   { key: "results_h2", label: "Results heading", group: "Section headings (H2)", long: false },
   { key: "why_h2", label: "Why OGP heading", group: "Section headings (H2)", long: false },
-  { key: "start_h2", label: "How to get started heading", group: "Section headings (H2)", long: false },
   { key: "contact_h2", label: "Contact heading", group: "Contact", long: false },
   { key: "contact_lead", label: "Text under the contact heading", group: "Contact", long: true },
 ] as const;

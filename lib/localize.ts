@@ -74,13 +74,10 @@ export function localize(bilingual: string, lang: Lang): string {
   const other: Lang = lang === "ar" ? "en" : "ar";
   let html = dropLanguage(bilingual, other);
   html = html
-    .replace('<div dir="rtl" id="app" lang="ar">', `<div dir="${lang === "ar" ? "rtl" : "ltr"}" id="app" lang="${lang}">`)
     .replace(/<option data-ar="([^"]*)" data-en="([^"]*)"([^>]*)>[^<]*<\/option>/g, (_m, ar: string, en: string, rest: string) =>
       `<option${rest}>${lang === "ar" ? ar : en}</option>`,
     )
-    .replaceAll("{{alt_href}}", homePath(other))
-    .replaceAll("{{alt_lang}}", other)
-    .replaceAll("{{year}}", String(new Date().getFullYear()))
-    .replaceAll('href="/privacy"', `href="${privacyPath(lang)}"`);
+    // Internal links are written for Arabic (/services); English pages live under /en.
+    .replace(/href="\/(?!en\b|_next\/|img\/|api\/)([a-z][^"]*)"/g, (_m, rest: string) => `href="${lang === "ar" ? "/" : "/en/"}${rest}"`);
   return optimizeImages(html);
 }
