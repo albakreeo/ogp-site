@@ -8,7 +8,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const L = (lang: Lang, en: string, ar: string) => esc(lang === "ar" ? ar : en);
 
 function heroPanel(lang: Lang) {
-  const rows = CASES.slice(0, 3)
+  const rows = CASES
     .map(
       (c) =>
         `<li><a href="${to(lang, `/work/${c.slug}`)}"><b><bdi dir="ltr">${esc(c.big)}</bdi></b><span><span class="hp-who">${esc(c.client[lang])}</span><span class="hp-m">${esc(c.metric[lang])}</span></span></a></li>`,

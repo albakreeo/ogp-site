@@ -130,12 +130,23 @@
     })(t0);
   }
   if (v && c && a2 && b && revEl) {
+  /* number fields beside the sliders: typing a value moves the slider; the slider updates the field unless it is being typed in */
+  function setNum(id, val) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = val; }
+  document.querySelectorAll('input.num[data-for]').forEach(function (n) {
+    n.addEventListener('input', function () {
+      var r = document.getElementById(n.getAttribute('data-for')), x = parseFloat(n.value);
+      if (!r || isNaN(x)) return;
+      r.value = Math.min(+r.max, Math.max(+r.min, x));
+      r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));
+    });
+    n.addEventListener('blur', calc);
+  });
   function calc() {
     var vv = +v.value, cc = +c.value, aa = +a2.value;
     var base = vv * cc / 100 * aa, on = b.checked;
-    document.getElementById('vOut').textContent = fmt(vv);
-    document.getElementById('cOut').textContent = cc.toFixed(1) + '%';
-    document.getElementById('aOut').textContent = fmt(aa);
+    setNum('vOut', vv);
+    setNum('cOut', +cc.toFixed(1));
+    setNum('aOut', aa);
     showRev(on ? base * 1.331 : base);
     document.getElementById('gain').hidden = !on;
     document.getElementById('was').textContent = on ? '(' + fmt(base) + ')' : '';
@@ -153,7 +164,7 @@
 
   /* lead form: sends the request to /api/lead (email) */
   var leadForm = document.getElementById('lead');
-  leadForm.addEventListener('submit', function (e) {
+  if (leadForm) leadForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var statusEl = document.getElementById('status');
     var btn = leadForm.querySelector('button[type="submit"]');

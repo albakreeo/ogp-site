@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import "@/lib/privacy.css";
+import "@/app/site.css";
 import { archivo, kufi, plexArabic } from "@/lib/fonts";
 import { icons } from "@/lib/shell";
+import { Frame } from "@/lib/site/ui";
 
 export const metadata: Metadata = {
   title: "الصفحة غير موجودة | OGP",
@@ -12,42 +13,39 @@ export const metadata: Metadata = {
 
 const links = [
   { href: "/", label: "الصفحة الرئيسية" },
-  { href: "/#services", label: "خدماتنا" },
-  { href: "/#results", label: "النتائج" },
-  { href: "/#contact", label: "اطلب تحليلك المجاني" },
+  { href: "/services", label: "خدماتنا" },
+  { href: "/work", label: "أعمالنا ونتائج عملائنا" },
+  { href: "/free-audit", label: "اطلب تحليلك المجاني" },
 ];
 
 export default function GlobalNotFound() {
   return (
     <html lang="ar" dir="rtl" className={`${archivo.variable} ${plexArabic.variable} ${kufi.variable}`}>
       <body>
-        <div className="pv" dir="rtl">
-          <header className="pv-top">
-            <div className="pv-bar">
-              <a className="home" href="/">OGP</a>
-              <nav className="pv-langs" aria-label="Language">
-                <a href="/en" hrefLang="en" lang="en">English</a>
-              </nav>
-            </div>
-          </header>
-          <main className="pv-main nf">
-            <div className="pv-doc">
-              <p className="upd">خطأ 404</p>
-              <h1>عذراً، لم نجد هذه الصفحة</h1>
-              <p>ربما تغيّر الرابط أو حُذفت الصفحة. هذه بعض الصفحات التي قد تفيدك:</p>
-              <ul className="nf-links">
-                {links.map((l) => (
-                  <li key={l.href}>
-                    <a href={l.href}>{l.label}</a>
-                  </li>
-                ))}
-              </ul>
-              <p lang="en" dir="ltr" className="nf-en">
-                Page not found. <a href="/en">Go to the English site</a>.
-              </p>
-            </div>
+        <Frame lang="ar" path="/">
+          <main id="top">
+            <section className="phero nf" id="hero">
+              <div className="amb" />
+              <div className="dots" />
+              <div className="spot" />
+              <div className="wrap">
+                <span className="eyebrow">خطأ 404</span>
+                <h1>عذراً، لم نجد هذه الصفحة</h1>
+                <p className="sub">ربما تغيّر الرابط أو حُذفت الصفحة. هذه بعض الصفحات التي قد تفيدك:</p>
+                <ul className="chips">
+                  {links.map((l) => (
+                    <li key={l.href}>
+                      <a href={l.href}>{l.label}</a>
+                    </li>
+                  ))}
+                </ul>
+                <p className="sub" dir="ltr" lang="en">
+                  Page not found. <a href="/en">Go to the English site</a>.
+                </p>
+              </div>
+            </section>
           </main>
-        </div>
+        </Frame>
       </body>
     </html>
   );
