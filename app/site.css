@@ -62,10 +62,10 @@
 
   /* hero with cursor light */
   .hero { position: relative; overflow: hidden; --x: 50%; --y: 30%; text-align: center; border-bottom: 1px solid var(--line); }
-  .hero .amb { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% -10%, var(--green-deep) 0%, rgba(10, 31, 22, 0) 62%); pointer-events: none; }
-  .hero .dots { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(190, 255, 220, .55) 1px, transparent 1.6px); background-size: 24px 24px;
+  .hero .amb, .phero .amb { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% -10%, var(--green-deep) 0%, rgba(10, 31, 22, 0) 62%); pointer-events: none; }
+  .hero .dots, .phero .dots { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(190, 255, 220, .55) 1px, transparent 1.6px); background-size: 24px 24px;
     -webkit-mask-image: radial-gradient(300px circle at var(--x) var(--y), #000 0%, transparent 100%); mask-image: radial-gradient(300px circle at var(--x) var(--y), #000 0%, transparent 100%); }
-  .hero .spot { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(580px circle at var(--x) var(--y), rgba(54, 176, 110, .5) 0%, rgba(20, 100, 64, .22) 38%, rgba(6, 17, 12, 0) 70%); }
+  .hero .spot, .phero .spot { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(580px circle at var(--x) var(--y), rgba(54, 176, 110, .5) 0%, rgba(20, 100, 64, .22) 38%, rgba(6, 17, 12, 0) 70%); }
   .hero .in { position: relative; z-index: 2; display: grid; gap: 22px; justify-items: center; padding-block: 88px 36px; }
   .eyebrow { font: 600 12px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--green); }
   .hero h1 { font-size: clamp(36px, 6.4vw, 70px); font-weight: 800; line-height: 1.04; letter-spacing: -.02em; max-width: 17ch; }
@@ -194,7 +194,7 @@
   @keyframes swap { from { opacity: .55; filter: blur(3px); } to { opacity: 1; filter: blur(0); } }
   @keyframes pop-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: no-preference) {
-    .hero .amb, .hero .dots, .hero .spot { animation: fade-in 1.4s ease-out both; }
+    .hero .amb, .hero .dots, .hero .spot, .phero .amb, .phero .dots, .phero .spot { animation: fade-in 1.4s ease-out both; }
     .hero .eyebrow { animation: rise .7s var(--ease-out) .05s both; }
     .hero h1 { animation: rise-focus .8s var(--ease-out) .12s both; }
     .hero .sub { animation: rise .7s var(--ease-out) .28s both; }
@@ -493,7 +493,9 @@ footer .cr-number { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .phero h1 { max-width: 22ch; font-size: clamp(30px, 4.8vw, 52px); font-weight: 800; line-height: 1.1; letter-spacing: -.015em; }
 #app[lang="ar"] .phero h1 { line-height: 1.35; letter-spacing: 0; }
 .phero .sub { max-width: 62ch; color: var(--muted); font-size: 18px; }
-.phero .cta { margin-top: 8px; }
+.phero { --x: 50%; --y: 30%; }
+.phero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+@media (max-width: 640px) { .phero .cta { flex-direction: column; align-items: stretch; width: 100%; } .phero .cta .btn { justify-content: center; text-align: center; } }
 .phero-proof { display: inline-flex; align-items: center; gap: 8px; color: var(--green); font-weight: 600; font-size: 14px; }
 .phero-proof::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .crumbs ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; color: var(--dim); font-size: 13px; }
