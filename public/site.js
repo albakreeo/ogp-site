@@ -129,6 +129,7 @@
       if (p < 1) raf = requestAnimationFrame(step); else shown = to;
     })(t0);
   }
+  if (v && c && a2 && b && revEl) {
   function calc() {
     var vv = +v.value, cc = +c.value, aa = +a2.value;
     var base = vv * cc / 100 * aa, on = b.checked;
@@ -148,6 +149,7 @@
     });
   });
   calc();
+  }
 
   /* lead form: sends the request to /api/lead (email) */
   var leadForm = document.getElementById('lead');
@@ -177,7 +179,7 @@
         company: (leadForm.querySelector('[name="company"]') || {}).value || '',
         consent: true,
         lang: lang,
-        cta_source: lastCta || 'contact-form'
+        cta_source: ((/^\/(en)?\/?$/.test(location.pathname) ? '' : location.pathname + ' ') + (lastCta || 'contact-form')).slice(0, 80)
       }))
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, status: r.status }; }); })
       .then(function (res) {
