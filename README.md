@@ -10,11 +10,18 @@ npm run build && npm start
 ```
 
 ## Structure
-- `app/body.html` — page markup (AR/EN spans, section content)
-- `app/site.css` — all styles
-- `public/site.js` — language switch, growth calculator, animations
-- `public/img/` — client logos and photos
-- `app/layout.tsx` — metadata, fonts
+- `app/body.html` — homepage markup, both languages side by side (`<span class="en">` / `<span class="ar">`)
+- `lib/localize.ts` — builds one language from it on the server: `/` is Arabic, `/en` is English
+  (the other language is removed from the HTML, images go through the Next.js optimizer)
+- `app/(ar)`, `app/(en)`, `app/(admin)` — separate root layouts (`<html lang dir>` per language)
+- `lib/shell.tsx` — shared `<html>`: self-hosted fonts (`lib/fonts.ts`), GTM, JSON-LD (`lib/schema.tsx`)
+- `lib/seo.ts` — titles, descriptions, canonical, hreflang, Open Graph per language
+- `app/global-not-found.tsx` — the 404 page; `app/sitemap.ts` — sitemap with lastmod and language alternates
+- `app/site.css` — homepage styles; `public/site.js` — mobile menu, growth calculator, form, animations
+- `public/img/` — client logos and photos; `public/icons/`, `public/favicon.ico` — site icons
+- `public/llms.txt` — company summary for AI assistants
+
+When you edit `app/body.html` or the privacy text, bump the dates in `app/sitemap.ts`.
 
 ## Deploy (Vercel)
 Import this repository in Vercel (Add New → Project). No settings needed — Next.js is detected automatically.

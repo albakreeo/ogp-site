@@ -1,31 +1,35 @@
-import type { Metadata } from "next";
 import "./privacy.css";
+import { Email } from "./email";
+import { homePath, privacyPath, type Lang } from "./localize";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy | سياسة الخصوصية — OGP",
-  description:
-    "How Online Growth Partner (OGP) collects and uses personal data submitted through its website. سياسة الخصوصية لموقع أونلاين جروث بارتنر.",
-  alternates: { canonical: "/privacy" },
-};
+const UPDATED_EN = "28 November 2026";
+const UPDATED_AR = "28 نوفمبر 2026";
 
-const EMAIL = "info@ogpdigital.com";
-const UPDATED_EN = "1 November 2026";
-const UPDATED_AR = "1 نوفمبر 2026";
-
-export default function PrivacyPage() {
+/** The privacy policy in one language; /privacy is Arabic, /en/privacy is English. */
+export function PrivacyPage({ lang }: { lang: Lang }) {
+  const other: Lang = lang === "ar" ? "en" : "ar";
   return (
-    <div className="pv">
+    <div className="pv" dir={lang === "ar" ? "rtl" : "ltr"}>
       <header className="pv-top">
         <div className="pv-bar">
-          <a className="home" href="/">OGP</a>
-          <nav className="pv-langs" aria-label="Language">
-            <a href="#ar">العربية</a>
-            <a href="#en">English</a>
+          <a className="home" href={homePath(lang)}>OGP</a>
+          <nav className="pv-langs" aria-label={lang === "ar" ? "اللغة" : "Language"}>
+            <a href={privacyPath(other)} hrefLang={other} lang={other}>
+              {other === "ar" ? "العربية" : "English"}
+            </a>
           </nav>
         </div>
       </header>
       <main className="pv-main">
-        <article id="ar" className="pv-doc" dir="rtl" lang="ar">
+        {lang === "ar" ? <Arabic /> : <English />}
+      </main>
+    </div>
+  );
+}
+
+function Arabic() {
+  return (
+        <article className="pv-doc">
           <h1>سياسة الخصوصية</h1>
           <p className="upd">آخر تحديث: {UPDATED_AR}</p>
 
@@ -59,7 +63,7 @@ export default function PrivacyPage() {
           <h2>مع من نشاركها</h2>
           <p>
             لا نبيع بياناتك. نستعين بمزودي خدمات لتشغيل الموقع: الاستضافة (Vercel)، قاعدة البيانات (Neon)، إرسال البريد
-            (Resend)، وخطوط Google Fonts. قد تُعالج بياناتك على خوادم خارج المملكة العربية السعودية لدى هؤلاء المزودين.
+            (Resend). قد تُعالج بياناتك على خوادم خارج المملكة العربية السعودية لدى هؤلاء المزودين.
             إذا راسلتنا عبر واتساب فإن المحادثة تخضع لسياسة واتساب.
           </p>
 
@@ -69,17 +73,21 @@ export default function PrivacyPage() {
           <h2>حقوقك</h2>
           <p>
             يحق لك طلب الاطلاع على بياناتك أو تصحيحها أو حذفها، وسحب موافقتك في أي وقت، وذلك وفق نظام حماية البيانات
-            الشخصية في المملكة العربية السعودية. راسلنا على <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+            الشخصية في المملكة العربية السعودية. راسلنا على <Email />.
           </p>
 
           <h2>التواصل</h2>
           <p>
-            لأي استفسار عن هذه السياسة: <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. سننشر أي تعديل على هذه الصفحة مع تحديث
+            لأي استفسار عن هذه السياسة: <Email />. سننشر أي تعديل على هذه الصفحة مع تحديث
             تاريخها.
           </p>
         </article>
+  );
+}
 
-        <article id="en" className="pv-doc" dir="ltr" lang="en">
+function English() {
+  return (
+        <article className="pv-doc">
           <h1>Privacy Policy</h1>
           <p className="upd">Last updated: {UPDATED_EN}</p>
 
@@ -114,7 +122,7 @@ export default function PrivacyPage() {
           <h2>Who we share it with</h2>
           <p>
             We do not sell your data. We use service providers to run the site: hosting (Vercel), database (Neon), email
-            delivery (Resend) and Google Fonts. These providers may process your data on servers outside Saudi Arabia. If
+            delivery (Resend). These providers may process your data on servers outside Saudi Arabia. If
             you message us on WhatsApp, that conversation is subject to WhatsApp&rsquo;s own policy.
           </p>
 
@@ -124,16 +132,14 @@ export default function PrivacyPage() {
           <h2>Your rights</h2>
           <p>
             You may ask to access, correct or delete your data, and withdraw your consent at any time, in line with the
-            Saudi Personal Data Protection Law. Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+            Saudi Personal Data Protection Law. Write to <Email />.
           </p>
 
           <h2>Contact</h2>
           <p>
-            Questions about this policy: <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. We will post any change on this page and
+            Questions about this policy: <Email />. We will post any change on this page and
             update its date.
           </p>
         </article>
-      </main>
-    </div>
   );
 }

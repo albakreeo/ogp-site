@@ -28,22 +28,52 @@
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href="#contact"]');
     if (!a) return;
-    var box = a.closest('section, header, footer');
+    if (a.id === 'calc-cta') {
+      /* growth simulator: keep the visitor's numbers with the request */
+      lastCta = 'growth-calc v=' + v.value + ' c=' + (+c.value).toFixed(1) + ' aov=' + a2.value + (b.checked ? ' +10%' : '');
+      return;
+    }
+    var box = a.closest('section, header, footer, .mbar');
     lastCta = box ? (box.id || box.tagName.toLowerCase()) : 'page';
   });
 
-  /* language */
-  function setLang(l, animate) {
-    app.setAttribute('lang', l);
-    app.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
-    document.querySelectorAll('#f-need option').forEach(function (o) { o.textContent = o.getAttribute('data-' + l); });
-    if (animate && !reduce) { app.classList.remove('swap'); void app.offsetWidth; app.classList.add('swap'); }
-    try { localStorage.setItem('ogp-lang', l); } catch (e) {}
+  /* language: / is Arabic and /en is English, each rendered on the server */
+  var lang = app.getAttribute('lang') === 'en' ? 'en' : 'ar';
+  var ar = lang === 'ar';
+
+  /* mobile menu */
+  var menuBtn = document.getElementById('menu-btn'), mnav = document.getElementById('mnav');
+  function setMenu(open) {
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    mnav.hidden = !open;
+    document.body.classList.toggle('menu-open', open);
   }
-  var saved = 'ar';
-  try { saved = localStorage.getItem('ogp-lang') || 'ar'; } catch (e) {}
-  setLang(saved === 'ar' ? 'ar' : 'en');
-  document.getElementById('lang').addEventListener('click', function () { setLang(app.getAttribute('lang') === 'ar' ? 'en' : 'ar', true); });
+  if (menuBtn && mnav) {
+    menuBtn.addEventListener('click', function () { setMenu(mnav.hidden); });
+    mnav.addEventListener('click', function (e) { if (e.target.closest('a[href^="#"]')) setMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mnav.hidden) { setMenu(false); menuBtn.focus(); } });
+  }
+
+  /* services: four on phones, the rest behind a button */
+  var svcs = document.getElementById('svcs'), more = document.getElementById('svcs-more');
+  if (svcs && more) more.addEventListener('click', function () {
+    svcs.classList.add('open'); more.setAttribute('aria-expanded', 'true'); more.hidden = true;
+  });
+
+  /* email address assembled here, so it is not in the HTML for harvesters */
+  document.querySelectorAll('a.em[data-u][data-d]').forEach(function (a) {
+    var addr = a.getAttribute('data-u') + '@' + a.getAttribute('data-d');
+    a.href = 'mailto:' + addr; a.textContent = addr; a.setAttribute('translate', 'no');
+  });
+
+  /* footer year stays current between rebuilds */
+  document.querySelectorAll('.yr').forEach(function (el) { el.textContent = String(new Date().getFullYear()); });
+
+  /* the bottom action bar steps aside while the form is on screen */
+  var mbar = document.getElementById('mbar'), contact = document.getElementById('contact');
+  if (mbar && contact && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (en) { mbar.classList.toggle('away', en[0].isIntersecting); }, { threshold: 0.05 }).observe(contact);
+  }
 
   /* hero light that follows the cursor */
   var hero = document.getElementById('hero');
@@ -77,14 +107,14 @@
 
   /* clients marquee: duplicate once for a seamless loop */
   var track = document.getElementById('marquee');
-  if (track && !reduce) {
+  if (track && !reduce && !window.matchMedia('(max-width: 820px)').matches) {
     Array.prototype.slice.call(track.children).forEach(function (n) {
       var c = n.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.appendChild(c);
     });
   }
 
   /* growth equation calculator */
-  var v = document.getElementById('vis'), c = document.getElementById('conv'), a = document.getElementById('aov'), b = document.getElementById('boost');
+  var v = document.getElementById('vis'), c = document.getElementById('conv'), a2 = document.getElementById('aov'), b = document.getElementById('boost');
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
   /* revenue figure eases to its new value, so a changed lever reads as cause and effect */
   var revEl = document.getElementById('rev'), shown = 300000, raf = 0;
@@ -100,7 +130,7 @@
     })(t0);
   }
   function calc() {
-    var vv = +v.value, cc = +c.value, aa = +a.value;
+    var vv = +v.value, cc = +c.value, aa = +a2.value;
     var base = vv * cc / 100 * aa, on = b.checked;
     document.getElementById('vOut').textContent = fmt(vv);
     document.getElementById('cOut').textContent = cc.toFixed(1) + '%';
@@ -109,12 +139,11 @@
     document.getElementById('gain').hidden = !on;
     document.getElementById('was').textContent = on ? '(' + fmt(base) + ')' : '';
   }
-  [v, c, a, b].forEach(function (el) { el.addEventListener('input', calc); el.addEventListener('change', calc); });
+  [v, c, a2, b].forEach(function (el) { el.addEventListener('input', calc); el.addEventListener('change', calc); });
   /* screen readers hear the final figure once, not every frame of the animation */
-  [v, c, a, b].forEach(function (el) {
+  [v, c, a2, b].forEach(function (el) {
     el.addEventListener('change', function () {
-      var base = +v.value * +c.value / 100 * +a.value, on = b.checked;
-      var ar = app.getAttribute('lang') === 'ar';
+      var base = +v.value * +c.value / 100 * +a2.value, on = b.checked;
       document.getElementById('calc-sr').textContent = (ar ? 'الإيرادات الشهرية: ' : 'Monthly revenue: ') + fmt(on ? base * 1.331 : base) + (ar ? ' ر.س' : ' SAR');
     });
   });
@@ -124,7 +153,6 @@
   var leadForm = document.getElementById('lead');
   leadForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    var ar = app.getAttribute('lang') === 'ar';
     var statusEl = document.getElementById('status');
     var btn = leadForm.querySelector('button[type="submit"]');
     var name = document.getElementById('f-name').value.trim(), phone = document.getElementById('f-phone').value.trim();
@@ -148,7 +176,7 @@
         need: document.getElementById('f-need').value,
         company: (leadForm.querySelector('[name="company"]') || {}).value || '',
         consent: true,
-        lang: ar ? 'ar' : 'en',
+        lang: lang,
         cta_source: lastCta || 'contact-form'
       }))
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, status: r.status }; }); })
@@ -165,7 +193,6 @@
           wa.className = 'btn';
           wa.target = '_blank';
           wa.rel = 'noopener';
-          wa.style.marginTop = '12px';
           wa.href = 'https://wa.me/966579294514?text=' + encodeURIComponent(msg);
           wa.textContent = ar ? 'تابع المحادثة عبر واتساب' : 'Continue on WhatsApp';
           statusEl.insertAdjacentElement('afterend', wa);

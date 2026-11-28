@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
 import type { Settings } from "./settings";
+import { homePath, privacyPath, type Lang } from "./localize";
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ogpdigital.com";
+export const OG_DEFAULT = "/og-default.png";
 
-export const SEO_DEFAULTS = {
-  title: "OGP — Online Growth Partner | شريك النمو الرقمي",
-  description:
-    "Digital performance agency in Riyadh: tracking, paid ads, SEO, CRO, websites and apps. وكالة أداء رقمي متخصصة في هندسة النمو والتسويق الموجه بالبيانات.",
+/** Defaults per language; an admin value in /admin/seo replaces them. */
+export const SEO_DEFAULTS: Record<Lang, { title: string; description: string }> = {
+  ar: {
+    title: "OGP | وكالة تسويق بالأداء في الرياض: إعلانات وتتبع",
+    description:
+      "وكالة أداء رقمي في الرياض: إدارة الإعلانات المدفوعة، تتبع التحويلات، تحسين محركات البحث ومعدل التحويل، المواقع والتطبيقات. اطلب تحليلك المجاني.",
+  },
+  en: {
+    title: "OGP | Performance Marketing Agency in Riyadh, Saudi Arabia",
+    description:
+      "Digital performance agency in Riyadh: paid ads, conversion tracking, SEO, conversion optimization, websites and apps. Get your free growth audit.",
+  },
 };
 
 export type SeoValues = {
@@ -27,37 +37,69 @@ export function seoValues(s: Settings): SeoValues {
   };
 }
 
-export function buildMetadata(s: Settings): Metadata {
-  const v = seoValues(s);
-  const p = v.primary;
-  const title = v.title[p] || v.title[p === "ar" ? "en" : "ar"] || SEO_DEFAULTS.title;
-  const description = v.description[p] || v.description[p === "ar" ? "en" : "ar"] || SEO_DEFAULTS.description;
-  const keywords = [v.keywords[p], v.keywords[p === "ar" ? "en" : "ar"]]
-    .filter(Boolean)
-    .join(",")
-    .split(/[,،\n]/)
-    .map((k) => k.trim())
-    .filter(Boolean);
+const OG_LOCALE: Record<Lang, string> = { ar: "ar_SA", en: "en_US" };
+
+/** Shared tags for any page: canonical, reciprocal hreflang, Open Graph and Twitter. */
+export function pageMetadata(opts: {
+  lang: Lang;
+  title: string;
+  description: string;
+  paths: Record<Lang, string>;
+  ogImage?: string;
+  keywords?: string[];
+}): Metadata {
+  const { lang, title, description, paths } = opts;
+  const image = opts.ogImage || OG_DEFAULT;
   return {
     metadataBase: new URL(SITE_URL),
     title,
     description,
-    keywords: keywords.length ? keywords : undefined,
-    alternates: { canonical: "/" },
+    keywords: opts.keywords?.length ? opts.keywords : undefined,
+    alternates: {
+      canonical: paths[lang],
+      languages: { ar: paths.ar, en: paths.en, "x-default": paths.ar },
+    },
     openGraph: {
       type: "website",
-      url: "/",
+      url: paths[lang],
       siteName: "OGP — Online Growth Partner",
       title,
       description,
-      locale: p === "ar" ? "ar_SA" : "en_US",
-      images: v.ogImage ? [{ url: v.ogImage }] : undefined,
+      locale: OG_LOCALE[lang],
+      alternateLocale: OG_LOCALE[lang === "ar" ? "en" : "ar"],
+      images: [{ url: image, width: opts.ogImage ? undefined : 1200, height: opts.ogImage ? undefined : 630 }],
     },
-    twitter: {
-      card: v.ogImage ? "summary_large_image" : "summary",
-      title,
-      description,
-      images: v.ogImage ? [v.ogImage] : undefined,
-    },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+    formatDetection: { telephone: false },
   };
 }
+
+export function buildMetadata(s: Settings, lang: Lang): Metadata {
+  const v = seoValues(s);
+  const keywords = v.keywords[lang]
+    .split(/[,،\n]/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+  return pageMetadata({
+    lang,
+    title: v.title[lang] || SEO_DEFAULTS[lang].title,
+    description: v.description[lang] || SEO_DEFAULTS[lang].description,
+    paths: { ar: homePath("ar"), en: homePath("en") },
+    ogImage: v.ogImage,
+    keywords,
+  });
+}
+
+export const PRIVACY_META: Record<Lang, { title: string; description: string }> = {
+  ar: {
+    title: "سياسة الخصوصية | OGP أونلاين جروث بارتنر",
+    description: "كيف تجمع شركة أونلاين جروث بارتنر (OGP) البيانات الشخصية المرسلة عبر موقعها وتستخدمها، وما هي حقوقك.",
+  },
+  en: {
+    title: "Privacy Policy | OGP — Online Growth Partner",
+    description: "How Online Growth Partner (OGP) collects and uses the personal data submitted through its website, and your rights.",
+  },
+};
+
+export const privacyMetadata = (lang: Lang) =>
+  pageMetadata({ lang, ...PRIVACY_META[lang], paths: { ar: privacyPath("ar"), en: privacyPath("en") } });
