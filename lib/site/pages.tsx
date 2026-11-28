@@ -23,8 +23,10 @@ const NAMES = {
 
 function PageHead({ lang, crumbs, eyebrow, h1, lead, children }: { lang: Lang; crumbs: Page["crumbs"]; eyebrow?: string; h1: string; lead: string; children?: React.ReactNode }) {
   return (
-    <section className="phero">
+    <section className="phero" id="hero">
       <div className="amb" />
+      <div className="dots" />
+      <div className="spot" />
       <div className="wrap">
         <Crumbs lang={lang} items={crumbs} />
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
