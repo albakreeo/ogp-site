@@ -43,25 +43,17 @@ export default async function SeoPage() {
       <form action={saveSeoAction} className="card form">
         <h2>Search engines and sharing</h2>
         <p className="muted small">
-          The site is one page in two languages. Search engines read one set of tags, so pick the main language. The
-          other language is used only if the main one is empty. Keywords from both languages are merged.
+          Arabic tags are used on ogpdigital.com/ and English tags on ogpdigital.com/en. An empty field means the
+          default text shown in grey.
         </p>
 
-        <label className="fld">
-          <span className="fld-top"><span>Main language for search engines</span></span>
-          <select name="primary" defaultValue={seo.primary}>
-            <option value="ar">Arabic</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-
         <div className="two">
-          <Field name="title_ar" label="Title (Arabic)" defaultValue={seo.title.ar} placeholder={SEO_DEFAULTS.title} hint={60} max={120} rtl />
-          <Field name="title_en" label="Title (English)" defaultValue={seo.title.en} placeholder={SEO_DEFAULTS.title} hint={60} max={120} />
+          <Field name="title_ar" label="Title (Arabic)" defaultValue={seo.title.ar} placeholder={SEO_DEFAULTS.ar.title} hint={60} max={120} rtl />
+          <Field name="title_en" label="Title (English)" defaultValue={seo.title.en} placeholder={SEO_DEFAULTS.en.title} hint={60} max={120} />
         </div>
         <div className="two">
-          <Field name="description_ar" label="Description (Arabic)" defaultValue={seo.description.ar} placeholder={SEO_DEFAULTS.description} rows={3} hint={160} max={320} rtl />
-          <Field name="description_en" label="Description (English)" defaultValue={seo.description.en} placeholder={SEO_DEFAULTS.description} rows={3} hint={160} max={320} />
+          <Field name="description_ar" label="Description (Arabic)" defaultValue={seo.description.ar} placeholder={SEO_DEFAULTS.ar.description} rows={3} hint={160} max={320} rtl />
+          <Field name="description_en" label="Description (English)" defaultValue={seo.description.en} placeholder={SEO_DEFAULTS.en.description} rows={3} hint={160} max={320} />
         </div>
         <div className="two">
           <Field name="keywords_ar" label="Keywords (Arabic, comma separated)" defaultValue={seo.keywords.ar} placeholder="تسويق بالأداء، إعلانات قوقل، الرياض" rows={2} max={500} rtl />

@@ -13,7 +13,6 @@ export async function saveSeoAction(fd: FormData): Promise<void> {
   const og = text(fd, "og_image", 500);
   if (og && !/^https:\/\/\S+$/i.test(og)) throw new Error("The share image must be a full https:// URL.");
   await saveSettings({
-    "seo.primary": text(fd, "primary", 2) === "en" ? "en" : "ar",
     "seo.title.ar": text(fd, "title_ar", 120),
     "seo.title.en": text(fd, "title_en", 120),
     "seo.description.ar": text(fd, "description_ar", 320),
@@ -23,6 +22,7 @@ export async function saveSeoAction(fd: FormData): Promise<void> {
     "seo.og_image": og,
   });
   revalidatePath("/");
+  revalidatePath("/en");
   revalidatePath("/admin/seo");
 }
 
@@ -36,5 +36,6 @@ export async function saveContentAction(fd: FormData): Promise<void> {
   }
   await saveSettings(entries);
   revalidatePath("/");
+  revalidatePath("/en");
   revalidatePath("/admin/seo");
 }
