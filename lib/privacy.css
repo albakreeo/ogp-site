@@ -3,9 +3,9 @@
 .pv a { color:var(--green); }
 .pv-top { border-bottom:1px solid var(--line); background:#081710; }
 .pv-bar { max-width:860px; margin:0 auto; padding:0 20px; height:60px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.pv-bar a.home { color:var(--ink); font-weight:800; text-decoration:none; font-size:18px; }
+.pv-bar a.home { display:inline-flex; align-items:center; min-height:44px; color:var(--ink); font-weight:800; text-decoration:none; font-size:18px; }
 .pv-langs { display:flex; gap:8px; }
-.pv-langs a { border:1px solid var(--line); border-radius:999px; padding:5px 14px; text-decoration:none; color:var(--muted); font-size:14px; }
+.pv-langs a { display:inline-flex; align-items:center; min-height:44px; border:1px solid var(--line); border-radius:999px; padding:0 16px; text-decoration:none; color:var(--muted); font-size:14px; }
 .pv-langs a:hover { border-color:var(--green); color:var(--ink); }
 .pv-main { max-width:860px; margin:0 auto; padding:40px 20px 80px; display:grid; gap:64px; }
 .pv-doc h1 { font:800 clamp(28px,5vw,40px)/1.2 var(--f-ar-head,var(--f-latin)),Arial,sans-serif; margin:0 0 6px; }
