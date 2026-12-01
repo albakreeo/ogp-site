@@ -1,6 +1,6 @@
 // Homepage sections generated from lib/site/data.ts and inserted into app/body.html at
 // <!--hero-panel-->, <!--industries--> and <!--faq--> after it is localized.
-import { CASES, FAQ, INDUSTRIES } from "./data";
+import { CASES, FAQ, INDUSTRIES, INDUSTRY_ICON } from "./data";
 import { to } from "./ui";
 import type { Lang } from "../localize";
 
@@ -20,7 +20,7 @@ function heroPanel(lang: Lang) {
 function industries(lang: Lang) {
   const cards = INDUSTRIES.map(
     (i) =>
-      `<article class="ind"><h3><a class="stretch" href="${to(lang, `/industries/${i.slug}`)}">${esc(i.name[lang])}</a></h3><p>${esc(i.short[lang])}</p><span aria-hidden="true" class="more-link">${L(lang, "See how we help", "كيف نساعد")}</span></article>`,
+      `<article class="ind"><svg aria-hidden="true"><use href="#${INDUSTRY_ICON[i.slug]}"></use></svg><h3><a class="stretch" href="${to(lang, `/industries/${i.slug}`)}">${esc(i.name[lang])}</a></h3><p>${esc(i.short[lang])}</p><span aria-hidden="true" class="more-link">${L(lang, "See how we help", "كيف نساعد")}</span></article>`,
   ).join("");
   return `<section aria-labelledby="h-ind" class="sec alt" id="industries"><div class="wrap"><div class="head"><span class="eyebrow">${L(lang, "Industries", "القطاعات")}</span><h2 id="h-ind">${L(lang, "Industries we serve", "القطاعات التي نخدمها")}</h2><p>${L(lang, "Each industry measures success differently. We start from your measure.", "كل قطاع يقيس النجاح بطريقة مختلفة، ونحن نبدأ من مقياسك أنت.")}</p></div><div class="inds">${cards}</div></div></section>`;
 }
