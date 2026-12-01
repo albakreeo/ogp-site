@@ -601,3 +601,64 @@ footer .copy { padding-top: 22px; border-top: 1px solid var(--line); }
   .fcols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) { .proof { grid-auto-flow: row; justify-items: stretch; width: 100%; } .proof .btn { justify-content: center; text-align: center; } }
+
+/* Dec 2026, pre-launch review */
+.nav { transition: background-color .25s ease; }
+.nav.scrolled { background: rgba(6, 17, 12, .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+section[id], h2[id], #contact { scroll-margin-top: 84px; }
+
+/* tighter rhythm between sections */
+.sec { padding-block: 64px; }
+.head { margin-bottom: 32px; }
+@media (max-width: 640px) { .sec { padding-block: 40px; } .head { margin-bottom: 22px; } }
+
+/* sector cards carry an icon like the service cards */
+.ind svg { width: 34px; height: 34px; color: var(--green); margin-bottom: 8px; }
+
+/* one secondary style: outlined, also for WhatsApp in page heroes and the service side card */
+.phero .btn.ghost[href*="wa.me"], .side-card .btn.ghost[href*="wa.me"] { background: transparent; color: var(--ink); border: 1px solid #3C7A58; }
+@media (hover: hover) and (pointer: fine) { .phero .btn.ghost[href*="wa.me"]:hover, .side-card .btn.ghost[href*="wa.me"]:hover { background: rgba(61, 190, 122, .12); border-color: var(--green); } }
+
+/* "how we work": four steps in one row, 2×2 on medium screens, one column with a connector on phones */
+.svc-main .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) and (min-width: 641px) { .svc-main .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .svc-main .steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .svc-main .steps li { border-top: 0; padding: 0 0 22px; padding-inline-start: 26px; }
+  .svc-main .steps li::before { top: 4px; bottom: 0; left: auto; right: auto; inset-inline-start: 5px; width: 2px; height: auto; transform: none; }
+  .svc-main .steps li::after { content: ""; position: absolute; top: 2px; inset-inline-start: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--green); }
+  .svc-main .steps li:last-child::before { display: none; }
+}
+
+/* phones: two verified results under the hero buttons (Drive 7 and Tania Water), badges after them */
+@media (max-width: 640px) {
+  .hero-panel { display: block; padding: 12px 14px; }
+  .hero-panel li:nth-child(2), .hero-panel li:nth-child(4) { display: none; }
+  .hero-panel li:nth-child(3) { display: list-item; order: -1; }
+  .hero-panel ul { display: flex; flex-direction: column; }
+  .hero-panel li { list-style: none; }
+  .hero-panel li + li { border-top: 0; }
+  .hero-panel li:nth-child(1) { border-top: 1px solid var(--line); }
+  .hero-panel li a { padding: 8px 0; grid-template-columns: 64px minmax(0, 1fr); }
+  .hero-panel li b { font-size: 24px; }
+  .hp-m { font-size: 14px; }
+  .hp-h { margin-bottom: 2px; }
+  .hp-all { margin-top: 0; }
+  .hero .in { padding-block: 24px 0; gap: 12px; }
+  .hero h1 { font-size: clamp(26px, 7.4vw, 34px); }
+  .hero .sub { font-size: 15px; }
+  .hero-top { gap: 16px; padding-bottom: 14px; }
+  .trust { padding-bottom: 20px; }
+}
+
+/* founder: a section of his own, in a card */
+.card-founder { background: #0C1F14; border: 1px solid var(--line); border-radius: 20px; padding: 28px; margin-top: 0; grid-template-columns: minmax(0, 325px) minmax(0, 1fr); }
+.card-founder img { width: 100%; height: auto; border-radius: 14px; }
+.card-founder blockquote { font-size: clamp(18px, 2.2vw, 24px); }
+.creds { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; padding: 0; list-style: none; }
+.creds li { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--muted); }
+.creds b { color: var(--ink); }
+.more-line-a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: 600; text-decoration: none; }
+@media (max-width: 640px) { .card-founder { grid-template-columns: minmax(0, 1fr); padding: 18px; } .card-founder img { max-width: 240px; } .creds li { font-size: 15px; } }
+.method { display: grid; gap: 14px; } .method h2 { font-size: clamp(24px, 3vw, 32px); } .method p { color: var(--muted); }
+.fcols .brand p { color: var(--dim); font-size: 14px; max-width: 34ch; }

@@ -1,11 +1,12 @@
 // Inner pages: /services, /services/[slug], /work, /work/[slug], /industries, /industries/[slug],
 // /process, /about, /faq, /free-audit — each in Arabic (/…) and English (/en/…).
 import type { Metadata } from "next";
-import { CASES, FAQ, INDUSTRIES, SERVICES, SERVICE_STEPS, findCase, findIndustry, findService, type Case, type Service, type T } from "./data";
+import { CASES, FAQ, INDUSTRIES, INDUSTRY_ICON, SERVICES, SERVICE_STEPS, findCase, findIndustry, findService, type Case, type Service, type T } from "./data";
 import { AUDIT_COVERS, AuditBand, CTA, Crumbs, Faq, Frame, WA, to } from "./ui";
 import { JsonLd } from "../schema";
 import { pageMetadata, SITE_URL } from "../seo";
 import type { Lang } from "../localize";
+import { META } from "./meta";
 
 const L = (lang: Lang, en: string, ar: string) => (lang === "ar" ? ar : en);
 const abs = (lang: Lang, path: string) => `${SITE_URL}${to(lang, path) === "/" ? "/" : to(lang, path)}`;
@@ -80,6 +81,9 @@ function CaseCard({ lang, c }: { lang: Lang; c: Case }) {
       </span>
       <p>{c.metric[lang]}</p>
       <span className="tag">{c.tag[lang]}</span>
+      <a className="svc-of" href={to(lang, `/industries/${c.industry}`)}>
+        {findIndustry(c.industry)!.name[lang]}
+      </a>
       <a className="more-link stretch" href={to(lang, `/work/${c.slug}`)}>
         {L(lang, "Read the case study", "اقرأ دراسة الحالة")}
       </a>
@@ -91,6 +95,9 @@ function IndustryCard({ lang, slug }: { lang: Lang; slug: string }) {
   const i = findIndustry(slug)!;
   return (
     <article className="ind">
+      <svg aria-hidden="true">
+        <use href={`#${INDUSTRY_ICON[i.slug]}`} />
+      </svg>
       <h3>
         <a className="stretch" href={to(lang, `/industries/${i.slug}`)}>
           {i.name[lang]}
@@ -322,6 +329,25 @@ function workIndex(lang: Lang): Page {
           h1={L(lang, "Results we are proud of", "نتائج نفخر بها")}
           lead={L(lang, "Every number below is measured against real sales, orders or enrollments. Each one has its own case study.", "كل رقم هنا مقاس بالمبيعات أو الطلبات أو التسجيلات الفعلية، ولكل منها دراسة حالة خاصة.")}
         />
+        <section aria-labelledby="h-method" className="sec">
+          <div className="wrap narrow method">
+            <h2 id="h-method">{L(lang, "How we measure a result", "كيف نقيس النتيجة")}</h2>
+            <p>
+              {L(
+                lang,
+                "A result counts only when it is tied to money or to an action that brings money: a sale, an order, an enrollment or a booking. Platform figures such as clicks, impressions or reach are not results on their own, because each ad platform counts in its own favour.",
+                "لا نعدّ النتيجة نتيجةً إلا إذا ارتبطت بالمال أو بإجراء يجلبه: عملية بيع، أو طلب، أو تسجيل، أو حجز. أما أرقام المنصات مثل النقرات ومرات الظهور والوصول فليست نتائج بحد ذاتها، لأن كل منصة إعلانية تحسب لصالحها.",
+              )}
+            </p>
+            <p>
+              {L(
+                lang,
+                "So every figure on this page is set against the ad spend that produced it and comes from an independent source: an attribution tool such as Adjust for apps, or the client’s own sales, order and enrollment records. The label under each figure states which source was used, and each case study explains the method in full.",
+                "لذلك يُقارَن كل رقم في هذه الصفحة بالإنفاق الإعلاني الذي حققه، ويأتي من مصدر مستقل: أداة إسناد مثل Adjust للتطبيقات، أو سجلات المبيعات والطلبات والتسجيلات لدى العميل نفسه. وتوضح الشارة تحت كل رقم المصدر المستخدم، وتشرح كل دراسة حالة طريقة القياس بالتفصيل.",
+              )}
+            </p>
+          </div>
+        </section>
         <section className="sec alt">
           <div className="wrap">
             <div className="cards3">
@@ -813,7 +839,13 @@ export const pathFromSlug = (slug: string[] | undefined) => `/${(slug ?? []).joi
 export function innerMetadata(lang: Lang, path: string): Metadata {
   const p = resolve(lang, path);
   if (!p) return {};
-  return pageMetadata({ lang, title: p.title, description: p.description, paths: { ar: to("ar", path), en: to("en", path) } });
+  const m = META[path];
+  return pageMetadata({
+    lang,
+    title: m?.title?.[lang] ?? p.title,
+    description: m?.description[lang] ?? p.description,
+    paths: { ar: to("ar", path), en: to("en", path) },
+  });
 }
 
 export function InnerPage({ lang, path }: { lang: Lang; path: string }) {

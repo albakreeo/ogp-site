@@ -93,11 +93,11 @@ export function buildMetadata(s: Settings, lang: Lang): Metadata {
 export const PRIVACY_META: Record<Lang, { title: string; description: string }> = {
   ar: {
     title: "سياسة الخصوصية | OGP أونلاين جروث بارتنر",
-    description: "كيف تجمع شركة أونلاين جروث بارتنر (OGP) البيانات الشخصية المرسلة عبر موقعها وتستخدمها، وما هي حقوقك.",
+    description: "كيف تجمع شركة أونلاين جروث بارتنر (OGP) البيانات الشخصية المرسلة عبر نموذج موقعها وتستخدمها وتحميها، وما هي حقوقك كاملة وكيف تتواصل معنا بشأنها.",
   },
   en: {
     title: "Privacy Policy | OGP — Online Growth Partner",
-    description: "How Online Growth Partner (OGP) collects and uses the personal data submitted through its website, and your rights.",
+    description: "How Online Growth Partner (OGP) collects, uses and protects the personal data sent through its website form, your rights, and how to contact us about them.",
   },
 };
 

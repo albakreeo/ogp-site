@@ -40,6 +40,12 @@ const nextConfig = {
         ],
       },
       {
+        // Previews and *.vercel.app copies must stay out of search; only the real domain is indexable.
+        source: "/:path*",
+        missing: [{ type: "host", value: "(www\\.)?ogpdigital\\.com" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
         source: "/llms.txt",
         headers: [{ key: "Content-Type", value: "text/plain; charset=utf-8" }],
       },

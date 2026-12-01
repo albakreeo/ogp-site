@@ -146,7 +146,13 @@ function Footer({ lang }: { lang: Lang }) {
               <use href="#ogp" />
             </svg>
             <span>Online Growth Partner</span>
-            <p>{L(lang, "Digital performance agency in Riyadh.", "وكالة أداء رقمي في الرياض.")}</p>
+            <p>
+              {L(
+                lang,
+                "A performance marketing agency in Riyadh: paid ads, conversion tracking and conversion rate optimization for businesses in Saudi Arabia and the Gulf. Google Partner and certified Adjust partner.",
+                "وكالة تسويق بالأداء في الرياض: إعلانات مدفوعة وتتبع للتحويلات وتحسين لمعدل التحويل للشركات في السعودية والخليج. شريك قوقل وشريك Adjust معتمد.",
+              )}
+            </p>
           </div>
           <nav aria-label={L(lang, "Services", "خدماتنا")}>
             <b>{L(lang, "Services", "خدماتنا")}</b>

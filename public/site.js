@@ -75,6 +75,13 @@
     new IntersectionObserver(function (en) { mbar.classList.toggle('away', en[0].isIntersecting); }, { threshold: 0.05 }).observe(contact);
   }
 
+  /* header gets a solid backdrop once the page scrolls, so section headings never show through it */
+  var navEl = document.querySelector('.nav');
+  if (navEl) {
+    var onScroll = function () { navEl.classList.toggle('scrolled', window.scrollY > 80); };
+    window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  }
+
   /* hero light that follows the cursor */
   var hero = document.getElementById('hero');
   if (hero && !reduce) {

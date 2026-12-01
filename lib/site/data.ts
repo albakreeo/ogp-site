@@ -777,4 +777,6 @@ export const FAQ: { q: T; a: T }[] = [
 
 export const findService = (s: string) => SERVICES.find((x) => x.slug === s);
 export const findCase = (s: string) => CASES.find((x) => x.slug === s);
+export const INDUSTRY_ICON: Record<IndustrySlug, string> = { ecommerce: "i-cart", "mobile-apps": "i-app", education: "i-edu", services: "i-bag" };
+
 export const findIndustry = (s: string) => INDUSTRIES.find((x) => x.slug === s);
