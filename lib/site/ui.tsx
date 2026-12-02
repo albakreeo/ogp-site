@@ -9,6 +9,8 @@ import type { Lang } from "../localize";
 export const WA = "https://wa.me/966579294514";
 export const TEL = "+966579294514";
 export const TEL_SHOWN = "+966 57 929 4514";
+/** Riyadh office on Google Maps. Replace with the Google Business Profile share link once OGP sends it. */
+export const MAPS = "https://www.google.com/maps/search/?api=1&query=Online%20Growth%20Partner%20OGP%20Riyadh";
 
 /** Path in the given language: "/services" → "/en/services" for English. */
 export const to = (lang: Lang, path: string) => (lang === "ar" ? path : path === "/" ? "/en" : `/en${path}`);
@@ -66,6 +68,7 @@ function Header({ lang, path }: { lang: Lang; path: string }) {
             </div>
           </div>
           <a href={to(lang, "/process")}>{L(lang, "Our methodology", "منهجيتنا")}</a>
+          <a href={to(lang, "/engagement")}>{L(lang, "Engagement", "مستويات العمل")}</a>
           <a href={to(lang, "/about")}>{L(lang, "About us", "من نحن")}</a>
         </nav>
         <span className="sp" />
@@ -110,6 +113,7 @@ function Header({ lang, path }: { lang: Lang; path: string }) {
             </div>
           </details>
           <a href={to(lang, "/process")}>{L(lang, "Our methodology", "منهجيتنا")}</a>
+          <a href={to(lang, "/engagement")}>{L(lang, "Engagement levels", "مستويات العمل")}</a>
           <a href={to(lang, "/about")}>{L(lang, "About us", "من نحن")}</a>
           <a href={to(lang, "/faq")}>{L(lang, "FAQ", "الأسئلة الشائعة")}</a>
           <div className="mnav-cta">
@@ -167,6 +171,7 @@ function Footer({ lang }: { lang: Lang }) {
             <a href={to(lang, "/work")}>{L(lang, "Our work", "أعمالنا")}</a>
             <a href={to(lang, "/industries")}>{L(lang, "Industries", "القطاعات")}</a>
             <a href={to(lang, "/process")}>{L(lang, "Our methodology", "منهجيتنا")}</a>
+            <a href={to(lang, "/engagement")}>{L(lang, "Engagement levels", "مستويات العمل")}</a>
             <a href={to(lang, "/about")}>{L(lang, "About us", "من نحن")}</a>
             <a href={to(lang, "/faq")}>{L(lang, "FAQ", "الأسئلة الشائعة")}</a>
             <a href={to(lang, "/free-audit")}>{L(lang, "Free audit", "التحليل المجاني")}</a>
@@ -207,6 +212,22 @@ export function Frame({ lang, path, children }: { lang: Lang; path: string; chil
     <>
       <div className="sprite-box" dangerouslySetInnerHTML={{ __html: SPRITE }} />
       <div dir={lang === "ar" ? "rtl" : "ltr"} id="app" lang={lang}>
+        <div className="ubar">
+          <div className="wrap">
+            <a href={`tel:${TEL}`}>
+              <svg aria-hidden="true"><use href="#i-phone" /></svg>
+              <bdi dir="ltr">{TEL_SHOWN}</bdi>
+            </a>
+            <a className="em" data-d="ogpdigital.com" data-u="info" href="#contact">
+              <svg aria-hidden="true"><use href="#i-mail" /></svg>
+              info [at] ogpdigital.com
+            </a>
+            <a href={MAPS} rel="noopener" target="_blank">
+              <svg aria-hidden="true"><use href="#i-pin" /></svg>
+              {L(lang, "Riyadh, Saudi Arabia", "الرياض، المملكة العربية السعودية")}
+            </a>
+          </div>
+        </div>
         <Header lang={lang} path={path} />
         {children}
         <Footer lang={lang} />

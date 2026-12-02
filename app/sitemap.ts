@@ -6,10 +6,10 @@ import { INNER_PATHS } from "@/lib/site/pages";
 import { to } from "@/lib/site/ui";
 
 // Date the page code/content last changed. Bump it when you edit app/body.html or the privacy text.
-const HOME_UPDATED = "2026-11-28";
+const HOME_UPDATED = "2026-12-02";
 const PRIVACY_UPDATED = "2026-11-28";
 // Services, case studies, industries, process, about, FAQ and free audit (lib/site/data.ts, lib/site/pages.tsx).
-const INNER_UPDATED = "2026-11-28";
+const INNER_UPDATED = "2026-12-02";
 
 /** Latest admin edit of tags or headings, so lastmod moves when the homepage text changes. */
 async function settingsUpdatedAt(): Promise<Date | null> {

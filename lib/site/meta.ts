@@ -11,7 +11,7 @@ export const META: Record<string, { title?: T; description: T }> = {
     },
   },
   "/services/paid-ads": {
-    title: { en: "Paid Ads Management in Saudi Arabia | OGP", ar: "شركة تسويق رقمي في الرياض: إدارة الإعلانات | OGP" },
+    title: { en: "Paid Ads Management in Riyadh | Google, Meta, TikTok", ar: "إدارة الإعلانات المدفوعة في الرياض | قوقل وميتا وتيك توك" },
     description: {
       en: "Google, Meta, TikTok and Snapchat campaigns managed against one number: the revenue each riyal brings back. 10×+ return for Drive 7. Free audit for you.",
       ar: "إدارة حملات قوقل وميتا وتيك توك وسناب شات على رقم واحد: الإيرادات التي يعيدها كل ريال. عائد يتجاوز ×10 لدرايف ٧. اطلب تحليلاً مجانياً لحساباتك.",
@@ -147,6 +147,42 @@ export const META: Record<string, { title?: T; description: T }> = {
     description: {
       en: "Request a free audit of your ad accounts, tracking and growth opportunities in Saudi Arabia. We reply within one business day, with no commitment at all.",
       ar: "اطلب تحليلاً مجانياً لحساباتك الإعلانية والتتبع لديك وفرص النمو في السوق السعودي. نرد عليك خلال يوم عمل واحد، ومن دون أي التزام من جهتك على الإطلاق.",
+    },
+  },
+  "/engagement": {
+    description: {
+      en: "Three ways to work with OGP in Saudi Arabia: Launch, Growth and Partnership. See what each level includes and the ad spend it suits, then book an audit.",
+      ar: "ثلاث طرق للعمل مع OGP في السعودية: الانطلاق والنمو والشراكة. اعرف ما يشمله كل مستوى من خدمات والإنفاق الإعلاني الذي يناسبه، ثم اطلب تحليلك المجاني.",
+    },
+  },
+  "/blog": {
+    description: {
+      en: "Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia, written by the OGP team in Riyadh.",
+      ar: "مقالات عملية عن الإعلانات المدفوعة وتتبع التحويلات وتحسين معدل التحويل وتحسين محركات البحث للشركات في السعودية، يكتبها فريق OGP المتخصص في الرياض.",
+    },
+  },
+  "/blog/category/paid-advertising": {
+    description: {
+      en: "Articles on paid advertising in Saudi Arabia: ad budgets, bidding, ROAS and campaign structure on Google, Meta, TikTok and Snapchat, judged by revenue.",
+      ar: "مقالات عن الإعلانات المدفوعة في السعودية: الميزانية والمزايدة والعائد على الإنفاق وهيكلة الحملات على قوقل وميتا وتيك توك وسناب شات، مقيسة بالإيراد الفعلي.",
+    },
+  },
+  "/blog/category/conversion-tracking": {
+    description: {
+      en: "Articles on conversion tracking in Saudi Arabia: GA4, Tag Manager, pixels, call and WhatsApp tracking, and how to know which ad brought which sale.",
+      ar: "مقالات عن تتبع التحويلات في السعودية: GA4 وGoogle Tag Manager والبكسلات وتتبع الاتصالات وواتساب، وكيف تعرف بدقة أي إعلان جاء بأي عملية بيع في متجرك.",
+    },
+  },
+  "/blog/category/conversion-rate": {
+    description: {
+      en: "Articles on conversion rate optimization: why visitors leave without buying, and the page, offer and checkout changes that turn more into customers.",
+      ar: "مقالات عن تحسين معدل التحويل: لماذا يغادر الزوار دون شراء، وما التغييرات في الصفحة والعرض وخطوات الدفع التي تحوّل عدداً أكبر منهم إلى عملاء يدفعون فعلاً.",
+    },
+  },
+  "/blog/category/seo": {
+    description: {
+      en: "Articles on SEO for Saudi websites: Arabic and English search, technical foundations and content that brings customers from Google in Saudi Arabia.",
+      ar: "مقالات عن تحسين محركات البحث للمواقع السعودية: البحث بالعربية والإنجليزية والأساس التقني والمحتوى الذي يجلب العملاء من نتائج قوقل في السعودية والخليج.",
     },
   },
 };

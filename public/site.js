@@ -3,6 +3,19 @@
   var app = document.getElementById('app');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* conversion events for Google Tag Manager: generate_lead, whatsapp_click, phone_click, email_click */
+  function sendEvent(name, extra) {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push(Object.assign({ event: name, page_path: location.pathname }, extra || {}));
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    var h = a.getAttribute('href') || '';
+    if (h.indexOf('wa.me/') > -1) sendEvent('whatsapp_click', { link_text: (a.textContent || '').trim().slice(0, 60) });
+    else if (h.indexOf('tel:') === 0) sendEvent('phone_click');
+  }, true);
+
   /* visitor attribution: UTM labels, ad click ids, first-touch landing page and referrer */
   var TK = 'ogp_tracking';
   var URL_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'gbraid', 'wbraid', 'fbclid'];
@@ -63,7 +76,10 @@
   /* email address assembled here, so it is not in the HTML for harvesters */
   document.querySelectorAll('a.em[data-u][data-d]').forEach(function (a) {
     var addr = a.getAttribute('data-u') + '@' + a.getAttribute('data-d');
+    var icon = a.querySelector('svg');
     a.href = 'mailto:' + addr; a.textContent = addr; a.setAttribute('translate', 'no');
+    if (icon) a.insertBefore(icon, a.firstChild);
+    a.addEventListener('click', function () { sendEvent('email_click'); });
   });
 
   /* footer year stays current between rebuilds */
@@ -154,6 +170,7 @@
     setNum('vOut', vv);
     setNum('cOut', +cc.toFixed(1));
     setNum('aOut', aa);
+    [v, c, a2].forEach(function (r) { r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(1) + '%'); });
     showRev(on ? base * 1.331 : base);
     document.getElementById('gain').hidden = !on;
     document.getElementById('was').textContent = on ? '(' + fmt(base) + ')' : '';
@@ -202,6 +219,7 @@
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, status: r.status }; }); })
       .then(function (res) {
         if (res.ok) {
+          sendEvent('generate_lead', { form_need: document.getElementById('f-need').value || '' });
           statusEl.textContent = ar ? 'شكراً لك! استلمنا طلبك وسنتواصل معك قريباً.' : 'Thank you! We received your request and will contact you soon.';
           /* offer to continue the conversation on WhatsApp, prefilled */
           var old = document.getElementById('wa-follow'); if (old) old.remove();
