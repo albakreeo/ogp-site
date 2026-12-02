@@ -264,6 +264,7 @@ export const SERVICES: Service[] = [
       en: "We build fast, bilingual websites and stores with measurement built in from day one, so marketing can prove what each page earns.",
       ar: "نبني مواقع ومتاجر سريعة وثنائية اللغة، بقياس مدمج من اليوم الأول، ليثبت التسويق ما تحققه كل صفحة.",
     },
+    proof: { en: "8× monthly orders at Daleel Store", ar: "نمو ×8 في الطلبات الشهرية لدى دليل ستور" },
     problems: [
       {
         t: { en: "A site that looks good but doesn't sell", ar: "موقع جميل لا يبيع" },

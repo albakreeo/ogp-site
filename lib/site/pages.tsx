@@ -7,6 +7,13 @@ import { JsonLd } from "../schema";
 import { pageMetadata, SITE_URL } from "../seo";
 import type { Lang } from "../localize";
 import { META } from "./meta";
+import type { Section } from "./content-types";
+import { ABOUT_SECTIONS, INDUSTRIES_HUB, PROCESS_SECTIONS, SERVICES_HUB } from "./content/hubs-pages";
+import { LEVELS, MIN_SPEND, ROWS } from "./content/engagement";
+import { SERVICE_DEPTH } from "./content/services";
+import { CASE_DEPTH, INDUSTRY_DEPTH } from "./content/cases-industries";
+import { ARTICLES, BLOG_CATEGORIES, findArticle, findCategory, inCategory, readMinutes } from "./content/blog";
+import type { Article } from "./content-types";
 
 const L = (lang: Lang, en: string, ar: string) => (lang === "ar" ? ar : en);
 const abs = (lang: Lang, path: string) => `${SITE_URL}${to(lang, path) === "/" ? "/" : to(lang, path)}`;
@@ -52,7 +59,7 @@ function Actions({ lang }: { lang: Lang }) {
   );
 }
 
-function ServiceCard({ lang, s }: { lang: Lang; s: Service }) {
+function ServiceCard({ lang, s, extra }: { lang: Lang; s: Service; extra?: T }) {
   return (
     <article className={`svc${s.core ? " core" : ""}`}>
       <svg aria-hidden="true">
@@ -64,6 +71,7 @@ function ServiceCard({ lang, s }: { lang: Lang; s: Service }) {
         </a>
       </h3>
       <p>{s.short[lang]}</p>
+      {extra && <p className="card-more">{extra[lang]}</p>}
       {s.proof && <span className="pf">{s.proof[lang]}</span>}
       <span className="more-link" aria-hidden="true">
         {L(lang, "Learn more", "اعرف المزيد")}
@@ -91,7 +99,7 @@ function CaseCard({ lang, c }: { lang: Lang; c: Case }) {
   );
 }
 
-function IndustryCard({ lang, slug }: { lang: Lang; slug: string }) {
+function IndustryCard({ lang, slug, extra }: { lang: Lang; slug: string; extra?: T }) {
   const i = findIndustry(slug)!;
   return (
     <article className="ind">
@@ -104,10 +112,63 @@ function IndustryCard({ lang, slug }: { lang: Lang; slug: string }) {
         </a>
       </h3>
       <p>{i.short[lang]}</p>
+      {extra && <p className="card-more">{extra[lang]}</p>}
       <span className="more-link" aria-hidden="true">
         {L(lang, "See how we help", "كيف نساعد")}
       </span>
     </article>
+  );
+}
+
+const hid = (t: T) => `h-${t.en.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)}`;
+
+/** Long-form text blocks: an H2 per section, paragraphs and an optional checklist. */
+function Prose({ lang, sections, blk }: { lang: Lang; sections: Section[]; blk?: boolean }) {
+  return (
+    <>
+      {sections.map((x) => (
+        <section aria-labelledby={hid(x.h)} className={blk ? "blk prose" : "prose"} key={x.h.en}>
+          <h2 id={hid(x.h)}>{x.h[lang]}</h2>
+          {x.p.map((t) => (
+            <p key={t.en}>{t[lang]}</p>
+          ))}
+          {x.list && (
+            <ul className="incl">
+              {x.list.map((t) => (
+                <li key={t.en}>{t[lang]}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Sticky card beside service pages and blog articles: audit, WhatsApp, engagement levels. */
+function SideCard({ lang }: { lang: Lang }) {
+  return (
+    <aside className="side">
+      <div className="side-card">
+        <b>{L(lang, "Free growth audit", "تحليل نمو مجاني")}</b>
+        <ul className="incl">
+          {AUDIT_COVERS.map((a) => (
+            <li key={a.en}>{a[lang]}</li>
+          ))}
+        </ul>
+        <a className="btn" href="#contact">
+          {CTA[lang]}
+        </a>
+        <a className="btn ghost" href={WA} rel="noopener" target="_blank">
+          {L(lang, "WhatsApp", "واتساب")}
+        </a>
+        <p className="reassure">{L(lang, "We reply within one business day · No commitment", "نرد خلال يوم عمل واحد · بدون أي التزام")}</p>
+        <a className="side-eng" href={to(lang, "/engagement")}>
+          {L(lang, "What each engagement level includes", "ماذا يشمل كل مستوى من مستويات العمل")}
+        </a>
+        <p className="side-badges">Google Partner · Adjust</p>
+      </div>
+    </aside>
   );
 }
 
@@ -169,11 +230,16 @@ function servicesIndex(lang: Lang): Page {
         >
           <Actions lang={lang} />
         </PageHead>
+        <section className="sec">
+          <div className="wrap narrow">
+            <Prose lang={lang} sections={SERVICES_HUB.intro} />
+          </div>
+        </section>
         <section className="sec alt">
           <div className="wrap">
             <div className="svcs all">
               {SERVICES.map((s) => (
-                <ServiceCard key={s.slug} lang={lang} s={s} />
+                <ServiceCard key={s.slug} lang={lang} s={s} extra={SERVICES_HUB.items[s.slug]} />
               ))}
             </div>
           </div>
@@ -193,7 +259,8 @@ function servicesIndex(lang: Lang): Page {
 function servicePage(lang: Lang, s: Service): Page {
   const crumbs = [{ href: "/services", label: NAMES.services[lang] }, { label: s.name[lang] }];
   const c = s.caseSlug ? findCase(s.caseSlug) : undefined;
-  const faq = FAQ.slice(0, 5);
+  const depth = SERVICE_DEPTH[s.slug];
+  const faq = depth?.faq ?? FAQ.slice(0, 5);
   const path = `/services/${s.slug}`;
   return {
     title: s.meta.title[lang],
@@ -244,12 +311,24 @@ function servicePage(lang: Lang, s: Service): Page {
             </section>
             <section aria-labelledby="h-do" className="blk">
               <h2 id="h-do">{L(lang, "What exactly we do", "ماذا نقدم بالتحديد")}</h2>
-              <ul className="incl">
-                {s.deliver.map((d) => (
-                  <li key={d.en}>{d[lang]}</li>
-                ))}
-              </ul>
+              {depth ? (
+                <ul className="dlv">
+                  {depth.deliver.map((d) => (
+                    <li key={d.t.en}>
+                      <h3>{d.t[lang]}</h3>
+                      <p>{d.d[lang]}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="incl">
+                  {s.deliver.map((d) => (
+                    <li key={d.en}>{d[lang]}</li>
+                  ))}
+                </ul>
+              )}
             </section>
+            {depth && <Prose blk lang={lang} sections={depth.sections} />}
             <section aria-labelledby="h-how" className="blk">
               <h2 id="h-how">{L(lang, "How we work", "كيف نعمل")}</h2>
               <ol className="steps">
@@ -286,24 +365,7 @@ function servicePage(lang: Lang, s: Service): Page {
               </div>
             </section>
           </div>
-          <aside className="side">
-            <div className="side-card">
-              <b>{L(lang, "Free growth audit", "تحليل نمو مجاني")}</b>
-              <ul className="incl">
-                {AUDIT_COVERS.map((a) => (
-                  <li key={a.en}>{a[lang]}</li>
-                ))}
-              </ul>
-              <a className="btn" href="#contact">
-                {CTA[lang]}
-              </a>
-              <a className="btn ghost" href={WA} rel="noopener" target="_blank">
-                {L(lang, "WhatsApp", "واتساب")}
-              </a>
-              <p className="reassure">{L(lang, "We reply within one business day · No commitment", "نرد خلال يوم عمل واحد · بدون أي التزام")}</p>
-              <p className="side-badges">Google Partner · Adjust</p>
-            </div>
-          </aside>
+          <SideCard lang={lang} />
         </div>
       </>
     ),
@@ -344,6 +406,13 @@ function workIndex(lang: Lang): Page {
                 lang,
                 "So every figure on this page is set against the ad spend that produced it and comes from an independent source: an attribution tool such as Adjust for apps, or the client’s own sales, order and enrollment records. The label under each figure states which source was used, and each case study explains the method in full.",
                 "لذلك يُقارَن كل رقم في هذه الصفحة بالإنفاق الإعلاني الذي حققه، ويأتي من مصدر مستقل: أداة إسناد مثل Adjust للتطبيقات، أو سجلات المبيعات والطلبات والتسجيلات لدى العميل نفسه. وتوضح الشارة تحت كل رقم المصدر المستخدم، وتشرح كل دراسة حالة طريقة القياس بالتفصيل.",
+              )}
+            </p>
+            <p>
+              {L(
+                lang,
+                "The label under each figure names what stands behind it: measurement through Adjust, a dedicated enrollment page, results counted across several ad channels together, or growth held month after month rather than a one-off spike.",
+                "أما الشارة تحت كل رقم فتسمّي ما يقف خلفه: قياس عبر أداة Adjust، أو صفحة تسجيل مخصصة بُنيت للحملة، أو نتائج محسوبة عبر عدة قنوات إعلانية مجتمعة، أو نمو استمر شهراً بعد شهر وليس قفزة عابرة. وبذلك تعرف قبل قراءة الدراسة كيف تحقق الرقم ومن أين جاء.",
               )}
             </p>
           </div>
@@ -413,6 +482,7 @@ function casePage(lang: Lang, c: Case): Page {
             <h2 id="h-goal">{L(lang, "The goal", "الهدف")}</h2>
             <p>{c.goal[lang]}</p>
           </section>
+          <Prose blk lang={lang} sections={CASE_DEPTH[c.slug].sections.slice(0, 2)} />
           <section aria-labelledby="h-did" className="blk">
             <h2 id="h-did">{L(lang, "What we did", "ماذا فعلنا")}</h2>
             <ul className="incl">
@@ -421,6 +491,7 @@ function casePage(lang: Lang, c: Case): Page {
               ))}
             </ul>
           </section>
+          <Prose blk lang={lang} sections={CASE_DEPTH[c.slug].sections.slice(2, 3)} />
           <section aria-labelledby="h-res" className="blk">
             <h2 id="h-res">{L(lang, "The result and how it was measured", "النتيجة وطريقة قياسها")}</h2>
             <p className="res-line">
@@ -431,6 +502,7 @@ function casePage(lang: Lang, c: Case): Page {
             </p>
             <p>{c.measured[lang]}</p>
           </section>
+          <Prose blk lang={lang} sections={CASE_DEPTH[c.slug].sections.slice(3)} />
           <section aria-labelledby="h-used" className="blk">
             <h2 id="h-used">{L(lang, "Services used", "الخدمات المستخدمة")}</h2>
             <div className="svcs three">
@@ -467,11 +539,16 @@ function industriesIndex(lang: Lang): Page {
           h1={L(lang, "Industries we serve", "القطاعات التي نخدمها")}
           lead={L(lang, "Each industry measures success differently: orders, paying users, enrollments or bookings. We start from yours.", "كل قطاع يقيس النجاح بطريقة مختلفة: طلبات، أو مستخدمون يدفعون، أو تسجيلات، أو حجوزات. ونحن نبدأ من مقياسك أنت.")}
         />
+        <section className="sec">
+          <div className="wrap narrow">
+            <Prose lang={lang} sections={INDUSTRIES_HUB.intro} />
+          </div>
+        </section>
         <section className="sec alt">
           <div className="wrap">
             <div className="inds">
               {INDUSTRIES.map((i) => (
-                <IndustryCard key={i.slug} lang={lang} slug={i.slug} />
+                <IndustryCard key={i.slug} lang={lang} slug={i.slug} extra={INDUSTRIES_HUB.items[i.slug]} />
               ))}
             </div>
           </div>
@@ -504,6 +581,11 @@ function industryPage(lang: Lang, slug: string): Page {
             ))}
           </div>
         </Sec>
+        <section className="sec">
+          <div className="wrap narrow">
+            <Prose lang={lang} sections={INDUSTRY_DEPTH[i.slug].sections} />
+          </div>
+        </section>
         <Sec id="svc" alt title={L(lang, "The services that make the difference", "الخدمات التي تصنع الفرق")}>
           <div className="svcs">
             {i.services.map((s) => (
@@ -589,12 +671,20 @@ function processPage(lang: Lang): Page {
             ))}
           </ol>
         </Sec>
-        <Sec id="reports" title={L(lang, "What every report shows", "ماذا يتضمن كل تقرير")}>
+        <section className="sec">
+          <div className="wrap narrow">
+            <Prose lang={lang} sections={PROCESS_SECTIONS} />
+          </div>
+        </section>
+        <Sec id="reports" alt title={L(lang, "What every report shows", "ماذا يتضمن كل تقرير")}>
           <ul className="incl two-col">
             {REPORT_HAS.map((r) => (
               <li key={r.en}>{r[lang]}</li>
             ))}
           </ul>
+          <p className="more-line">
+            <a href={to(lang, "/engagement")}>{L(lang, "Engagement levels and what each includes", "مستويات العمل وما يشمله كل مستوى")}</a>
+          </p>
           <p className="more-line">
             <a href={to(lang, "/faq")}>{L(lang, "Questions about pricing, timing and contracts", "أسئلة عن التسعير والمدة والعقود")}</a>
           </p>
@@ -684,7 +774,12 @@ function aboutPage(lang: Lang): Page {
             </div>
           </div>
         </section>
-        <Sec id="why" alt title={L(lang, "What we stand for", "ما الذي يميزنا")}>
+        <section className="sec alt">
+          <div className="wrap narrow">
+            <Prose lang={lang} sections={ABOUT_SECTIONS} />
+          </div>
+        </section>
+        <Sec id="why" title={L(lang, "What we stand for", "ما الذي يميزنا")}>
           <div className="why">
             {WHY.map((w) => (
               <div key={w.t.en}>
@@ -694,7 +789,7 @@ function aboutPage(lang: Lang): Page {
             ))}
           </div>
         </Sec>
-        <Sec id="partners" title={L(lang, "Partnerships and company details", "الشراكات وبيانات الشركة")}>
+        <Sec id="partners" alt title={L(lang, "Partnerships and company details", "الشراكات وبيانات الشركة")}>
           <dl className="glance">
             <div>
               <dt>{L(lang, "Partnerships", "الشراكات")}</dt>
@@ -726,6 +821,139 @@ function aboutPage(lang: Lang): Page {
   };
 }
 
+const Tick = ({ v, lang }: { v: boolean | T; lang: Lang }) =>
+  typeof v === "object" ? (
+    <span className="eng-txt">{v[lang]}</span>
+  ) : v ? (
+    <span className="eng-yes" aria-label={L(lang, "Included", "مشمول")} role="img" />
+  ) : (
+    <span className="eng-no" aria-label={L(lang, "Not included", "غير مشمول")} role="img" />
+  );
+
+function engagementPage(lang: Lang): Page {
+  const crumbs = [{ label: L(lang, "Engagement levels", "مستويات العمل") }];
+  const spend = (i: number) => MIN_SPEND[i]?.[lang] ?? L(lang, "Set in the free audit", "يُحدد في التحليل المجاني");
+  return {
+    title: L(lang, "Engagement Levels: Launch, Growth, Partnership | OGP", "مستويات العمل: الانطلاق والنمو والشراكة | OGP"),
+    description: L(
+      lang,
+      "Three ways to work with OGP in Saudi Arabia: Launch, Growth and Partnership. See what each level includes and the ad spend it suits, then get your free audit.",
+      "ثلاث طرق للعمل مع OGP في السعودية: الانطلاق والنمو والشراكة. اعرف ما يشمله كل مستوى والإنفاق الإعلاني الذي يناسبه، ثم اطلب تحليلك المجاني.",
+    ),
+    crumbs,
+    body: (
+      <>
+        <PageHead
+          lang={lang}
+          crumbs={crumbs}
+          eyebrow={L(lang, "Engagement levels", "مستويات العمل")}
+          h1={L(lang, "Three engagement levels, one way of measuring", "ثلاثة مستويات للعمل، وطريقة قياس واحدة")}
+          lead={L(
+            lang,
+            "Pick the scope that fits your stage. We don't publish prices because they depend on the platforms, markets and work involved: after the free audit you get a written plan and price.",
+            "اختر النطاق الذي يناسب مرحلتك. لا ننشر الأسعار لأنها تعتمد على المنصات والأسواق وحجم العمل: بعد التحليل المجاني تصلك خطة وتسعير مكتوبان.",
+          )}
+        >
+          <Actions lang={lang} />
+        </PageHead>
+        <section aria-labelledby="h-levels" className="sec">
+          <div className="wrap">
+            <h2 className="vh" id="h-levels">
+              {L(lang, "What each level includes", "ماذا يشمل كل مستوى")}
+            </h2>
+            <div className="eng-scroll">
+              <table className="eng">
+                <thead>
+                  <tr>
+                    <th scope="col">{L(lang, "Deliverable", "المخرجات")}</th>
+                    {LEVELS.map((l) => (
+                      <th key={l.key} scope="col">
+                        <b>{l.name[lang]}</b>
+                        <span>{l.for[lang]}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ROWS.map((r) => (
+                    <tr key={r.t.en}>
+                      <th scope="row">{r.service ? <a href={to(lang, `/services/${r.service}`)}>{r.t[lang]}</a> : r.t[lang]}</th>
+                      {r.cells.map((c, n) => (
+                        <td key={n}>
+                          <Tick lang={lang} v={c} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  <tr className="eng-spend">
+                    <th scope="row">{L(lang, "Minimum monthly ad spend", "الحد الأدنى للإنفاق الإعلاني الشهري")}</th>
+                    {LEVELS.map((l, n) => (
+                      <td key={l.key}>{spend(n)}</td>
+                    ))}
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td />
+                    {LEVELS.map((l) => (
+                      <td key={l.key}>
+                        <a className="btn sm" data-cta={`engagement-${l.key}`} href="#contact">
+                          {L(lang, `Request ${l.name.en}`, `اطلب مستوى ${l.name.ar}`)}
+                        </a>
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div className="eng-cards">
+              {LEVELS.map((l, n) => (
+                <article className="eng-card" key={l.key}>
+                  <h3>{l.name[lang]}</h3>
+                  <p>{l.for[lang]}</p>
+                  <ul className="incl">
+                    {ROWS.filter((r) => r.cells[n] !== false).map((r) => {
+                      const c = r.cells[n];
+                      return <li key={r.t.en}>{typeof c === "object" ? `${r.t[lang]}: ${c[lang]}` : r.t[lang]}</li>;
+                    })}
+                  </ul>
+                  <p className="eng-min">
+                    <b>{L(lang, "Minimum monthly ad spend", "الحد الأدنى للإنفاق الإعلاني الشهري")}:</b> {spend(n)}
+                  </p>
+                  <a className="btn" data-cta={`engagement-${l.key}`} href="#contact">
+                    {L(lang, `Request ${l.name.en}`, `اطلب مستوى ${l.name.ar}`)}
+                  </a>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+        <Sec id="choose" alt title={L(lang, "How the level is chosen", "كيف يُختار المستوى")}>
+          <div className="method eng-note">
+            <p>
+              {L(
+                lang,
+                "Every level starts with the same two things: a free audit of your accounts, site and tracking, and conversion tracking set up before any money is spent. The difference is how many channels we run and how much of the path from ad to sale we take on.",
+                "يبدأ كل مستوى بالأمرين نفسيهما: تحليل مجاني لحساباتك وموقعك والتتبع، وإعداد تتبع التحويلات قبل إنفاق أي مبلغ. والفرق هو عدد القنوات التي نديرها، وحجم ما نتولاه من الطريق بين الإعلان وعملية البيع.",
+              )}
+            </p>
+            <p>
+              {L(
+                lang,
+                "In the audit we tell you which level fits your budget and goals, and whether your current ad spend is enough to reach them. You can move to another level later as results come in.",
+                "في التحليل نخبرك أي مستوى يناسب ميزانيتك وأهدافك، وهل إنفاقك الإعلاني الحالي كافٍ لتحقيقها. ويمكنك الانتقال إلى مستوى آخر لاحقاً مع ظهور النتائج.",
+              )}
+            </p>
+          </div>
+          <p className="more-line">
+            <a href={to(lang, "/faq")}>{L(lang, "Questions about pricing, timing and contracts", "أسئلة عن التسعير والمدة والعقود")}</a>
+          </p>
+        </Sec>
+      </>
+    ),
+  };
+}
+
 function faqPage(lang: Lang): Page {
   const crumbs = [{ label: L(lang, "FAQ", "الأسئلة الشائعة") }];
   return {
@@ -749,6 +977,9 @@ function faqPage(lang: Lang): Page {
         <section className="sec">
           <div className="wrap narrow">
             <Faq lang={lang} items={FAQ} />
+            <p className="more-line">
+              <a href={to(lang, "/engagement")}>{L(lang, "What each engagement level includes, and the minimum ad spend", "ماذا يشمل كل مستوى من مستويات العمل، والحد الأدنى للإنفاق الإعلاني")}</a>
+            </p>
           </div>
         </section>
       </>
@@ -805,6 +1036,170 @@ function freeAuditPage(lang: Lang): Page {
   };
 }
 
+/* ---------- blog ---------- */
+
+const BLOG: T = { en: "Blog", ar: "المدونة" };
+const fmtDate = (lang: Lang, iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function PostCard({ lang, a }: { lang: Lang; a: Article }) {
+  return (
+    <article className="post">
+      <span className="post-cat">{findCategory(a.category)!.name[lang]}</span>
+      <h3>
+        <a className="stretch" href={to(lang, `/blog/${a.slug}`)}>
+          {a.title[lang]}
+        </a>
+      </h3>
+      <p>{a.description[lang]}</p>
+      <span className="post-meta">
+        <time dateTime={a.date}>{fmtDate(lang, a.date)}</time> · {L(lang, `${readMinutes(a, "en")} min read`, `${readMinutes(a, "ar")} دقائق قراءة`)}
+      </span>
+    </article>
+  );
+}
+
+function CatStrip({ lang, active }: { lang: Lang; active?: string }) {
+  return (
+    <nav aria-label={L(lang, "Blog categories", "تصنيفات المدونة")} className="cat-strip">
+      <a aria-current={active ? undefined : "page"} href={to(lang, "/blog")}>
+        {L(lang, "All articles", "كل المقالات")}
+      </a>
+      {BLOG_CATEGORIES.map((c) => (
+        <a aria-current={active === c.slug ? "page" : undefined} href={to(lang, `/blog/category/${c.slug}`)} key={c.slug}>
+          {c.name[lang]} <span className="n">{inCategory(c.slug).length}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function blogIndex(lang: Lang, cat?: string): Page {
+  const c = cat ? findCategory(cat)! : undefined;
+  const crumbs = c ? [{ href: "/blog", label: BLOG[lang] }, { label: c.name[lang] }] : [{ label: BLOG[lang] }];
+  const list = c ? inCategory(c.slug) : ARTICLES;
+  return {
+    title: c
+      ? `${c.name[lang]} | ${L(lang, "OGP Blog", "مدونة OGP")}`
+      : L(lang, "Performance Marketing Blog for Saudi Businesses | OGP", "مدونة التسويق بالأداء للشركات السعودية | OGP"),
+    description: c
+      ? c.description[lang]
+      : L(
+          lang,
+          "Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia, written by the OGP team in Riyadh.",
+          "مقالات عملية عن الإعلانات المدفوعة وتتبع التحويلات ومعدل التحويل وتحسين محركات البحث للشركات في السعودية، يكتبها فريق OGP في الرياض.",
+        ),
+    crumbs,
+    schema: [
+      {
+        "@context": "https://schema.org",
+        "@type": c ? "CollectionPage" : "Blog",
+        name: c ? c.name[lang] : L(lang, "OGP Blog", "مدونة OGP"),
+        url: abs(lang, c ? `/blog/category/${c.slug}` : "/blog"),
+        inLanguage: lang,
+        publisher: ORG,
+      },
+    ],
+    body: (
+      <>
+        <PageHead
+          lang={lang}
+          crumbs={crumbs}
+          eyebrow={BLOG[lang]}
+          h1={c ? c.name[lang] : L(lang, "Performance marketing, explained with numbers", "التسويق بالأداء، مشروحاً بالأرقام")}
+          lead={
+            c
+              ? c.description[lang]
+              : L(
+                  lang,
+                  "How to plan ad budgets, track every sale and turn more visitors into customers. Written for businesses in Saudi Arabia and the Gulf.",
+                  "كيف تخطط ميزانيتك الإعلانية وتتتبع كل عملية بيع وتحوّل عدداً أكبر من الزوار إلى عملاء. مكتوبة للشركات في السعودية والخليج.",
+                )
+          }
+        />
+        <section className="sec">
+          <div className="wrap">
+            <CatStrip active={c?.slug} lang={lang} />
+            <div className="posts">
+              {list.map((a) => (
+                <PostCard a={a} key={a.slug} lang={lang} />
+              ))}
+            </div>
+            {c && (
+              <p className="more-line">
+                <a href={to(lang, `/services/${c.service}`)}>{findService(c.service)!.h1[lang]}</a>
+              </p>
+            )}
+          </div>
+        </section>
+      </>
+    ),
+  };
+}
+
+function articlePage(lang: Lang, a: Article): Page {
+  const c = findCategory(a.category)!;
+  const crumbs = [
+    { href: "/blog", label: BLOG[lang] },
+    { href: `/blog/category/${c.slug}`, label: c.name[lang] },
+    { label: a.title[lang] },
+  ];
+  const path = `/blog/${a.slug}`;
+  const more = inCategory(c.slug).filter((x) => x.slug !== a.slug).concat(ARTICLES.filter((x) => x.category !== c.slug)).slice(0, 3);
+  return {
+    title: `${a.metaTitle[lang]} | OGP`,
+    description: a.description[lang],
+    crumbs,
+    schema: [
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: a.title[lang],
+        description: a.description[lang],
+        datePublished: a.date,
+        dateModified: a.date,
+        inLanguage: lang,
+        url: abs(lang, path),
+        mainEntityOfPage: abs(lang, path),
+        author: ORG,
+        publisher: ORG,
+        articleSection: c.name[lang],
+      },
+    ],
+    body: (
+      <>
+        <PageHead lang={lang} crumbs={crumbs} eyebrow={c.name[lang]} h1={a.title[lang]} lead={a.lead[lang]}>
+          <p className="post-meta">
+            <time dateTime={a.date}>{fmtDate(lang, a.date)}</time> · {L(lang, `${readMinutes(a, "en")} min read`, `${readMinutes(a, "ar")} دقائق قراءة`)}
+          </p>
+        </PageHead>
+        <div className="wrap svc-layout">
+          <div className="svc-main article">
+            <Prose blk lang={lang} sections={a.sections} />
+            <section className="blk closing">
+              <p>{a.closing.text[lang]}</p>
+              <p className="more-line">
+                <a href={to(lang, `/services/${a.closing.service}`)}>{a.closing.anchor[lang]}</a>
+              </p>
+            </section>
+            {more.length > 0 && (
+              <section aria-labelledby="h-more" className="blk">
+                <h2 id="h-more">{L(lang, "Keep reading", "اقرأ أيضاً")}</h2>
+                <div className="posts">
+                  {more.map((x) => (
+                    <PostCard a={x} key={x.slug} lang={lang} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+          <SideCard lang={lang} />
+        </div>
+      </>
+    ),
+  };
+}
+
 /* ---------- routing ---------- */
 
 export const INNER_PATHS: string[] = [
@@ -815,19 +1210,29 @@ export const INNER_PATHS: string[] = [
   "/industries",
   ...INDUSTRIES.map((i) => `/industries/${i.slug}`),
   "/process",
+  "/engagement",
   "/about",
   "/faq",
   "/free-audit",
+  "/blog",
+  ...BLOG_CATEGORIES.map((c) => `/blog/category/${c.slug}`),
+  ...ARTICLES.map((a) => `/blog/${a.slug}`),
 ];
 
 function resolve(lang: Lang, path: string): Page | null {
-  const [a, b, extra] = path.split("/").filter(Boolean);
+  const [a, b, extra, more] = path.split("/").filter(Boolean);
+  if (a === "blog") {
+    if (!b) return blogIndex(lang);
+    if (b === "category") return extra && !more && findCategory(extra) ? blogIndex(lang, extra) : null;
+    return !extra && findArticle(b) ? articlePage(lang, findArticle(b)!) : null;
+  }
   if (extra) return null;
   if (a === "services") return b ? (findService(b) ? servicePage(lang, findService(b)!) : null) : servicesIndex(lang);
   if (a === "work") return b ? (findCase(b) ? casePage(lang, findCase(b)!) : null) : workIndex(lang);
   if (a === "industries") return b ? (findIndustry(b) ? industryPage(lang, b) : null) : industriesIndex(lang);
   if (b) return null;
   if (a === "process") return processPage(lang);
+  if (a === "engagement") return engagementPage(lang);
   if (a === "about") return aboutPage(lang);
   if (a === "faq") return faqPage(lang);
   if (a === "free-audit") return freeAuditPage(lang);
