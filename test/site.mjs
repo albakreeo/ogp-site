@@ -1,0 +1,61 @@
+// Starts the production build on a free port and reads the parts of a page that must survive a redesign.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createServer } from "node:net";
+
+const freePort = () =>
+  new Promise((resolve) => {
+    const s = createServer().listen(0, () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+
+/** Runs `next start` (needs `npm run build` first) without a database or mail key, so nothing is stored or sent. */
+export async function startSite() {
+  const port = await freePort();
+  const env = { ...process.env, DATABASE_URL: "", POSTGRES_URL: "", RESEND_API_KEY: "" };
+  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { env, stdio: "ignore" });
+  const base = `http://localhost:${port}`;
+  for (let i = 0; i < 100; i++) {
+    try {
+      await fetch(base, { method: "HEAD" });
+      return { base, stop: () => child.kill() };
+    } catch {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  child.kill();
+  throw new Error("the site did not start: run `npm run build` first");
+}
+
+const decode = (s) =>
+  s.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const attr = (tag, name) => {
+  const m = new RegExp(`\\s${name}(?:="([^"]*)")?(?=[\\s/>])`, "i").exec(tag);
+  return m ? decode(m[1] ?? "") : undefined;
+};
+const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, "gi")) ?? [];
+
+/** What search engines, GTM and the lead API depend on. */
+export function readPage(html) {
+  const meta = (k) => attr(tags(html, "meta").find((t) => attr(t, "name") === k || attr(t, "property") === k) ?? "", "content");
+  const links = tags(html, "link");
+  const jsonLd = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
+  const form = /<form\b[^>]*id="lead"[^>]*>.*?<\/form>/s.exec(html)?.[0] ?? "";
+  const root = tags(html, "html")[0];
+  return {
+    lang: attr(root, "lang"),
+    dir: attr(root, "dir"),
+    title: decode(/<title>(.*?)<\/title>/s.exec(html)?.[1] ?? ""),
+    description: meta("description"),
+    ogTitle: meta("og:title"),
+    ogImage: meta("og:image"),
+    canonical: attr(links.find((t) => attr(t, "rel") === "canonical") ?? "", "href"),
+    hreflang: Object.fromEntries(links.filter((t) => attr(t, "hrefLang")).map((t) => [attr(t, "hrefLang"), attr(t, "href")])),
+    jsonLd: jsonLd.map((d) => `${d["@type"] ?? "graph"} ${createHash("sha1").update(JSON.stringify(d)).digest("hex").slice(0, 10)}`),
+    h1: tags(html, "h1").length,
+    formFields: tags(form, "(?:input|select)").map((t) => `${attr(t, "name")}${attr(t, "required") === undefined ? "" : " required"}`),
+    gtm: html.includes("GTM-W8QSFDCZ"),
+  };
+}

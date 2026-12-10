@@ -42,11 +42,11 @@
     var a = e.target.closest && e.target.closest('a[href="#contact"]');
     if (!a) return;
     if (a.id === 'calc-cta') {
-      /* growth simulator: keep the visitor's numbers with the request */
-      lastCta = 'growth-calc v=' + v.value + ' c=' + (+c.value).toFixed(1) + ' aov=' + a2.value + (b.checked ? ' +10%' : '');
+      /* growth simulator: keep the visitor's budget with the request */
+      lastCta = 'growth-calc budget=' + sr.value;
       return;
     }
-    var box = a.closest('section, header, footer, .mbar');
+    var box = a.closest('section, header, footer');
     lastCta = box ? (box.id || box.tagName.toLowerCase()) : 'page';
   });
 
@@ -59,7 +59,6 @@
   function setMenu(open) {
     menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     mnav.hidden = !open;
-    document.body.classList.toggle('menu-open', open);
   }
   if (menuBtn && mnav) {
     menuBtn.addEventListener('click', function () { setMenu(mnav.hidden); });
@@ -67,124 +66,31 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mnav.hidden) { setMenu(false); menuBtn.focus(); } });
   }
 
-  /* services: four on phones, the rest behind a button */
-  var svcs = document.getElementById('svcs'), more = document.getElementById('svcs-more');
-  if (svcs && more) more.addEventListener('click', function () {
-    svcs.classList.add('open'); more.setAttribute('aria-expanded', 'true'); more.hidden = true;
-  });
-
   /* email address assembled here, so it is not in the HTML for harvesters */
   document.querySelectorAll('a.em[data-u][data-d]').forEach(function (a) {
     var addr = a.getAttribute('data-u') + '@' + a.getAttribute('data-d');
-    var icon = a.querySelector('svg');
     a.href = 'mailto:' + addr; a.textContent = addr; a.setAttribute('translate', 'no');
-    if (icon) a.insertBefore(icon, a.firstChild);
     a.addEventListener('click', function () { sendEvent('email_click'); });
   });
 
   /* footer year stays current between rebuilds */
   document.querySelectorAll('.yr').forEach(function (el) { el.textContent = String(new Date().getFullYear()); });
 
-  /* the bottom action bar steps aside while the form is on screen */
-  var mbar = document.getElementById('mbar'), contact = document.getElementById('contact');
-  if (mbar && contact && 'IntersectionObserver' in window) {
-    new IntersectionObserver(function (en) { mbar.classList.toggle('away', en[0].isIntersecting); }, { threshold: 0.05 }).observe(contact);
+  /* on phones the WhatsApp button steps aside while the form is on screen */
+  var wa = document.getElementById('wa'), contact = document.getElementById('contact');
+  if (wa && contact && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (en) { wa.classList.toggle('away', en[0].isIntersecting); }, { threshold: 0.05 }).observe(contact);
   }
 
-  /* header gets a solid backdrop once the page scrolls, so section headings never show through it */
-  var navEl = document.querySelector('.nav');
-  if (navEl) {
-    var onScroll = function () { navEl.classList.toggle('scrolled', window.scrollY > 80); };
-    window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  /* growth simulator: the budget times a conservative return of 3 */
+  var sr = document.getElementById('sr');
+  function estimate() {
+    var budget = (+sr.value).toLocaleString('en-US'), revenue = (sr.value * 3).toLocaleString('en-US');
+    document.getElementById('sb').textContent = budget;
+    document.getElementById('so').textContent = revenue;
+    sr.setAttribute('aria-valuetext', ar ? budget + ' ريال، الإيراد التقديري ' + revenue + ' ريال' : budget + ' SAR, estimated revenue ' + revenue + ' SAR');
   }
-
-  /* hero light that follows the cursor */
-  var hero = document.getElementById('hero');
-  if (hero && !reduce) {
-    var tx = 0.5, ty = 0.3, cx = tx, cy = ty, t = 0, idle = true;
-    hero.addEventListener('pointermove', function (e) {
-      if (e.pointerType === 'touch') return;
-      var r = hero.getBoundingClientRect();
-      tx = (e.clientX - r.left) / r.width;
-      ty = (e.clientY - r.top) / r.height;
-      idle = false;
-    });
-    hero.addEventListener('pointerleave', function () { idle = true; });
-    (function tick() {
-      if (idle) { t += 0.005; tx = 0.5 + 0.28 * Math.sin(t); ty = 0.3 + 0.12 * Math.cos(t * 1.3); }
-      cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
-      hero.style.setProperty('--x', (cx * 100).toFixed(2) + '%');
-      hero.style.setProperty('--y', (cy * 100).toFixed(2) + '%');
-      requestAnimationFrame(tick);
-    })();
-  }
-
-  /* service cards: light under the pointer */
-  document.querySelectorAll('.svc').forEach(function (c) {
-    c.addEventListener('pointermove', function (e) {
-      var r = c.getBoundingClientRect();
-      c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      c.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  });
-
-  /* clients marquee: duplicate once for a seamless loop */
-  var track = document.getElementById('marquee');
-  if (track && !reduce && !window.matchMedia('(max-width: 820px)').matches) {
-    Array.prototype.slice.call(track.children).forEach(function (n) {
-      var c = n.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.appendChild(c);
-    });
-  }
-
-  /* growth equation calculator */
-  var v = document.getElementById('vis'), c = document.getElementById('conv'), a2 = document.getElementById('aov'), b = document.getElementById('boost');
-  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
-  /* revenue figure eases to its new value, so a changed lever reads as cause and effect */
-  var revEl = document.getElementById('rev'), shown = 300000, raf = 0;
-  function showRev(to) {
-    cancelAnimationFrame(raf);
-    if (reduce) { shown = to; revEl.textContent = fmt(to); return; }
-    var from = shown, t0 = performance.now(), dur = 420;
-    (function step(now) {
-      var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-      shown = from + (to - from) * e;
-      revEl.textContent = fmt(shown);
-      if (p < 1) raf = requestAnimationFrame(step); else shown = to;
-    })(t0);
-  }
-  if (v && c && a2 && b && revEl) {
-  /* number fields beside the sliders: typing a value moves the slider; the slider updates the field unless it is being typed in */
-  function setNum(id, val) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = val; }
-  document.querySelectorAll('input.num[data-for]').forEach(function (n) {
-    n.addEventListener('input', function () {
-      var r = document.getElementById(n.getAttribute('data-for')), x = parseFloat(n.value);
-      if (!r || isNaN(x)) return;
-      r.value = Math.min(+r.max, Math.max(+r.min, x));
-      r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));
-    });
-    n.addEventListener('blur', calc);
-  });
-  function calc() {
-    var vv = +v.value, cc = +c.value, aa = +a2.value;
-    var base = vv * cc / 100 * aa, on = b.checked;
-    setNum('vOut', vv);
-    setNum('cOut', +cc.toFixed(1));
-    setNum('aOut', aa);
-    [v, c, a2].forEach(function (r) { r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(1) + '%'); });
-    showRev(on ? base * 1.331 : base);
-    document.getElementById('gain').hidden = !on;
-    document.getElementById('was').textContent = on ? '(' + fmt(base) + ')' : '';
-  }
-  [v, c, a2, b].forEach(function (el) { el.addEventListener('input', calc); el.addEventListener('change', calc); });
-  /* screen readers hear the final figure once, not every frame of the animation */
-  [v, c, a2, b].forEach(function (el) {
-    el.addEventListener('change', function () {
-      var base = +v.value * +c.value / 100 * +a2.value, on = b.checked;
-      document.getElementById('calc-sr').textContent = (ar ? 'الإيرادات الشهرية: ' : 'Monthly revenue: ') + fmt(on ? base * 1.331 : base) + (ar ? ' ر.س' : ' SAR');
-    });
-  });
-  calc();
-  }
+  if (sr) { sr.addEventListener('input', estimate); estimate(); }
 
   /* lead form: sends the request to /api/lead (email) */
   var leadForm = document.getElementById('lead');
@@ -226,14 +132,14 @@
           var msg = ar
             ? 'مرحباً OGP، أرسلت طلب تحليل مجاني.\nالاسم: ' + name + '\nالجوال: ' + phone
             : 'Hello OGP, I just sent a free audit request.\nName: ' + name + '\nPhone: ' + phone;
-          var wa = document.createElement('a');
-          wa.id = 'wa-follow';
-          wa.className = 'btn';
-          wa.target = '_blank';
-          wa.rel = 'noopener';
-          wa.href = 'https://wa.me/966579294514?text=' + encodeURIComponent(msg);
-          wa.textContent = ar ? 'تابع المحادثة عبر واتساب' : 'Continue on WhatsApp';
-          statusEl.insertAdjacentElement('afterend', wa);
+          var follow = document.createElement('a');
+          follow.id = 'wa-follow';
+          follow.className = 'btn';
+          follow.target = '_blank';
+          follow.rel = 'noopener';
+          follow.href = 'https://wa.me/966579294514?text=' + encodeURIComponent(msg);
+          follow.textContent = ar ? 'تابع المحادثة عبر واتساب' : 'Continue on WhatsApp';
+          statusEl.insertAdjacentElement('afterend', follow);
           leadForm.reset();
         } else if (res.status === 422) {
           statusEl.textContent = ar ? 'يرجى التحقق من الاسم ورقم الجوال.' : 'Please check your name and phone number.';
@@ -247,22 +153,26 @@
       .then(function () { btn.disabled = false; });
   });
 
-  /* list reveals: services, process steps, results, reasons. Content stays readable if the observer never runs. */
+  /* cards and titles rise into view. What is already on screen stays put, and without JS nothing is hidden. */
   if (!reduce && 'IntersectionObserver' in window) {
-    var targets = document.querySelectorAll('.svc, .steps li, .case, .why > div');
-    var seen = new Map();
-    app.classList.add('js-rv');
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+        if (!en.isIntersecting) return;
+        var el = en.target;
+        io.unobserve(el);
+        el.classList.add('in');
+        /* then hand the card back to its own hover transition */
+        setTimeout(function () { el.classList.remove('rv', 'in'); }, 1300);
       });
-    }, { threshold: 0.15, rootMargin: '0px 0px -6% 0px' });
-    targets.forEach(function (el) {
-      var n = seen.get(el.parentNode) || 0;
-      seen.set(el.parentNode, n + 1);
-      el.style.setProperty('--i', Math.min(n, 6));
-      if (!el.parentNode.classList.contains('steps')) el.classList.add('rv');
+    }, { rootMargin: '0px 0px -8% 0px' });
+    var order = new Map();
+    document.querySelectorAll('.rv').forEach(function (el) {
+      if (el.getBoundingClientRect().top < window.innerHeight) { el.classList.remove('rv'); return; }
+      var n = order.get(el.parentNode) || 0;
+      order.set(el.parentNode, n + 1);
+      el.style.setProperty('--i', n % 4);
       io.observe(el);
     });
+    app.classList.add('js-rv');
   }
 })();

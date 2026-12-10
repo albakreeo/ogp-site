@@ -1,6 +1,7 @@
 // Schema.org structured data (JSON-LD) describing OGP as a business, added to every page.
 import { SITE_URL } from "./seo";
 import { homePath, type Lang } from "./localize";
+import type { QA } from "./site/content-types";
 
 const ORG_ID = `${SITE_URL}/#organization`;
 
@@ -78,6 +79,12 @@ export function organizationSchema(lang: Lang) {
     ],
   };
 }
+
+export const faqSchema = (lang: Lang, items: QA[]) => ({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: items.map((f) => ({ "@type": "Question", name: f.q[lang], acceptedAnswer: { "@type": "Answer", text: f.a[lang] } })),
+});
 
 export function JsonLd({ data }: { data: unknown }) {
   return (

@@ -1,6 +1,7 @@
 // Editable page text. Elements in app/body.html carry data-cms="<key>" and hold
-// <span class="en">…</span><span class="ar">…</span>; the markup is the default
-// and an override from site_settings replaces the two spans.
+// <span class="en">…</span><span class="ar">…</span>: the file is the default
+// and an override from site_settings wins over it.
+import type { Lang } from "./localize";
 import type { Settings } from "./settings";
 
 export const CONTENT_FIELDS = [
@@ -18,8 +19,6 @@ export const CONTENT_FIELDS = [
 
 export type ContentKey = (typeof CONTENT_FIELDS)[number]["key"];
 
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const unesc = (s: string) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
@@ -36,15 +35,8 @@ export function readDefaults(html: string): Record<string, { en: string; ar: str
   return out;
 }
 
-export function applyContent(html: string, settings: Settings): string {
-  let out = html;
-  for (const f of CONTENT_FIELDS) {
-    const en = settings[`content.${f.key}.en`];
-    const ar = settings[`content.${f.key}.ar`];
-    if (!en && !ar) continue;
-    out = out.replace(pattern(f.key), (_m, open: string, curEn: string, curAr: string) =>
-      `${open}<span class="en">${en ? esc(en) : curEn}</span><span class="ar">${ar ? esc(ar) : curAr}</span>`,
-    );
-  }
-  return out;
+/** The text to show in one language: the admin's override, or the default from app/body.html. */
+export function pageText(html: string, settings: Settings, lang: Lang): Record<ContentKey, string> {
+  const defaults = readDefaults(html);
+  return Object.fromEntries(CONTENT_FIELDS.map(({ key }) => [key, settings[`content.${key}.${lang}`] || defaults[key][lang]])) as Record<ContentKey, string>;
 }

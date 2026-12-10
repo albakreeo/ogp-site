@@ -10,18 +10,22 @@ npm run build && npm start
 ```
 
 ## Structure
-- `app/body.html` — homepage markup, both languages side by side (`<span class="en">` / `<span class="ar">`)
-- `lib/localize.ts` — builds one language from it on the server: `/` is Arabic, `/en` is English
-  (the other language is removed from the HTML, images go through the Next.js optimizer)
+- `lib/site/` — the pages: `home-sections.tsx` (homepage), `pages.tsx` (all inner pages), `blocks.tsx` (section bands, cards,
+  tables), `ui.tsx` (header, footer, lead form), `sprite.ts` and `art.tsx` (icons, illustrations), `data.ts` and `content/` (texts)
+- `app/body.html` — default homepage headings and texts that `/admin/seo` can override, in both languages
 - `app/(ar)`, `app/(en)`, `app/(admin)` — separate root layouts (`<html lang dir>` per language)
 - `lib/shell.tsx` — shared `<html>`: self-hosted fonts (`lib/fonts.ts`), GTM, JSON-LD (`lib/schema.tsx`)
 - `lib/seo.ts` — titles, descriptions, canonical, hreflang, Open Graph per language
 - `app/global-not-found.tsx` — the 404 page; `app/sitemap.ts` — sitemap with lastmod and language alternates
-- `app/site.css` — homepage styles; `public/site.js` — mobile menu, growth calculator, form, animations
+- `app/site.css` — all public styles; `public/site.js` — mobile menu, growth simulator, form, animations
 - `public/img/` — client logos and photos; `public/icons/`, `public/favicon.ico` — site icons
 - `public/llms.txt` — company summary for AI assistants
 
-When you edit `app/body.html` or the privacy text, bump the dates in `app/sitemap.ts`.
+When you edit a page or the privacy text, bump the dates in `app/sitemap.ts`.
+
+## Check
+`npm run build && node --test test/*.test.mjs` starts the build without a database and checks every public URL against
+`test/baseline.json` (titles, descriptions, canonical, hreflang, JSON-LD, form fields), the homepage sections, links and ids.
 
 ## Deploy (Vercel)
 Import this repository in Vercel (Add New → Project). No settings needed — Next.js is detected automatically.

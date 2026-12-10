@@ -3,8 +3,8 @@
   "short_name": "OGP",
   "start_url": "/",
   "display": "browser",
-  "background_color": "#06110C",
-  "theme_color": "#06110C",
+  "background_color": "#F6F5F1",
+  "theme_color": "#FFFFFF",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }

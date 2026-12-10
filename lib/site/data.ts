@@ -1,6 +1,8 @@
 // Content of the inner pages (services, case studies, industries, about, process, FAQ, free audit),
 // in Arabic and English. Text marked "review" in the handover must be checked by OGP before launch.
 
+import type { IconName } from "./sprite";
+
 export type T = { ar: string; en: string };
 export type ServiceSlug =
   | "paid-ads"
@@ -16,7 +18,7 @@ export type CaseSlug = "tania-water" | "ghiras-alakhlaq" | "drive-7" | "daleel-s
 
 export type Service = {
   slug: ServiceSlug;
-  icon: string;
+  icon: IconName;
   core?: boolean;
   name: T;
   short: T;
@@ -34,7 +36,7 @@ export type Service = {
 export const SERVICES: Service[] = [
   {
     slug: "paid-ads",
-    icon: "i-ads",
+    icon: "target",
     core: true,
     name: { en: "Paid ads", ar: "الإعلانات المدفوعة" },
     short: {
@@ -90,7 +92,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "tracking-analytics",
-    icon: "i-track",
+    icon: "chart",
     core: true,
     name: { en: "Tracking and analytics", ar: "التتبع والتحليلات" },
     short: {
@@ -147,7 +149,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "seo",
-    icon: "i-seo",
+    icon: "search",
     name: { en: "SEO and Google Maps", ar: "تحسين محركات البحث وخرائط قوقل" },
     short: {
       en: "Technical and local-content optimization that captures existing demand in the Saudi market.",
@@ -200,7 +202,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "cro",
-    icon: "i-cro",
+    icon: "funnel",
     name: { en: "Conversion rate optimization", ar: "تحسين معدل التحويل" },
     short: {
       en: "User journeys, A/B tests and landing pages: more revenue from the same visits.",
@@ -253,7 +255,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "web-ecommerce",
-    icon: "i-web",
+    icon: "store",
     name: { en: "Websites and online stores", ar: "المواقع والمتاجر الإلكترونية" },
     short: {
       en: "Built around one goal: more sales, not just a nice display.",
@@ -307,7 +309,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "mobile-apps",
-    icon: "i-app",
+    icon: "phone",
     name: { en: "Mobile apps", ar: "تطبيقات الجوال" },
     short: {
       en: "Built-in measurement of every user’s source, from install to purchase.",
@@ -362,7 +364,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "landing-pages",
-    icon: "i-lp",
+    icon: "page",
     name: { en: "Landing pages", ar: "صفحات الهبوط" },
     short: {
       en: "Pages built for campaigns and launches, tied to precise measurement.",
@@ -417,7 +419,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "retargeting",
-    icon: "i-retarget",
+    icon: "repeat",
     name: { en: "Retargeting and reports", ar: "إعادة الاستهداف والتقارير" },
     short: {
       en: "Winning back visitors who didn’t complete, with regular reports and clear recommendations.",
@@ -778,6 +780,6 @@ export const FAQ: { q: T; a: T }[] = [
 
 export const findService = (s: string) => SERVICES.find((x) => x.slug === s);
 export const findCase = (s: string) => CASES.find((x) => x.slug === s);
-export const INDUSTRY_ICON: Record<IndustrySlug, string> = { ecommerce: "i-cart", "mobile-apps": "i-app", education: "i-edu", services: "i-bag" };
+export const INDUSTRY_ICON: Record<IndustrySlug, IconName> = { ecommerce: "store", "mobile-apps": "phone", education: "book", services: "users" };
 
 export const findIndustry = (s: string) => INDUSTRIES.find((x) => x.slug === s);

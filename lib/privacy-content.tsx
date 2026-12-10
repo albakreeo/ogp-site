@@ -1,38 +1,27 @@
-import "./privacy.css";
+import "@/app/site.css";
 import { Email } from "./email";
-import { homePath, privacyPath, type Lang } from "./localize";
+import type { Lang } from "./localize";
+import { Band } from "./site/blocks";
+import { Crumbs, Frame, L } from "./site/ui";
 
 const UPDATED_EN = "28 November 2026";
 const UPDATED_AR = "28 نوفمبر 2026";
 
 /** The privacy policy in one language; /privacy is Arabic, /en/privacy is English. */
 export function PrivacyPage({ lang }: { lang: Lang }) {
-  const other: Lang = lang === "ar" ? "en" : "ar";
+  const title = L(lang, "Privacy Policy", "سياسة الخصوصية");
   return (
-    <div className="pv" dir={lang === "ar" ? "rtl" : "ltr"}>
-      <header className="pv-top">
-        <div className="pv-bar">
-          <a className="home" href={homePath(lang)}>OGP</a>
-          <nav className="pv-langs" aria-label={lang === "ar" ? "اللغة" : "Language"}>
-            <a href={privacyPath(other)} hrefLang={other} lang={other}>
-              {other === "ar" ? "العربية" : "English"}
-            </a>
-          </nav>
-        </div>
-      </header>
-      <main className="pv-main">
-        {lang === "ar" ? <Arabic /> : <English />}
-      </main>
-    </div>
+    <Frame audit={L(lang, "/en/free-audit", "/free-audit")} lang={lang} path="/privacy">
+      <Crumbs items={[{ label: title }]} lang={lang} />
+      <Band h1 id="hero" kind="dot" sub={L(lang, `Last updated: ${UPDATED_EN}`, `آخر تحديث: ${UPDATED_AR}`)} title={title} />
+      <Band id="policy">{lang === "ar" ? <Arabic /> : <English />}</Band>
+    </Frame>
   );
 }
 
 function Arabic() {
   return (
-        <article className="pv-doc">
-          <h1>سياسة الخصوصية</h1>
-          <p className="upd">آخر تحديث: {UPDATED_AR}</p>
-
+        <article className="card prose article">
           <h2>من نحن</h2>
           <p>
             شركة أونلاين جروث بارتنر أو جي بي (OGP)، الرياض، المملكة العربية السعودية، الرقم الوطني الموحد 7034236914.
@@ -87,10 +76,7 @@ function Arabic() {
 
 function English() {
   return (
-        <article className="pv-doc">
-          <h1>Privacy Policy</h1>
-          <p className="upd">Last updated: {UPDATED_EN}</p>
-
+        <article className="card prose article">
           <h2>Who we are</h2>
           <p>
             Online Growth Partner Co. (OGP), Riyadh, Saudi Arabia, Unified National Number 7034236914. We are the

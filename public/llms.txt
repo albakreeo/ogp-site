@@ -38,6 +38,8 @@ Key facts:
 - [About](https://www.ogpdigital.com/about) ([English](https://www.ogpdigital.com/en/about)): company, founder, partnerships.
 - [FAQ](https://www.ogpdigital.com/faq) ([English](https://www.ogpdigital.com/en/faq)): pricing, timing, reports, contracts, minimum budget, measurement.
 - [Free audit](https://www.ogpdigital.com/free-audit) ([English](https://www.ogpdigital.com/en/free-audit))
+- [Tools](https://www.ogpdigital.com/tools/google-ads) ([English](https://www.ogpdigital.com/en/tools/google-ads)): how OGP uses each platform: google-ads, meta, snapchat, tiktok, ga4, gtm, adjust, looker-studio, salla, zid, woocommerce.
+- [Contact](https://www.ogpdigital.com/contact) ([English](https://www.ogpdigital.com/en/contact))
 - [Privacy policy, Arabic](https://www.ogpdigital.com/privacy)
 - [Privacy policy, English](https://www.ogpdigital.com/en/privacy)
 
