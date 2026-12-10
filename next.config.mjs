@@ -1,4 +1,4 @@
-// Widths must match IMAGE_SIZES / DEVICE_SIZES in lib/localize.ts.
+// The widths used with photo() in lib/site/ui.tsx must be in these lists.
 const imageSizes = [32, 48, 64, 96, 128, 160, 256, 320, 384];
 const deviceSizes = [640, 750, 828, 1080, 1200, 1920];
 

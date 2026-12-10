@@ -1,0 +1,51 @@
+// Every public URL keeps its address, SEO tags, structured data and lead form.
+// Record a new baseline on purpose only: `npm run build && UPDATE_BASELINE=1 node --test test/*.test.mjs`.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { after, before, test } from "node:test";
+import { readPage, startSite } from "./site.mjs";
+
+const FILE = new URL("./baseline.json", import.meta.url);
+const HEADERS = ["x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy", "content-security-policy-report-only"];
+let site;
+before(async () => {
+  site = await startSite();
+});
+after(() => site?.stop());
+
+async function snapshot() {
+  const sitemap = await (await fetch(`${site.base}/sitemap.xml`)).text();
+  const paths = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  const home = await fetch(site.base);
+  const pages = {};
+  for (const p of paths) {
+    const res = await fetch(site.base + p);
+    pages[p] = { status: res.status, ...readPage(await res.text()) };
+  }
+  return {
+    headers: Object.fromEntries(HEADERS.map((h) => [h, home.headers.get(h)])),
+    llms: (await (await fetch(`${site.base}/llms.txt`)).text()).length > 500,
+    notFound: (await fetch(`${site.base}/no-such-page`)).status,
+    pages,
+  };
+}
+
+test("the public URLs match the recorded baseline", async (t) => {
+  const now = await snapshot();
+  if (process.env.UPDATE_BASELINE) fs.writeFileSync(FILE, `${JSON.stringify(now, null, 1)}\n`);
+  const was = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  assert.deepEqual(Object.keys(was.pages).filter((p) => !now.pages[p]), [], "pages that left the sitemap");
+  assert.deepEqual({ ...now, pages: 0 }, { ...was, pages: 0 });
+  for (const p of Object.keys(was.pages)) await t.test(p, () => assert.deepEqual(now.pages[p], was.pages[p]));
+});
+
+test("every page has one H1, a canonical, both languages and the lead form", async () => {
+  const { pages } = await snapshot();
+  for (const [p, d] of Object.entries(pages)) {
+    assert.equal(d.status, 200, p);
+    assert.equal(d.h1, 1, p);
+    assert.ok(d.title && d.description && d.canonical && d.gtm, p);
+    assert.deepEqual(Object.keys(d.hreflang).sort(), ["ar", "en", "x-default"], p);
+    if (!p.endsWith("/privacy")) assert.deepEqual(d.formFields, ["company", "name required", "phone required", "site", "need", "consent required"], p);
+  }
+});

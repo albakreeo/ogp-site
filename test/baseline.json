@@ -1,0 +1,2199 @@
+{
+ "headers": {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "SAMEORIGIN",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+  "content-security-policy-report-only": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.google-analytics.com https://*.googleadservices.com https://*.doubleclick.net https://*.google.com https://connect.facebook.net https://analytics.tiktok.com https://sc-static.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; frame-src https://www.googletagmanager.com https://*.doubleclick.net https://*.google.com https://www.facebook.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+ },
+ "llms": true,
+ "notFound": 404,
+ "pages": {
+  "/": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "OGP | وكالة تسويق بالأداء في الرياض: إعلانات وتتبع",
+   "description": "وكالة أداء رقمي في الرياض: إدارة الإعلانات المدفوعة، تتبع التحويلات، تحسين محركات البحث ومعدل التحويل، المواقع والتطبيقات. اطلب تحليلك المجاني.",
+   "ogTitle": "OGP | وكالة تسويق بالأداء في الرياض: إعلانات وتتبع",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com",
+    "en": "https://www.ogpdigital.com/en",
+    "x-default": "https://www.ogpdigital.com"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "FAQPage f6a47d424c"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "OGP | Performance Marketing Agency in Riyadh, Saudi Arabia",
+   "description": "Digital performance agency in Riyadh: paid ads, conversion tracking, SEO, conversion optimization, websites and apps. Get your free growth audit.",
+   "ogTitle": "OGP | Performance Marketing Agency in Riyadh, Saudi Arabia",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com",
+    "en": "https://www.ogpdigital.com/en",
+    "x-default": "https://www.ogpdigital.com"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "FAQPage 2e54f33bb8"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "أفضل شركات التسويق في الرياض: خدمات OGP الرقمية",
+   "description": "ثماني خدمات تسويق بالأداء في الرياض: إعلانات مدفوعة، تتبع، SEO، تحسين التحويل، مواقع، تطبيقات، صفحات هبوط وإعادة استهداف، وكلها تُقاس بالإيرادات.",
+   "ogTitle": "أفضل شركات التسويق في الرياض: خدمات OGP الرقمية",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services",
+    "en": "https://www.ogpdigital.com/en/services",
+    "x-default": "https://www.ogpdigital.com/services"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 9b80499499"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Digital Marketing Services in Riyadh | OGP",
+   "description": "Eight performance marketing services in Riyadh: paid ads, tracking, SEO, CRO, websites, apps, landing pages and retargeting, all measured against revenue.",
+   "ogTitle": "Digital Marketing Services in Riyadh | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services",
+    "en": "https://www.ogpdigital.com/en/services",
+    "x-default": "https://www.ogpdigital.com/services"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 346ba4775a"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/paid-ads": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "إدارة الإعلانات المدفوعة في الرياض | قوقل وميتا وتيك توك",
+   "description": "إدارة حملات قوقل وميتا وتيك توك وسناب شات على رقم واحد: الإيرادات التي يعيدها كل ريال. عائد يتجاوز ×10 لدرايف ٧. اطلب تحليلاً مجانياً لحساباتك.",
+   "ogTitle": "إدارة الإعلانات المدفوعة في الرياض | قوقل وميتا وتيك توك",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/paid-ads",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/paid-ads",
+    "en": "https://www.ogpdigital.com/en/services/paid-ads",
+    "x-default": "https://www.ogpdigital.com/services/paid-ads"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 40d1e9dafe",
+    "Service 5fb5c71505",
+    "FAQPage 779effb765"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/paid-ads": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Paid Ads Management in Riyadh | Google, Meta, TikTok",
+   "description": "Google, Meta, TikTok and Snapchat campaigns managed against one number: the revenue each riyal brings back. 10×+ return for Drive 7. Free audit for you.",
+   "ogTitle": "Paid Ads Management in Riyadh | Google, Meta, TikTok",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/paid-ads",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/paid-ads",
+    "en": "https://www.ogpdigital.com/en/services/paid-ads",
+    "x-default": "https://www.ogpdigital.com/services/paid-ads"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 78ab96bb22",
+    "Service 1c42ae70cb",
+    "FAQPage 192f4e5d8b"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/tracking-analytics": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تتبع التحويلات والتحليلات: GTM وGA4 والبكسلات | OGP",
+   "description": "GTM وGA4 والبكسلات والتتبع من الخادم وAdjust للتطبيقات: تتبع تحويلات يبيّن أي حملة جلبت كل اتصال وطلب وعملية بيع. اطلب فحصاً مجانياً للتتبع لديك.",
+   "ogTitle": "تتبع التحويلات والتحليلات: GTM وGA4 والبكسلات | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/tracking-analytics",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/tracking-analytics",
+    "en": "https://www.ogpdigital.com/en/services/tracking-analytics",
+    "x-default": "https://www.ogpdigital.com/services/tracking-analytics"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 530ab6db15",
+    "Service 21c1179e68",
+    "FAQPage 7e779c5c73"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/tracking-analytics": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Conversion Tracking & Analytics: GTM, GA4, Pixels | OGP",
+   "description": "GTM, GA4, pixels, server-side tracking and Adjust for apps: conversion tracking that shows which campaign brought each call, order and sale. Free audit.",
+   "ogTitle": "Conversion Tracking & Analytics: GTM, GA4, Pixels | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/tracking-analytics",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/tracking-analytics",
+    "en": "https://www.ogpdigital.com/en/services/tracking-analytics",
+    "x-default": "https://www.ogpdigital.com/services/tracking-analytics"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList e8d70cf6e0",
+    "Service 86e5482da0",
+    "FAQPage c47676ea20"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/seo": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تحسين محركات البحث وخرائط قوقل في السعودية | OGP",
+   "description": "تحسين محركات البحث في السعودية: إصلاحات تقنية ومحتوى عربي وإنجليزي وخرائط قوقل، ليجدك العملاء الذين يبحثون عن خدمتك قبل غيرك. اطلب تحليلاً مجانياً.",
+   "ogTitle": "تحسين محركات البحث وخرائط قوقل في السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/seo",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/seo",
+    "en": "https://www.ogpdigital.com/en/services/seo",
+    "x-default": "https://www.ogpdigital.com/services/seo"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList cb4fa1a0ea",
+    "Service e9054e833e",
+    "FAQPage b85ab16d77"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/seo": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "SEO & Google Maps Optimization in Saudi Arabia | OGP",
+   "description": "SEO in Saudi Arabia: technical fixes, Arabic and English content and Google Maps, so customers searching for your service find you first. Free SEO audit.",
+   "ogTitle": "SEO & Google Maps Optimization in Saudi Arabia | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/seo",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/seo",
+    "en": "https://www.ogpdigital.com/en/services/seo",
+    "x-default": "https://www.ogpdigital.com/services/seo"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 87b2133cfd",
+    "Service eabb86ae33",
+    "FAQPage 44f86a1cdc"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/cro": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تحسين معدل التحويل CRO في الرياض | OGP",
+   "description": "تحسين معدل التحويل: نكتشف أين يتوقف الزوار، ونختبر التعديلات على الصفحات والنماذج، لنحوّل عدداً أكبر من زياراتك الحالية إلى عملاء يدفعون فعلاً.",
+   "ogTitle": "تحسين معدل التحويل CRO في الرياض | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/cro",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/cro",
+    "en": "https://www.ogpdigital.com/en/services/cro",
+    "x-default": "https://www.ogpdigital.com/services/cro"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 69433d647f",
+    "Service 0b05d02cbf",
+    "FAQPage b030f446b7"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/cro": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Conversion Rate Optimization (CRO) Agency in Riyadh | OGP",
+   "description": "Conversion rate optimization: we find where visitors drop off, test changes to pages and forms, and turn more of your current traffic into customers.",
+   "ogTitle": "Conversion Rate Optimization (CRO) Agency in Riyadh | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/cro",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/cro",
+    "en": "https://www.ogpdigital.com/en/services/cro",
+    "x-default": "https://www.ogpdigital.com/services/cro"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 464216cafc",
+    "Service 4b8a1502ef",
+    "FAQPage 481cca8d1b"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/web-ecommerce": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تصميم المواقع والمتاجر الإلكترونية في الرياض | OGP",
+   "description": "مواقع ومتاجر إلكترونية في السعودية مبنية للبيع: سريعة، بالعربية والإنجليزية، مع تتبع مدمج من اليوم الأول بحيث يُقاس كل طلب ومصدره بدقة وبشكل مستمر.",
+   "ogTitle": "تصميم المواقع والمتاجر الإلكترونية في الرياض | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/web-ecommerce",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/web-ecommerce",
+    "en": "https://www.ogpdigital.com/en/services/web-ecommerce",
+    "x-default": "https://www.ogpdigital.com/services/web-ecommerce"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList fd0c9110ce",
+    "Service 9ec116f9c9",
+    "FAQPage 1c6a5531fa"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/web-ecommerce": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Website & Online Store Development in Riyadh | OGP",
+   "description": "Websites and online stores in Saudi Arabia built to sell: fast, Arabic and English, with tracking built in from day one so every order is measured.",
+   "ogTitle": "Website & Online Store Development in Riyadh | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/web-ecommerce",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/web-ecommerce",
+    "en": "https://www.ogpdigital.com/en/services/web-ecommerce",
+    "x-default": "https://www.ogpdigital.com/services/web-ecommerce"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 8a6ccacfe0",
+    "Service 3d6f9ce1ef",
+    "FAQPage 45389ad652"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/mobile-apps": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تسويق تطبيقات الجوال وقياسها | OGP",
+   "description": "نمو التطبيقات بقياس من التثبيت حتى الشراء: إسناد عبر Adjust وحملات تستهدف المستخدمين الذين يدفعون لا التثبيتات. عائد ×5.6 لمياه تانيا. تحليل مجاني.",
+   "ogTitle": "تسويق تطبيقات الجوال وقياسها | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/mobile-apps",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/mobile-apps",
+    "en": "https://www.ogpdigital.com/en/services/mobile-apps",
+    "x-default": "https://www.ogpdigital.com/services/mobile-apps"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 5f6c589451",
+    "Service 4b8ac10ae9",
+    "FAQPage 9f79ca5683"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/mobile-apps": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Mobile App Marketing & Measurement | OGP",
+   "description": "App growth with measurement from install to purchase: Adjust attribution, campaigns for paying users, not installs. 5.6× return for Tania Water.",
+   "ogTitle": "Mobile App Marketing & Measurement | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/mobile-apps",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/mobile-apps",
+    "en": "https://www.ogpdigital.com/en/services/mobile-apps",
+    "x-default": "https://www.ogpdigital.com/services/mobile-apps"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 7917fd8e51",
+    "Service aeb05d99f1",
+    "FAQPage 3e6a73e04d"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/landing-pages": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تصميم صفحات الهبوط للحملات الإعلانية في الرياض | OGP",
+   "description": "صفحات هبوط للحملات والإطلاقات والتسجيل، مبنية حول إجراء واحد ومرتبطة بتتبع دقيق. عائد ×5.2 في السنة الأولى لمدارس غراس الأخلاق. اطلب تحليلاً مجانياً.",
+   "ogTitle": "تصميم صفحات الهبوط للحملات الإعلانية في الرياض | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/landing-pages",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/landing-pages",
+    "en": "https://www.ogpdigital.com/en/services/landing-pages",
+    "x-default": "https://www.ogpdigital.com/services/landing-pages"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList d024d8bf4a",
+    "Service d5f8f3ce1b",
+    "FAQPage fc338a916f"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/landing-pages": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Landing Page Design for Ad Campaigns in Riyadh | OGP",
+   "description": "Landing pages for campaigns, launches and enrollments, built around one action and tied to precise tracking. 5.2× first-year return for Ghiras Al-Akhlaq.",
+   "ogTitle": "Landing Page Design for Ad Campaigns in Riyadh | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/landing-pages",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/landing-pages",
+    "en": "https://www.ogpdigital.com/en/services/landing-pages",
+    "x-default": "https://www.ogpdigital.com/services/landing-pages"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 44b1d810a7",
+    "Service 85642ffad9",
+    "FAQPage 0043f8f3e1"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/services/retargeting": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "حملات إعادة الاستهداف وتقارير الأداء | OGP الرياض",
+   "description": "إعادة استهداف تستعيد الزوار الذين لم يشتروا أو يحجزوا، بجماهير مبنية على سلوكهم الفعلي، مع تقارير دورية بالمبيعات التي أعادتها الحملات إليك.",
+   "ogTitle": "حملات إعادة الاستهداف وتقارير الأداء | OGP الرياض",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/services/retargeting",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/retargeting",
+    "en": "https://www.ogpdigital.com/en/services/retargeting",
+    "x-default": "https://www.ogpdigital.com/services/retargeting"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList b5b645e97c",
+    "Service 76960c8e7f",
+    "FAQPage 2ba95c12cf"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/services/retargeting": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Retargeting Campaigns & Performance Reports | OGP Riyadh",
+   "description": "Retargeting that wins back visitors who did not buy or book, with audiences built from real behaviour and regular reports on the sales it brings back.",
+   "ogTitle": "Retargeting Campaigns & Performance Reports | OGP Riyadh",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/services/retargeting",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/services/retargeting",
+    "en": "https://www.ogpdigital.com/en/services/retargeting",
+    "x-default": "https://www.ogpdigital.com/services/retargeting"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 2914e7150d",
+    "Service a1fee86c53",
+    "FAQPage d9b59af217"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/work": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "أعمالنا: نتائج موثقة لعملائنا | OGP الرياض",
+   "description": "نتائج موثقة لعملائنا: عائد ×5.6 لمياه تانيا، و×5.2 لغراس الأخلاق، وأكثر من ×10 لدرايف ٧، ونمو ×8 في طلبات دليل ستور، مع شرح طريقة القياس لكل منها.",
+   "ogTitle": "أعمالنا: نتائج موثقة لعملائنا | OGP الرياض",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/work",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work",
+    "en": "https://www.ogpdigital.com/en/work",
+    "x-default": "https://www.ogpdigital.com/work"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 047a3d651f"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/work": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Our Work: Verified Client Results | OGP Riyadh",
+   "description": "Verified client results: 5.6× ROAS for Tania Water, 5.2× for Ghiras Al-Akhlaq, 10×+ for Drive 7 and 8× order growth for Daleel Store, with methods.",
+   "ogTitle": "Our Work: Verified Client Results | OGP Riyadh",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/work",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work",
+    "en": "https://www.ogpdigital.com/en/work",
+    "x-default": "https://www.ogpdigital.com/work"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList f56077f281"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/work/tania-water": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "دراسة حالة مياه تانيا: عائد ×5.6 | OGP",
+   "description": "كيف حققت OGP عائداً ×5.6 على الإنفاق الإعلاني لتطبيق مياه تانيا، مع تتبع كل عملية بيع عبر Adjust من الإعلان حتى الشراء. اقرأ دراسة الحالة كاملة.",
+   "ogTitle": "دراسة حالة مياه تانيا: عائد ×5.6 | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/work/tania-water",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/tania-water",
+    "en": "https://www.ogpdigital.com/en/work/tania-water",
+    "x-default": "https://www.ogpdigital.com/work/tania-water"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 8146b8d5ba"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/work/tania-water": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Tania Water Case Study: 5.6× ROAS | OGP",
+   "description": "How OGP reached a 5.6× return on ad spend for the Tania Water app, with every sale tracked through Adjust from the ad to the purchase. Read the case study.",
+   "ogTitle": "Tania Water Case Study: 5.6× ROAS | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/work/tania-water",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/tania-water",
+    "en": "https://www.ogpdigital.com/en/work/tania-water",
+    "x-default": "https://www.ogpdigital.com/work/tania-water"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 811e5e8a14"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/work/ghiras-alakhlaq": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "مدارس غراس الأخلاق: إيرادات ×5.2 مقابل الإنفاق | OGP",
+   "description": "مدارس غراس الأخلاق الأهلية: إيرادات السنة الأولى ×5.2 مقابل الإنفاق الإعلاني، من الإعلان حتى التسجيل الفعلي، عبر صفحة هبوط مخصصة لاستقبال طلبات التسجيل.",
+   "ogTitle": "مدارس غراس الأخلاق: إيرادات ×5.2 مقابل الإنفاق | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/work/ghiras-alakhlaq",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/ghiras-alakhlaq",
+    "en": "https://www.ogpdigital.com/en/work/ghiras-alakhlaq",
+    "x-default": "https://www.ogpdigital.com/work/ghiras-alakhlaq"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 3e73b1f4e2"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/work/ghiras-alakhlaq": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Ghiras Al-Akhlaq School: 5.2× Revenue vs. Ad Spend | OGP",
+   "description": "Ghiras Al-Akhlaq private school: 5.2× first-year revenue against ad spend, from the ad to actual enrollment, with a dedicated enrollment landing page.",
+   "ogTitle": "Ghiras Al-Akhlaq School: 5.2× Revenue vs. Ad Spend | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/work/ghiras-alakhlaq",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/ghiras-alakhlaq",
+    "en": "https://www.ogpdigital.com/en/work/ghiras-alakhlaq",
+    "x-default": "https://www.ogpdigital.com/work/ghiras-alakhlaq"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 913a817560"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/work/drive-7": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "درايف ٧: مبيعات ×10+ مقابل الإنفاق على 4 منصات | OGP",
+   "description": "درايف ٧ لتظليل وحماية السيارات: إجمالي مبيعات يتجاوز ×10 مقابل الإنفاق الإعلاني عبر أربع منصات، مع ربط الاتصالات والحجوزات بكل حملة على حدة.",
+   "ogTitle": "درايف ٧: مبيعات ×10+ مقابل الإنفاق على 4 منصات | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/work/drive-7",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/drive-7",
+    "en": "https://www.ogpdigital.com/en/work/drive-7",
+    "x-default": "https://www.ogpdigital.com/work/drive-7"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 220d451384"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/work/drive-7": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Drive 7: 10×+ Sales vs. Ad Spend on 4 Platforms | OGP",
+   "description": "Drive 7 car tinting and protection: more than 10× total sales against ad spend across four ad platforms, with calls and bookings tracked to each campaign.",
+   "ogTitle": "Drive 7: 10×+ Sales vs. Ad Spend on 4 Platforms | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/work/drive-7",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/drive-7",
+    "en": "https://www.ogpdigital.com/en/work/drive-7",
+    "x-default": "https://www.ogpdigital.com/work/drive-7"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 07a26f63df"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/work/daleel-store": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "دليل ستور: نمو ×8 في الطلبات الشهرية | دراسة حالة OGP",
+   "description": "دليل ستور للبطاقات الرقمية: نمت الطلبات الشهرية ×8 مقارنة ببداية عملنا معهم، عبر جميع المنصات الرقمية. تعرّف على ما قمنا به وكيف قسنا النتيجة.",
+   "ogTitle": "دليل ستور: نمو ×8 في الطلبات الشهرية | دراسة حالة OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/work/daleel-store",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/daleel-store",
+    "en": "https://www.ogpdigital.com/en/work/daleel-store",
+    "x-default": "https://www.ogpdigital.com/work/daleel-store"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 30b4add8af"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/work/daleel-store": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Daleel Store: 8× Growth in Monthly Orders | OGP Case Study",
+   "description": "Daleel Store digital cards: monthly orders up 8× compared with the start of our work, across all digital platforms. See what we did and how we measured it.",
+   "ogTitle": "Daleel Store: 8× Growth in Monthly Orders | OGP Case Study",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/work/daleel-store",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/work/daleel-store",
+    "en": "https://www.ogpdigital.com/en/work/daleel-store",
+    "x-default": "https://www.ogpdigital.com/work/daleel-store"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 14a04d6fdc"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/industries": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "القطاعات التي نخدمها في السعودية | OGP",
+   "description": "تسويق بالأداء للمتاجر الإلكترونية وتطبيقات الجوال والمدارس والتعليم وشركات الخدمات والعيادات في السعودية، يُقاس بما تبيعه فعلاً لا بالنقرات.",
+   "ogTitle": "القطاعات التي نخدمها في السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/industries",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries",
+    "en": "https://www.ogpdigital.com/en/industries",
+    "x-default": "https://www.ogpdigital.com/industries"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList cdcdb92f08"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/industries": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Industries We Serve in Saudi Arabia | OGP",
+   "description": "Performance marketing for online stores, mobile apps, schools and education, and service businesses and clinics in Saudi Arabia, measured by what you sell.",
+   "ogTitle": "Industries We Serve in Saudi Arabia | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/industries",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries",
+    "en": "https://www.ogpdigital.com/en/industries",
+    "x-default": "https://www.ogpdigital.com/industries"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 8bf061ade1"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/industries/ecommerce": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "وكالة تسويق للمتاجر الإلكترونية في السعودية | OGP",
+   "description": "تسويق المتاجر الإلكترونية في السعودية: حملات تُقيَّم بالطلبات والإيرادات، وكتالوج المنتجات، وإعادة الاستهداف، وتحسين صفحة الدفع لرفع المبيعات.",
+   "ogTitle": "وكالة تسويق للمتاجر الإلكترونية في السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/industries/ecommerce",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/ecommerce",
+    "en": "https://www.ogpdigital.com/en/industries/ecommerce",
+    "x-default": "https://www.ogpdigital.com/industries/ecommerce"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 6f5acb8ae1"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/industries/ecommerce": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Marketing Agency for Online Stores in Saudi Arabia | OGP",
+   "description": "Marketing for online stores in Saudi Arabia: campaigns judged by orders and revenue, product feeds, retargeting and checkout fixes that lift sales.",
+   "ogTitle": "Marketing Agency for Online Stores in Saudi Arabia | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/industries/ecommerce",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/ecommerce",
+    "en": "https://www.ogpdigital.com/en/industries/ecommerce",
+    "x-default": "https://www.ogpdigital.com/industries/ecommerce"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 6778a77845"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/industries/mobile-apps": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تسويق تطبيقات الجوال في السعودية | OGP",
+   "description": "تسويق التطبيقات مقاس من التثبيت حتى الشراء: إسناد عبر Adjust، وحملات موجهة للمستخدمين الذين يدفعون، وتقارير دورية تكشف التكلفة الحقيقية لكل عميل.",
+   "ogTitle": "تسويق تطبيقات الجوال في السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/industries/mobile-apps",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/mobile-apps",
+    "en": "https://www.ogpdigital.com/en/industries/mobile-apps",
+    "x-default": "https://www.ogpdigital.com/industries/mobile-apps"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 193aad2746"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/industries/mobile-apps": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Mobile App Marketing in Saudi Arabia | OGP",
+   "description": "App marketing measured from install to purchase: Adjust attribution, campaigns tuned for paying users and reports that show the real cost of each customer.",
+   "ogTitle": "Mobile App Marketing in Saudi Arabia | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/industries/mobile-apps",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/mobile-apps",
+    "en": "https://www.ogpdigital.com/en/industries/mobile-apps",
+    "x-default": "https://www.ogpdigital.com/industries/mobile-apps"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 0a9343cf0e"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/industries/education": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تسويق المدارس والتعليم في السعودية | OGP",
+   "description": "تسويق المدارس والمعاهد وتطبيقات التعليم: متابعة كل طلب حتى التسجيل الفعلي، وصفحة مخصصة لكل فترة قبول، بالعربية والإنجليزية. عائد ×5.2 لغراس الأخلاق.",
+   "ogTitle": "تسويق المدارس والتعليم في السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/industries/education",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/education",
+    "en": "https://www.ogpdigital.com/en/industries/education",
+    "x-default": "https://www.ogpdigital.com/industries/education"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList af67241fab"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/industries/education": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Marketing for Schools & Education in Saudi | OGP",
+   "description": "Marketing for schools, institutes and education apps: leads followed to actual enrollment, a page per intake, in Arabic and English. 5.2× for Ghiras.",
+   "ogTitle": "Marketing for Schools & Education in Saudi | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/industries/education",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/education",
+    "en": "https://www.ogpdigital.com/en/industries/education",
+    "x-default": "https://www.ogpdigital.com/industries/education"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 6c283193c0"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/industries/services": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تسويق شركات الخدمات والعيادات | OGP",
+   "description": "تسويق شركات الخدمات والعيادات في السعودية: تتبع الاتصالات ورسائل واتساب والحجوزات لكل حملة. عائد مبيعات يتجاوز ×10 لدرايف ٧. اطلب تحليلاً مجانياً.",
+   "ogTitle": "تسويق شركات الخدمات والعيادات | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/industries/services",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/services",
+    "en": "https://www.ogpdigital.com/en/industries/services",
+    "x-default": "https://www.ogpdigital.com/industries/services"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList a59950c8ce"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/industries/services": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Marketing for Service Businesses & Clinics | OGP",
+   "description": "Marketing for service companies and clinics in Saudi Arabia: calls, WhatsApp messages and bookings tracked to each campaign. 10×+ sales return for Drive 7.",
+   "ogTitle": "Marketing for Service Businesses & Clinics | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/industries/services",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/industries/services",
+    "en": "https://www.ogpdigital.com/en/industries/services",
+    "x-default": "https://www.ogpdigital.com/industries/services"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 42243bf39d"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/process": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "منهجيتنا: كيف نعمل خطوة بخطوة | OGP",
+   "description": "كيف تعمل OGP خطوة بخطوة: الاجتماع الأول، وتحليل حساباتك والتتبع لديك، والخطة، والإطلاق، والتقارير الدورية، ثم توسيع ما يجلب الإيرادات فعلاً.",
+   "ogTitle": "منهجيتنا: كيف نعمل خطوة بخطوة | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/process",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/process",
+    "en": "https://www.ogpdigital.com/en/process",
+    "x-default": "https://www.ogpdigital.com/process"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 929bfe9457"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/process": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Our Methodology: How We Work, Step by Step | OGP",
+   "description": "How OGP works, step by step: the first meeting, the audit of your accounts and tracking, the plan, launch, regular reports and scaling what brings revenue.",
+   "ogTitle": "Our Methodology: How We Work, Step by Step | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/process",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/process",
+    "en": "https://www.ogpdigital.com/en/process",
+    "x-default": "https://www.ogpdigital.com/process"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 1b62587490"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/engagement": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "مستويات العمل: الانطلاق والنمو والشراكة | OGP",
+   "description": "ثلاث طرق للعمل مع OGP في السعودية: الانطلاق والنمو والشراكة. اعرف ما يشمله كل مستوى من خدمات والإنفاق الإعلاني الذي يناسبه، ثم اطلب تحليلك المجاني.",
+   "ogTitle": "مستويات العمل: الانطلاق والنمو والشراكة | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/engagement",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/engagement",
+    "en": "https://www.ogpdigital.com/en/engagement",
+    "x-default": "https://www.ogpdigital.com/engagement"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 580093e47e"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/engagement": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Engagement Levels: Launch, Growth, Partnership | OGP",
+   "description": "Three ways to work with OGP in Saudi Arabia: Launch, Growth and Partnership. See what each level includes and the ad spend it suits, then book an audit.",
+   "ogTitle": "Engagement Levels: Launch, Growth, Partnership | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/engagement",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/engagement",
+    "en": "https://www.ogpdigital.com/en/engagement",
+    "x-default": "https://www.ogpdigital.com/engagement"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 69dd4a10d1"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/about": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "من نحن: OGP وكالة أداء رقمي في الرياض",
+   "description": "OGP وكالة تسويق بالأداء في الرياض: شريك قوقل، وشريك Adjust معتمد، خدمنا أكثر من 50 علامة تجارية وأدرنا ميزانيات تتجاوز 7 ملايين ريال خلال 8 أعوام.",
+   "ogTitle": "من نحن: OGP وكالة أداء رقمي في الرياض",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/about",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/about",
+    "en": "https://www.ogpdigital.com/en/about",
+    "x-default": "https://www.ogpdigital.com/about"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 5bd714a11d"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/about": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "About OGP: Digital Performance Agency in Riyadh",
+   "description": "OGP is a Riyadh performance marketing agency: Google Partner, certified Adjust partner, 50+ brands served and SAR 7M+ in managed ad budgets over 8+ years.",
+   "ogTitle": "About OGP: Digital Performance Agency in Riyadh",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/about",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/about",
+    "en": "https://www.ogpdigital.com/en/about",
+    "x-default": "https://www.ogpdigital.com/about"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 4be68d7c06"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/faq": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "الأسئلة الشائعة: التسعير والمدة والتقارير والعقود | OGP",
+   "description": "إجابات قبل أن تبدأ: كيف تسعّر OGP عملها، ومتى تظهر النتائج، وماذا تتضمن التقارير، وشروط العقد، والحد الأدنى للميزانية الإعلانية، وطريقة قياس النتائج.",
+   "ogTitle": "الأسئلة الشائعة: التسعير والمدة والتقارير والعقود | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/faq",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/faq",
+    "en": "https://www.ogpdigital.com/en/faq",
+    "x-default": "https://www.ogpdigital.com/faq"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList b73762d2cd",
+    "FAQPage f6a47d424c"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/faq": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "FAQ: Pricing, Timing, Reports and Contracts | OGP",
+   "description": "Answers before you start: how OGP prices its work, when results appear, what reports include, contract terms, minimum ad budget and how we measure results.",
+   "ogTitle": "FAQ: Pricing, Timing, Reports and Contracts | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/faq",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/faq",
+    "en": "https://www.ogpdigital.com/en/faq",
+    "x-default": "https://www.ogpdigital.com/faq"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 1d1c16b41b",
+    "FAQPage 2e54f33bb8"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/free-audit": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تحليل نمو مجاني: مراجعة الإعلانات والتتبع | OGP الرياض",
+   "description": "اطلب تحليلاً مجانياً لحساباتك الإعلانية والتتبع لديك وفرص النمو في السوق السعودي. نرد عليك خلال يوم عمل واحد، ومن دون أي التزام من جهتك على الإطلاق.",
+   "ogTitle": "تحليل نمو مجاني: مراجعة الإعلانات والتتبع | OGP الرياض",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/free-audit",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/free-audit",
+    "en": "https://www.ogpdigital.com/en/free-audit",
+    "x-default": "https://www.ogpdigital.com/free-audit"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList e21d486471"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/free-audit": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Free Growth Audit: Ads & Tracking Review | OGP Riyadh",
+   "description": "Request a free audit of your ad accounts, tracking and growth opportunities in Saudi Arabia. We reply within one business day, with no commitment at all.",
+   "ogTitle": "Free Growth Audit: Ads & Tracking Review | OGP Riyadh",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/free-audit",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/free-audit",
+    "en": "https://www.ogpdigital.com/en/free-audit",
+    "x-default": "https://www.ogpdigital.com/free-audit"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList c658f3a9a2"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "مدونة التسويق بالأداء للشركات السعودية | OGP",
+   "description": "مقالات عملية عن الإعلانات المدفوعة وتتبع التحويلات وتحسين معدل التحويل وتحسين محركات البحث للشركات في السعودية، يكتبها فريق OGP المتخصص في الرياض.",
+   "ogTitle": "مدونة التسويق بالأداء للشركات السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog",
+    "en": "https://www.ogpdigital.com/en/blog",
+    "x-default": "https://www.ogpdigital.com/blog"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 07e8bc5737",
+    "Blog 34cc47c599"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Performance Marketing Blog for Saudi Businesses | OGP",
+   "description": "Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia, written by the OGP team in Riyadh.",
+   "ogTitle": "Performance Marketing Blog for Saudi Businesses | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog",
+    "en": "https://www.ogpdigital.com/en/blog",
+    "x-default": "https://www.ogpdigital.com/blog"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList c037649e2b",
+    "Blog b0b45f9ff0"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/category/paid-advertising": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "الإعلانات المدفوعة في السعودية | مدونة OGP",
+   "description": "مقالات عن الإعلانات المدفوعة في السعودية: الميزانية والمزايدة والعائد على الإنفاق وهيكلة الحملات على قوقل وميتا وتيك توك وسناب شات، مقيسة بالإيراد الفعلي.",
+   "ogTitle": "الإعلانات المدفوعة في السعودية | مدونة OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/category/paid-advertising",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/paid-advertising",
+    "en": "https://www.ogpdigital.com/en/blog/category/paid-advertising",
+    "x-default": "https://www.ogpdigital.com/blog/category/paid-advertising"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 8c1ce2cd6e",
+    "CollectionPage 25ee25ebc2"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/category/paid-advertising": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Paid advertising in Saudi Arabia | OGP Blog",
+   "description": "Articles on paid advertising in Saudi Arabia: ad budgets, bidding, ROAS and campaign structure on Google, Meta, TikTok and Snapchat, judged by revenue.",
+   "ogTitle": "Paid advertising in Saudi Arabia | OGP Blog",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/category/paid-advertising",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/paid-advertising",
+    "en": "https://www.ogpdigital.com/en/blog/category/paid-advertising",
+    "x-default": "https://www.ogpdigital.com/blog/category/paid-advertising"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 3b29aeae8d",
+    "CollectionPage 3f1e67b57f"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/category/conversion-tracking": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تتبع التحويلات والتحليلات | مدونة OGP",
+   "description": "مقالات عن تتبع التحويلات في السعودية: GA4 وGoogle Tag Manager والبكسلات وتتبع الاتصالات وواتساب، وكيف تعرف بدقة أي إعلان جاء بأي عملية بيع في متجرك.",
+   "ogTitle": "تتبع التحويلات والتحليلات | مدونة OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/category/conversion-tracking",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/conversion-tracking",
+    "en": "https://www.ogpdigital.com/en/blog/category/conversion-tracking",
+    "x-default": "https://www.ogpdigital.com/blog/category/conversion-tracking"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList a5598d51d2",
+    "CollectionPage 4bfa1d4c63"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/category/conversion-tracking": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Conversion tracking and analytics | OGP Blog",
+   "description": "Articles on conversion tracking in Saudi Arabia: GA4, Tag Manager, pixels, call and WhatsApp tracking, and how to know which ad brought which sale.",
+   "ogTitle": "Conversion tracking and analytics | OGP Blog",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/category/conversion-tracking",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/conversion-tracking",
+    "en": "https://www.ogpdigital.com/en/blog/category/conversion-tracking",
+    "x-default": "https://www.ogpdigital.com/blog/category/conversion-tracking"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 16dc3a13a5",
+    "CollectionPage 2275b25cca"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/category/conversion-rate": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تحسين معدل التحويل | مدونة OGP",
+   "description": "مقالات عن تحسين معدل التحويل: لماذا يغادر الزوار دون شراء، وما التغييرات في الصفحة والعرض وخطوات الدفع التي تحوّل عدداً أكبر منهم إلى عملاء يدفعون فعلاً.",
+   "ogTitle": "تحسين معدل التحويل | مدونة OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/category/conversion-rate",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/conversion-rate",
+    "en": "https://www.ogpdigital.com/en/blog/category/conversion-rate",
+    "x-default": "https://www.ogpdigital.com/blog/category/conversion-rate"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 6ec77cdef5",
+    "CollectionPage 67e0d4a078"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/category/conversion-rate": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Conversion rate optimisation | OGP Blog",
+   "description": "Articles on conversion rate optimization: why visitors leave without buying, and the page, offer and checkout changes that turn more into customers.",
+   "ogTitle": "Conversion rate optimisation | OGP Blog",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/category/conversion-rate",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/conversion-rate",
+    "en": "https://www.ogpdigital.com/en/blog/category/conversion-rate",
+    "x-default": "https://www.ogpdigital.com/blog/category/conversion-rate"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 443ea7d719",
+    "CollectionPage 8651f77119"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/category/seo": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تحسين محركات البحث للمواقع السعودية | مدونة OGP",
+   "description": "مقالات عن تحسين محركات البحث للمواقع السعودية: البحث بالعربية والإنجليزية والأساس التقني والمحتوى الذي يجلب العملاء من نتائج قوقل في السعودية والخليج.",
+   "ogTitle": "تحسين محركات البحث للمواقع السعودية | مدونة OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/category/seo",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/seo",
+    "en": "https://www.ogpdigital.com/en/blog/category/seo",
+    "x-default": "https://www.ogpdigital.com/blog/category/seo"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 5a495c1513",
+    "CollectionPage 60d3624a24"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/category/seo": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "SEO for Saudi websites | OGP Blog",
+   "description": "Articles on SEO for Saudi websites: Arabic and English search, technical foundations and content that brings customers from Google in Saudi Arabia.",
+   "ogTitle": "SEO for Saudi websites | OGP Blog",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/category/seo",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/category/seo",
+    "en": "https://www.ogpdigital.com/en/blog/category/seo",
+    "x-default": "https://www.ogpdigital.com/blog/category/seo"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 597008a7cd",
+    "CollectionPage e443912890"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/how-to-calculate-ad-budget": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "كيف تحسب ميزانية إعلاناتك الشهرية | OGP",
+   "description": "احسب ميزانيتك الإعلانية الشهرية عكسياً من هدف الإيرادات: الزيارات ومعدل التحويل ومتوسط الطلب وتكلفة النقرة ونقطة التعادل للعائد حسب هامش ربحك.",
+   "ogTitle": "كيف تحسب ميزانية إعلاناتك الشهرية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget",
+    "en": "https://www.ogpdigital.com/en/blog/how-to-calculate-ad-budget",
+    "x-default": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList cbf728ccf2",
+    "BlogPosting ff97963ef2"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/how-to-calculate-ad-budget": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "How to Calculate Your Monthly Ad Budget | OGP",
+   "description": "Work out your monthly ad budget backwards from a revenue target: visits, conversion rate, order value, cost per click and break-even ROAS for your margin.",
+   "ogTitle": "How to Calculate Your Monthly Ad Budget | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/how-to-calculate-ad-budget",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget",
+    "en": "https://www.ogpdigital.com/en/blog/how-to-calculate-ad-budget",
+    "x-default": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList d9853dab3d",
+    "BlogPosting 5bbaf51eee"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/roas-vs-roi": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "ROAS أم ROI أم CAC: أي مقياس تعتمد؟ | OGP",
+   "description": "ROAS وROI وCAC تقيس أشياء مختلفة. تعرّف على المقياس الذي تحكم به على إعلاناتك، ولماذا يختلف عائد المنصات عن الإيراد الفعلي، وكيف يحدد هامشك الهدف.",
+   "ogTitle": "ROAS أم ROI أم CAC: أي مقياس تعتمد؟ | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/roas-vs-roi",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/roas-vs-roi",
+    "en": "https://www.ogpdigital.com/en/blog/roas-vs-roi",
+    "x-default": "https://www.ogpdigital.com/blog/roas-vs-roi"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList ba13b30d18",
+    "BlogPosting 28e5e11fc2"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/roas-vs-roi": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "ROAS vs ROI vs CAC: Which Ad Metric to Use | OGP",
+   "description": "ROAS, ROI and CAC measure different things. Learn which to judge ads by, why platform ROAS differs from real revenue, and how your margin sets the target.",
+   "ogTitle": "ROAS vs ROI vs CAC: Which Ad Metric to Use | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/roas-vs-roi",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/roas-vs-roi",
+    "en": "https://www.ogpdigital.com/en/blog/roas-vs-roi",
+    "x-default": "https://www.ogpdigital.com/blog/roas-vs-roi"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 8359636f17",
+    "BlogPosting ca7f52c9e8"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/track-whatsapp-and-call-conversions": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "كيف تتتبع تحويلات واتساب والمكالمات | OGP",
+   "description": "تتبّع نقرات واتساب والمكالمات القادمة من الإعلانات عبر GTM وأحداث GA4 الرئيسية وأرقام تتبع المكالمات واستيراد التحويلات، ثم اربطها بالمبيعات الفعلية.",
+   "ogTitle": "كيف تتتبع تحويلات واتساب والمكالمات | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions",
+    "en": "https://www.ogpdigital.com/en/blog/track-whatsapp-and-call-conversions",
+    "x-default": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList e707baa73b",
+    "BlogPosting 5ca5f1f835"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/track-whatsapp-and-call-conversions": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "How to Track WhatsApp and Call Conversions | OGP",
+   "description": "Track WhatsApp clicks and calls from ads with GTM, GA4 key events, call tracking numbers and offline conversion import, then match them to real sales.",
+   "ogTitle": "How to Track WhatsApp and Call Conversions | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/track-whatsapp-and-call-conversions",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions",
+    "en": "https://www.ogpdigital.com/en/blog/track-whatsapp-and-call-conversions",
+    "x-default": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 42ecb0d1a2",
+    "BlogPosting 54be1f0f56"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/ga4-tracking-checklist-for-online-stores": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "قائمة فحص تتبع المشتريات في GA4 للمتاجر السعودية | OGP",
+   "description": "قائمة فحص عملية لإعداد GA4 وGTM في متاجر سلة وزد والمتاجر الخاصة: أحداث التجارة الإلكترونية، والقيمة بالريال، ومنع التكرار، وواجهة ميتا، والموافقة.",
+   "ogTitle": "قائمة فحص تتبع المشتريات في GA4 للمتاجر السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores",
+    "en": "https://www.ogpdigital.com/en/blog/ga4-tracking-checklist-for-online-stores",
+    "x-default": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 2f75ff5fba",
+    "BlogPosting 0ac317b9f4"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/ga4-tracking-checklist-for-online-stores": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "GA4 Purchase Tracking Checklist for Saudi Stores | OGP",
+   "description": "A GA4 and GTM checklist for Salla, Zid and custom stores: ecommerce events, SAR values, deduplication, Meta CAPI, consent and checks against real orders.",
+   "ogTitle": "GA4 Purchase Tracking Checklist for Saudi Stores | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/ga4-tracking-checklist-for-online-stores",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores",
+    "en": "https://www.ogpdigital.com/en/blog/ga4-tracking-checklist-for-online-stores",
+    "x-default": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList 817ecaea07",
+    "BlogPosting 6b30cd7805"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/landing-page-conversion-fixes": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "إصلاحات صفحة الهبوط حين لا تتحول زيارات الإعلانات | OGP",
+   "description": "لماذا يغادر زوار الإعلانات صفحة الهبوط دون شراء، وكيف تعالج ذلك: تطابق الرسالة، والسرعة على الجوال، والنموذج القصير، وواتساب، والثقة، واتجاه العربية.",
+   "ogTitle": "إصلاحات صفحة الهبوط حين لا تتحول زيارات الإعلانات | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes",
+    "en": "https://www.ogpdigital.com/en/blog/landing-page-conversion-fixes",
+    "x-default": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 1fc98748ff",
+    "BlogPosting 932f8ba194"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/landing-page-conversion-fixes": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Landing Page Fixes When Paid Traffic Won't Convert | OGP",
+   "description": "Why ad visitors leave a landing page without buying, and the fixes: message match, mobile speed, short forms, WhatsApp, trust, Arabic RTL and clear tests.",
+   "ogTitle": "Landing Page Fixes When Paid Traffic Won't Convert | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/landing-page-conversion-fixes",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes",
+    "en": "https://www.ogpdigital.com/en/blog/landing-page-conversion-fixes",
+    "x-default": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList e7b954439d",
+    "BlogPosting dac5afe571"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/blog/arabic-seo-saudi-arabia": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "تحسين محركات البحث بالعربية في السعودية | OGP",
+   "description": "كيف تتصدر نتائج قوقل في السعودية: بحث الكلمات بالعربية بين اللهجة والفصحى والإملاء، وhreflang، والأساس التقني، وصفحات المدن، وأداة Search Console.",
+   "ogTitle": "تحسين محركات البحث بالعربية في السعودية | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia",
+    "en": "https://www.ogpdigital.com/en/blog/arabic-seo-saudi-arabia",
+    "x-default": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1",
+    "BreadcrumbList 728edd09f1",
+    "BlogPosting 0194c7b99f"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/en/blog/arabic-seo-saudi-arabia": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Arabic SEO in Saudi Arabia: Ranking on Google | OGP",
+   "description": "How to rank on Google in Saudi Arabia: Arabic keyword research across dialect and MSA spellings, hreflang, technical basics, city pages and Search Console.",
+   "ogTitle": "Arabic SEO in Saudi Arabia: Ranking on Google | OGP",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/blog/arabic-seo-saudi-arabia",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia",
+    "en": "https://www.ogpdigital.com/en/blog/arabic-seo-saudi-arabia",
+    "x-default": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia"
+   },
+   "jsonLd": [
+    "graph aa49663e65",
+    "BreadcrumbList c1ba2fcea4",
+    "BlogPosting b8f7adf48e"
+   ],
+   "h1": 1,
+   "formFields": [
+    "company",
+    "name required",
+    "phone required",
+    "site",
+    "need",
+    "consent required"
+   ],
+   "gtm": true
+  },
+  "/privacy": {
+   "status": 200,
+   "lang": "ar",
+   "dir": "rtl",
+   "title": "سياسة الخصوصية | OGP أونلاين جروث بارتنر",
+   "description": "كيف تجمع شركة أونلاين جروث بارتنر (OGP) البيانات الشخصية المرسلة عبر نموذج موقعها وتستخدمها وتحميها، وما هي حقوقك كاملة وكيف تتواصل معنا بشأنها.",
+   "ogTitle": "سياسة الخصوصية | OGP أونلاين جروث بارتنر",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/privacy",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/privacy",
+    "en": "https://www.ogpdigital.com/en/privacy",
+    "x-default": "https://www.ogpdigital.com/privacy"
+   },
+   "jsonLd": [
+    "graph 56b4c7c9e1"
+   ],
+   "h1": 1,
+   "formFields": [],
+   "gtm": true
+  },
+  "/en/privacy": {
+   "status": 200,
+   "lang": "en",
+   "dir": "ltr",
+   "title": "Privacy Policy | OGP — Online Growth Partner",
+   "description": "How Online Growth Partner (OGP) collects, uses and protects the personal data sent through its website form, your rights, and how to contact us about them.",
+   "ogTitle": "Privacy Policy | OGP — Online Growth Partner",
+   "ogImage": "https://www.ogpdigital.com/og-default.png",
+   "canonical": "https://www.ogpdigital.com/en/privacy",
+   "hreflang": {
+    "ar": "https://www.ogpdigital.com/privacy",
+    "en": "https://www.ogpdigital.com/en/privacy",
+    "x-default": "https://www.ogpdigital.com/privacy"
+   },
+   "jsonLd": [
+    "graph aa49663e65"
+   ],
+   "h1": 1,
+   "formFields": [],
+   "gtm": true
+  }
+ }
+}
