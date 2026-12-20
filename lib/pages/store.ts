@@ -6,7 +6,7 @@ import { codeBlog, codeSeo } from "../blog/code";
 import { ensureBlogImported } from "../blog/import";
 import { loadBlog } from "../blog/store";
 import { UPDATED } from "./updated";
-import { planMove, planRedirect, publicPath } from "./rules";
+import { planMove, planRedirect, publicPath, restoredValues } from "./rules";
 import type { FaqItem, Lang, PageType, SchemaChoice, SiteData, StoredTranslation, StoredValues, TranslationInput } from "./types";
 
 const LANGS: Lang[] = ["ar", "en"];
@@ -34,12 +34,19 @@ type Row = {
   in_sitemap: boolean;
   breadcrumb: string | null;
   faq_custom: boolean;
+  og_title: string | null;
+  og_description: string | null;
+  og_image: string | null;
+  og_image_alt: string | null;
+  og_image_width: number | null;
+  og_image_height: number | null;
   updated_at: Date;
   version: string;
 };
 
 const ROW_SQL = `select page_key, lang, path, meta_title, meta_description, h1, focus_keyword, noindex, canonical, in_sitemap,
-  breadcrumb, faq_custom, updated_at, updated_at::text as version from page_translations`;
+  breadcrumb, faq_custom, og_title, og_description, og_image, og_image_alt, og_image_width, og_image_height,
+  updated_at, updated_at::text as version from page_translations`;
 
 export const emptyTranslation = (key: string, lang: Lang): StoredTranslation => ({
   key,
@@ -54,6 +61,12 @@ export const emptyTranslation = (key: string, lang: Lang): StoredTranslation => 
   inSitemap: true,
   breadcrumb: null,
   faq: null,
+  ogTitle: null,
+  ogDescription: null,
+  ogImage: null,
+  ogImageAlt: null,
+  ogImageWidth: null,
+  ogImageHeight: null,
   updatedAt: null,
   version: "",
 });
@@ -72,6 +85,12 @@ function fromRow(r: Row, faqs: FaqItem[] | undefined): StoredTranslation {
     inSitemap: r.in_sitemap,
     breadcrumb: r.breadcrumb,
     faq: r.faq_custom ? (faqs ?? []) : null,
+    ogTitle: r.og_title,
+    ogDescription: r.og_description,
+    ogImage: r.og_image,
+    ogImageAlt: r.og_image_alt,
+    ogImageWidth: r.og_image_width,
+    ogImageHeight: r.og_image_height,
     updatedAt: r.updated_at.toISOString(),
     version: r.version,
   };
@@ -123,8 +142,9 @@ export async function loadSiteData(): Promise<SiteData> {
     pool.query<Row>(ROW_SQL),
     pool.query<{ page_key: string; lang: Lang; question: string; answer: string }>("select page_key, lang, question, answer from faqs order by page_key, lang, position"),
     pool.query<{ key: string; schema_type: string }>("select key, schema_type from pages where schema_type is not null"),
-    // visits.* is the visit counter's own row (lib/visits-store.ts): not page text, and it must not move the homepage lastmod
-    pool.query<{ key: string; value: string; updated_at: Date }>("select key, value, updated_at from site_settings where key not like 'visits.%'"),
+    // visits.* is the visit counter's own row (lib/visits-store.ts) and files.* are robots.txt and llms.txt
+    // (lib/files.ts, read by their own routes): not page text, and they must not move the homepage lastmod
+    pool.query<{ key: string; value: string; updated_at: Date }>("select key, value, updated_at from site_settings where key not like 'visits.%' and key not like 'files.%'"),
     loadBlog(pool),
   ]);
   const byPage = new Map<string, FaqItem[]>();
@@ -136,8 +156,8 @@ export async function loadSiteData(): Promise<SiteData> {
   for (const r of rows.rows) translations[`${r.page_key}|${r.lang}`] = fromRow(r, byPage.get(`${r.page_key}|${r.lang}`));
   const s = Object.fromEntries(settings.rows.map((r) => [r.key, r.value]));
   withHome(translations, s);
-  // the blog's own bookkeeping ("blog.imported") is no edit of the homepage
-  const latest = settings.rows.filter((r) => !r.key.startsWith("blog.")).reduce<Date | null>((m, r) => (!m || r.updated_at > m ? r.updated_at : m), null);
+  // the blog's own bookkeeping ("blog.imported") and the sitemap rules (/admin/files) are no edit of the homepage
+  const latest = settings.rows.filter((r) => !r.key.startsWith("blog.") && !r.key.startsWith("sitemap.")).reduce<Date | null>((m, r) => (!m || r.updated_at > m ? r.updated_at : m), null);
   return {
     translations,
     schemaTypes: Object.fromEntries(pages.rows.map((p) => [p.key, p.schema_type])),
@@ -171,6 +191,12 @@ const valuesOf = (t: StoredTranslation): StoredValues => ({
   inSitemap: t.inSitemap,
   breadcrumb: t.breadcrumb,
   faq: t.faq,
+  ogTitle: t.ogTitle,
+  ogDescription: t.ogDescription,
+  ogImage: t.ogImage,
+  ogImageAlt: t.ogImageAlt,
+  ogImageWidth: t.ogImageWidth,
+  ogImageHeight: t.ogImageHeight,
 });
 
 export type SaveResult =
@@ -251,11 +277,14 @@ export async function saveTranslation(a: { key: string; lang: Lang; values: Stor
 
       const home = key === "/";
       const { rows } = await c.query<{ version: string }>(
-        `insert into page_translations (page_key, lang, path, meta_title, meta_description, h1, focus_keyword, noindex, canonical, in_sitemap, breadcrumb, faq_custom, updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+        `insert into page_translations (page_key, lang, path, meta_title, meta_description, h1, focus_keyword, noindex, canonical, in_sitemap, breadcrumb, faq_custom,
+           og_title, og_description, og_image, og_image_alt, og_image_width, og_image_height, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now())
          on conflict (page_key, lang) do update set path = excluded.path, meta_title = excluded.meta_title, meta_description = excluded.meta_description,
            h1 = excluded.h1, focus_keyword = excluded.focus_keyword, noindex = excluded.noindex, canonical = excluded.canonical,
-           in_sitemap = excluded.in_sitemap, breadcrumb = excluded.breadcrumb, faq_custom = excluded.faq_custom, updated_at = now()
+           in_sitemap = excluded.in_sitemap, breadcrumb = excluded.breadcrumb, faq_custom = excluded.faq_custom,
+           og_title = excluded.og_title, og_description = excluded.og_description, og_image = excluded.og_image, og_image_alt = excluded.og_image_alt,
+           og_image_width = excluded.og_image_width, og_image_height = excluded.og_image_height, updated_at = now()
          returning updated_at::text as version`,
         [
           key,
@@ -270,6 +299,12 @@ export async function saveTranslation(a: { key: string; lang: Lang; values: Stor
           values.inSitemap,
           values.breadcrumb,
           values.faq !== null,
+          values.ogTitle,
+          values.ogDescription,
+          values.ogImage,
+          values.ogImage ? values.ogImageAlt : null,
+          values.ogImage ? values.ogImageWidth : null,
+          values.ogImage ? values.ogImageHeight : null,
         ],
       );
       await c.query("delete from faqs where page_key = $1 and lang = $2", [key, lang]);
@@ -305,20 +340,21 @@ export type Version = { id: number; key: string; lang: Lang; createdAt: string; 
 export async function listVersions(key: string, lang: Lang): Promise<Version[]> {
   if (!isDbConfigured) return [];
   const pool = await db();
-  const { rows } = await pool.query<{ id: string; created_at: Date; data: StoredValues }>(
+  const { rows } = await pool.query<{ id: string; created_at: Date; data: Partial<StoredValues> }>(
     "select id, created_at, data from page_versions where page_key = $1 and lang = $2 order by id desc limit $3",
     [key, lang, KEEP_VERSIONS],
   );
-  return rows.map((r) => ({ id: Number(r.id), key, lang, createdAt: r.created_at.toISOString(), values: r.data }));
+  return rows.map((r) => ({ id: Number(r.id), key, lang, createdAt: r.created_at.toISOString(), values: restoredValues(r.data) }));
 }
 
 /** Put a saved state back. It goes through saveTranslation, so the state it replaces is kept and URLs get redirects. */
 export async function restoreVersion(id: number, allKeys: string[]): Promise<SaveResult & { key?: string; lang?: Lang }> {
   const pool = await db();
-  const { rows } = await pool.query<{ page_key: string; lang: Lang; data: StoredValues }>("select page_key, lang, data from page_versions where id = $1", [id]);
+  const { rows } = await pool.query<{ page_key: string; lang: Lang; data: Partial<StoredValues> }>("select page_key, lang, data from page_versions where id = $1", [id]);
   if (!rows[0]) return { ok: false, error: "This version no longer exists." };
   const r = rows[0];
-  const res = await saveTranslation({ key: r.page_key, lang: r.lang, values: r.data, version: "", force: true, allKeys });
+  // a version saved before the sharing fields existed puts them back empty (the fallbacks)
+  const res = await saveTranslation({ key: r.page_key, lang: r.lang, values: restoredValues(r.data), version: "", force: true, allKeys });
   return { ...res, key: r.page_key, lang: r.lang };
 }
 

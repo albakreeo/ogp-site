@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BLOB_IMAGE, docHeadings, docText, isEmptyDoc, readMinutes, safeHref, sanitizeDoc, sectionsToDoc } from "../lib/blog/body.ts";
-import { authorKey, categoryKey, fromRiyadhInput, isLive, parseBlogKey, postKey, postState, postUpdatedOn, riyadhDate, slugError, toRiyadhInput, validatePost } from "../lib/blog/rules.ts";
+import { authorKey, categoryKey, fromRiyadhInput, isLive, parseBlogKey, postDates, postKey, postState, postUpdatedOn, riyadhDate, slugError, toRiyadhInput, validatePost } from "../lib/blog/rules.ts";
 
 const IMG = "https://abc123.public.blob.vercel-storage.com/blog/chart-x1.png";
 const p = (...content) => ({ type: "paragraph", content });
@@ -318,13 +318,15 @@ test("post checks: images need alt text, related posts and service, cover alt, l
   assert.ok(validatePost(filled({ t: { ...filled().t, en: { ...filled().t.en, title: "x".repeat(201) } } }), ctx).errors.title_en);
 });
 
-test("image uploads: store paths in the blog folders, picture types and size only", async () => {
-  const { UPLOAD_PATH, fileError, uploadPath } = await import("../app/(admin)/admin/blog/upload-text.ts");
+test("image uploads: store paths in the blog folders and the share-image folder, picture types and size only", async () => {
+  const { UPLOAD_PATH, UPLOAD_FOLDERS, fileError, uploadPath } = await import("../app/(admin)/admin/blog/upload-text.ts");
+  assert.ok(UPLOAD_FOLDERS.includes("og"), "share images of pages and posts (/admin/pages)");
+  assert.equal(uploadPath("og", { name: "Share Card.png", type: "image/png" }), "og/share-card.png");
   assert.equal(uploadPath("blog/posts", { name: "ROAS Chart (final) 2.PNG", type: "image/png" }), "blog/posts/roas-chart-final-2.png");
   assert.equal(uploadPath("blog/covers", { name: "صورة الغلاف.jpeg", type: "image/jpeg" }), "blog/covers/image.jpg", "a name without latin letters");
   assert.equal(uploadPath("blog/authors", { name: "a".repeat(90) + ".webp", type: "image/webp" }), `blog/authors/${"a".repeat(60)}.webp`);
-  for (const ok of ["blog/posts/chart-1.png", "blog/covers/x.jpg", "blog/authors/omar.webp", "blog/posts/a.avif"]) assert.match(ok, UPLOAD_PATH, ok);
-  for (const bad of ["blog/posts/x.svg", "blog/../x.png", "other/x.png", "blog/posts/x.png.html", "blog/posts/.png", "blog/posts/A.png", "/blog/posts/x.png", "blog/posts/a/b.png"]) {
+  for (const ok of ["blog/posts/chart-1.png", "blog/covers/x.jpg", "blog/authors/omar.webp", "blog/posts/a.avif", "og/share-1.png"]) assert.match(ok, UPLOAD_PATH, ok);
+  for (const bad of ["blog/posts/x.svg", "blog/../x.png", "other/x.png", "blog/posts/x.png.html", "blog/posts/.png", "blog/posts/A.png", "/blog/posts/x.png", "blog/posts/a/b.png", "og/x.svg", "og/a/b.png", "blog/og/x.png", "og/../x.png"]) {
     assert.doesNotMatch(bad, UPLOAD_PATH, bad);
   }
   assert.equal(fileError({ type: "image/png", size: 1000 }), null);
@@ -358,4 +360,12 @@ test("the updated date: empty means the last save; never before the publish date
 
   assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-20", "no date set: the Riyadh date of the last save");
   assert.equal(postUpdatedOn({ updatedOn: "2026-12-05", updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-05", "a date set by hand wins");
+});
+
+test("post dates for Open Graph and BlogPosting: published = the Riyadh publish date, modified = the updated date, never earlier", () => {
+  const p = (over) => ({ publishAt: "2026-12-01T21:30:00Z", createdAt: "2026-11-20T08:00:00Z", updatedOn: null, updatedAt: "2026-12-05T10:00:00Z", ...over });
+  assert.deepEqual(postDates(p()), { published: "2026-12-02", modified: "2026-12-05" });
+  assert.deepEqual(postDates(p({ updatedOn: "2026-12-09" })), { published: "2026-12-02", modified: "2026-12-09" });
+  assert.deepEqual(postDates(p({ updatedAt: "2026-11-25T10:00:00Z" })), { published: "2026-12-02", modified: "2026-12-02" }, "saved before it went live");
+  assert.deepEqual(postDates(p({ publishAt: null })), { published: "2026-11-20", modified: "2026-12-05" }, "no publish time: the creation date");
 });

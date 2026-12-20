@@ -14,13 +14,19 @@ import {
   liveRoutes,
   normalizePath,
   pageWarnings,
+  excludedTypes,
   pathError,
   planMove,
   planRedirect,
   publicPath,
+  restoredValues,
   toStored,
   validateInput,
 } from "../lib/pages/rules.ts";
+import { DEFAULT_SHARE_ALT, ownShareImage, shareImage } from "../lib/pages/share.ts";
+
+const IMG = "https://abc123.public.blob.vercel-storage.com/og/share-x1.png";
+const NO_OG = { ogTitle: null, ogDescription: null, ogImage: null, ogImageAlt: null, ogImageWidth: null, ogImageHeight: null };
 
 const defaults = (over = {}) => ({
   key: "/services/seo",
@@ -50,6 +56,7 @@ const row = (over = {}) => ({
   inSitemap: true,
   breadcrumb: null,
   faq: null,
+  ...NO_OG,
   updatedAt: "2026-12-21T10:00:00.000Z",
   version: "v1",
   ...over,
@@ -72,6 +79,12 @@ const input = (over = {}) => ({
   inSitemap: true,
   breadcrumb: "SEO",
   faq: [{ q: "Q1", a: "A1" }],
+  ogTitle: "",
+  ogDescription: "",
+  ogImage: "",
+  ogImageAlt: "",
+  ogImageWidth: "",
+  ogImageHeight: "",
   ...over,
 });
 
@@ -224,6 +237,7 @@ test("values equal to the code default are not stored", () => {
     inSitemap: true,
     breadcrumb: null,
     faq: null,
+    ...NO_OG,
   });
   const s = toStored(input({ metaTitle: " New title ", path: "Services/Search/", h1: "", canonical: "https://www.ogpdigital.com/services/search", faq: [], focusKeyword: " seo riyadh " }), d);
   assert.equal(s.metaTitle, "New title");
@@ -291,4 +305,79 @@ test("page keys: the proxy's list matches the pages in the code, and their own r
 
 test("blog posts, categories and author pages are known routes for the proxy", () => {
   for (const p of ["/blog/roas-vs-roi", "/blog/category/seo", "/en/blog/new-post/", "/authors/omar", "/en/authors/omar"]) assert.ok(isKeyUrl(p, PAGE_KEY_LIST), p);
+});
+
+test("social sharing fields: stored only when set; the image with its alt text and size", () => {
+  const d = defaults();
+  const s = toStored(input({ ogTitle: " Share title ", ogDescription: "Share\r\ntext", ogImage: ` ${IMG} `, ogImageAlt: " A chart ", ogImageWidth: "1200", ogImageHeight: "630" }), d);
+  assert.deepEqual([s.ogTitle, s.ogDescription, s.ogImage, s.ogImageAlt, s.ogImageWidth, s.ogImageHeight], ["Share title", "Share text", IMG, "A chart", 1200, 630]);
+  const none = toStored(input({ ogImageAlt: "left over", ogImageWidth: "10", ogImageHeight: "10" }), d);
+  assert.deepEqual([none.ogImage, none.ogImageAlt, none.ogImageWidth, none.ogImageHeight], [null, null, null, null], "no image: no alt text or size either");
+  assert.equal(toStored(input({ ogTitle: "SEO title", ogDescription: " SEO description " }), d).ogTitle, null, "the same as the meta title: follows it");
+  assert.equal(toStored(input({ ogDescription: " SEO description " }), d).ogDescription, null, "the same as the meta description: follows it");
+  assert.equal(toStored(input({ metaTitle: "New", ogTitle: "New" }), d).ogTitle, null, "compared with the meta title being saved");
+  const odd = toStored(input({ ogImage: IMG, ogImageAlt: "x", ogImageWidth: "abc", ogImageHeight: "-5" }), d);
+  assert.deepEqual([odd.ogImageWidth, odd.ogImageHeight], [null, null], "an unreadable size is left out");
+  assert.equal(toStored(input({ ogImage: IMG, ogImageAlt: "x", ogImageWidth: "99999", ogImageHeight: "630" }), d).ogImageWidth, null);
+});
+
+test("social sharing checks: an https image needs alt text; lengths", () => {
+  const d = defaults();
+  assert.deepEqual(validateInput(input({ ogImage: IMG, ogImageAlt: "Chart" }), d), {});
+  assert.deepEqual(validateInput(input({ ogTitle: "Share", ogDescription: "Text" }), d), {}, "title and text without an image");
+  assert.match(validateInput(input({ ogImage: IMG }), d).ogImageAlt, /alt text/i);
+  assert.match(validateInput(input({ ogImage: IMG, ogImageAlt: "   " }), d).ogImageAlt, /alt text/i);
+  for (const bad of ["http://example.com/a.png", "javascript:alert(1)", "/og.png", "https://", "https://a b.com/x.png", `https://x.com/${"a".repeat(500)}`]) {
+    assert.ok(validateInput(input({ ogImage: bad, ogImageAlt: "a" }), d).ogImage, bad);
+  }
+  assert.ok(validateInput(input({ ogTitle: "x".repeat(201) }), d).ogTitle);
+  assert.ok(validateInput(input({ ogDescription: "x".repeat(401) }), d).ogDescription);
+  assert.ok(validateInput(input({ ogImage: IMG, ogImageAlt: "x".repeat(301) }), d).ogImageAlt);
+  assert.deepEqual(validateInput(input({ ogImageAlt: "alt without an image is dropped" }), d), {});
+});
+
+test("effective sharing fields: what is stored, null where the fallbacks apply", () => {
+  const e = effective(defaults(), data([row({ ogTitle: "T", ogDescription: "D", ogImage: IMG, ogImageAlt: "A", ogImageWidth: 1200, ogImageHeight: 630 })]));
+  assert.deepEqual([e.ogTitle, e.ogDescription, e.ogImage, e.ogImageAlt, e.ogImageWidth, e.ogImageHeight], ["T", "D", IMG, "A", 1200, 630]);
+  const plain = effective(defaults(), data());
+  assert.deepEqual([plain.ogTitle, plain.ogDescription, plain.ogImage, plain.ogImageAlt, plain.ogImageWidth, plain.ogImageHeight], [null, null, null, null, null, null]);
+});
+
+test("share image: the page's own, else the fallbacks in order, else the default 1200×630 with alt text in each language", () => {
+  const own = ownShareImage(effective(defaults(), data([row({ ogImage: IMG, ogImageAlt: "A", ogImageWidth: 1200, ogImageHeight: 630 })])));
+  assert.deepEqual(own, { url: IMG, alt: "A", width: 1200, height: 630 });
+  assert.deepEqual(ownShareImage(effective(defaults(), data([row({ ogImage: IMG, ogImageAlt: "A" })]))), { url: IMG, alt: "A" }, "no size: none in the tags");
+  assert.equal(ownShareImage(effective(defaults(), data())), null);
+  const cover = { url: "https://abc123.public.blob.vercel-storage.com/blog/covers/c.png", alt: "Cover" };
+  assert.deepEqual(shareImage(own, [cover], "ar"), own);
+  assert.deepEqual(shareImage(null, [null, cover], "en"), cover);
+  for (const lang of ["ar", "en"]) {
+    assert.deepEqual(shareImage(null, [null, undefined], lang), { url: "/og-default.png", width: 1200, height: 630, alt: DEFAULT_SHARE_ALT[lang] });
+    assert.ok(DEFAULT_SHARE_ALT[lang].includes("OGP"));
+  }
+  assert.match(DEFAULT_SHARE_ALT.ar, /[\u0600-\u06ff]/, "Arabic alt text on Arabic pages");
+});
+
+test("restoring a version saved before the sharing fields existed leaves them empty", () => {
+  const old = { path: "/services/x", metaTitle: "Old", metaDescription: null, h1: null, focusKeyword: null, noindex: false, canonical: null, inSitemap: true, breadcrumb: null, faq: null };
+  const v = restoredValues(old);
+  assert.equal(v.metaTitle, "Old");
+  assert.equal(v.path, "/services/x");
+  assert.deepEqual(Object.fromEntries(Object.keys(NO_OG).map((k) => [k, v[k]])), NO_OG);
+  const newer = restoredValues({ ...old, ogTitle: "Share", ogImage: IMG, ogImageAlt: "A", ogImageWidth: 1200, ogImageHeight: 630, ogDescription: null });
+  assert.deepEqual([newer.ogTitle, newer.ogImage, newer.ogImageWidth], ["Share", IMG, 1200]);
+});
+
+test("page types left out of sitemap.xml in /admin/files: the pages stay indexable but are not listed", () => {
+  const settings = { "sitemap.exclude_types": "service,author" };
+  const ex = effective(defaults({ type: "service" }), data([], { settings }));
+  assert.equal(ex.listed, false);
+  assert.equal(ex.typeExcluded, true);
+  assert.equal(ex.noindex, false, "still indexable");
+  assert.equal(ex.inSitemap, true, "the page's own flag is untouched");
+  const faq = effective(defaults({ key: "/faq", type: "faq" }), data([], { settings }));
+  assert.equal(faq.listed, true);
+  assert.equal(faq.typeExcluded, false);
+  assert.deepEqual(excludedTypes({ "sitemap.exclude_types": " service, bogus,home ,author,service" }), ["service", "author"], "known types only, never the homepage");
+  assert.deepEqual(excludedTypes({}), []);
 });

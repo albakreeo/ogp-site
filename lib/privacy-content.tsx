@@ -4,6 +4,7 @@ import { JsonLd, faqSchema, mainSchema, toQA } from "./schema";
 import { pageMetadata, PRIVACY_META } from "./seo";
 import { getSiteData } from "./pages/data";
 import { effective, hreflang } from "./pages/rules";
+import { shareFor } from "./pages/share";
 import type { PageDefaults } from "./pages/types";
 import { UPDATED } from "./pages/updated";
 import { Band, FaqBand } from "./site/blocks";
@@ -43,6 +44,7 @@ export async function privacyMetadata(lang: Lang) {
     canonical: e.canonical,
     noindex: e.noindex,
     languages: hreflang(ar, en),
+    share: shareFor(e),
   });
 }
 

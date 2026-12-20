@@ -68,6 +68,17 @@ export type StoredTranslation = {
   breadcrumb: string | null;
   /** null = the default questions; [] = no questions. */
   faq: FaqItem[] | null;
+  /** Social sharing title (og:title, twitter:title); null = the meta title. */
+  ogTitle: string | null;
+  /** Social sharing text; null = the meta description. */
+  ogDescription: string | null;
+  /** Share image (absolute https URL); null = the fallback (post cover, default share image). */
+  ogImage: string | null;
+  /** Alt text of the share image; set whenever ogImage is. */
+  ogImageAlt: string | null;
+  /** Pixel size of the share image as read in the browser at upload; null = unknown (left out of the tags). */
+  ogImageWidth: number | null;
+  ogImageHeight: number | null;
   /** ISO time of the last save, null when never saved. */
   updatedAt: string | null;
   /** Exact updated_at as text, for the "someone saved after you opened it" check; "" when never saved. */
@@ -113,11 +124,20 @@ export type Effective = {
   /** The canonical is this page itself. */
   canonicalSelf: boolean;
   inSitemap: boolean;
-  /** In sitemap.xml: indexable, canonical to itself and "include in sitemap" on. */
+  /** Its page type is left out of sitemap.xml in /admin/files (sitemap.exclude_types). */
+  typeExcluded: boolean;
+  /** In sitemap.xml: indexable, canonical to itself, "include in sitemap" on and its type not left out. */
   listed: boolean;
   /** Chosen main schema type, null = the code's default. */
   schemaType: string | null;
   focusKeyword: string | null;
+  /** The stored social sharing fields (see StoredTranslation); null = the fallback applies. */
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogImage: string | null;
+  ogImageAlt: string | null;
+  ogImageWidth: number | null;
+  ogImageHeight: number | null;
   updatedAt: string | null;
   /** YYYY-MM-DD for the sitemap: the later of the code date and the last save. */
   lastmod: string;
@@ -147,6 +167,13 @@ export type TranslationInput = {
   inSitemap: boolean;
   breadcrumb: string;
   faq: FaqItem[];
+  /** Social sharing: empty = the fallback. Width and height come from the browser after an upload ("" = unknown). */
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  ogImageAlt: string;
+  ogImageWidth: string;
+  ogImageHeight: string;
 };
 
 /** What gets written for one language: null = the code default. */

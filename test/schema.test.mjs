@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { BLOG_SCHEMA } from "../lib/blog/schema.ts";
-import { PAGES_SCHEMA } from "../lib/pages/schema.ts";
+import { PAGES_OG_SCHEMA, PAGES_SCHEMA } from "../lib/pages/schema.ts";
 
 for (const [file, schema, from] of [
   ["2026-12-20-pages.sql", PAGES_SCHEMA, "lib/pages/schema.ts"],
   ["2026-12-20-blog.sql", BLOG_SCHEMA, "lib/blog/schema.ts"],
+  ["2026-12-22-page-og.sql", PAGES_OG_SCHEMA, "lib/pages/schema.ts (PAGES_OG_SCHEMA)"],
 ]) {
   test(`db/migrations/${file} matches ${from} and is additive only`, () => {
     const text = fs.readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
@@ -48,4 +49,13 @@ test("db/migrations/2026-12-21-visits.sql matches lib/visits-schema.ts and is ad
 test("the leads table gains the optional email column without touching existing rows", async () => {
   const db = fs.readFileSync(new URL("../lib/db.ts", import.meta.url), "utf8");
   assert.match(db, /alter table leads add column if not exists email text;/);
+});
+
+test("the social sharing columns are added to page_translations (nullable, existing rows kept), and the site adds them on first use", () => {
+  for (const [col, type] of [["og_title", "text"], ["og_description", "text"], ["og_image", "text"], ["og_image_alt", "text"], ["og_image_width", "integer"], ["og_image_height", "integer"]]) {
+    assert.match(PAGES_OG_SCHEMA, new RegExp(`alter table page_translations add column if not exists ${col} ${type};`), col);
+  }
+  assert.doesNotMatch(PAGES_OG_SCHEMA, /not null|default/i, "nullable: null is the fallback");
+  const db = fs.readFileSync(new URL("../lib/db.ts", import.meta.url), "utf8");
+  assert.match(db, /PAGES_SCHEMA \+ PAGES_OG_SCHEMA/, "run after the table exists");
 });

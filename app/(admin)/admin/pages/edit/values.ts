@@ -14,6 +14,13 @@ export type FormValues = {
   inSitemap: boolean;
   breadcrumb: string;
   faq: FaqItem[];
+  /** Social sharing as stored: "" = the fallback. */
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  ogImageAlt: string;
+  ogImageWidth: string;
+  ogImageHeight: string;
   /** Public URL of the page. */
   url: string;
 };
@@ -40,5 +47,11 @@ export const formValues = (e: Effective): FormValues => ({
   inSitemap: e.inSitemap,
   breadcrumb: e.breadcrumb,
   faq: e.faq,
+  ogTitle: e.ogTitle ?? "",
+  ogDescription: e.ogDescription ?? "",
+  ogImage: e.ogImage ?? "",
+  ogImageAlt: e.ogImageAlt ?? "",
+  ogImageWidth: e.ogImageWidth ? String(e.ogImageWidth) : "",
+  ogImageHeight: e.ogImageHeight ? String(e.ogImageHeight) : "",
   url: e.url,
 });

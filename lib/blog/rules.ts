@@ -92,6 +92,16 @@ export function isDate(s: string): boolean {
  */
 export const postUpdatedOn = (p: { updatedOn: string | null; updatedAt: string }): string => p.updatedOn ?? riyadhDate(p.updatedAt);
 
+/**
+ * The dates an article shows (YYYY-MM-DD, Riyadh): published = its publish time (the creation time without one),
+ * modified = the updated date, never earlier than published. BlogPosting and article:published_time/modified_time use them.
+ */
+export function postDates(p: { publishAt: string | null; createdAt: string; updatedOn: string | null; updatedAt: string }): { published: string; modified: string } {
+  const published = riyadhDate(p.publishAt ?? p.createdAt);
+  const edited = postUpdatedOn(p);
+  return { published, modified: edited > published ? edited : published };
+}
+
 /** Key takeaways as points: one a line, without the bullets people type by hand and without empty lines. */
 export const summaryPoints = (s: string): string[] =>
   s

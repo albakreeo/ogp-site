@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import type { Settings } from "./settings";
 import { homePath, privacyPath, type Lang } from "./localize";
+import { defaultShareImage, type ShareImage } from "./pages/share";
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ogpdigital.com";
-export const OG_DEFAULT = "/og-default.png";
 
 /** Defaults per language; an admin value in /admin/seo replaces them. */
 export const SEO_DEFAULTS: Record<Lang, { title: string; description: string }> = {
@@ -39,13 +39,25 @@ export function seoValues(s: Settings): SeoValues {
 
 const OG_LOCALE: Record<Lang, string> = { ar: "ar_SA", en: "en_US" };
 
+/** What a page shows when shared (Open Graph, and the same on Twitter/X). */
+export type Share = {
+  /** og:title and twitter:title; default: the page title. */
+  title?: string;
+  /** og:description and twitter:description; default: the meta description. */
+  description?: string;
+  /** Default: the default card (public/og-default.png, 1200×630) with its alt text. */
+  image?: ShareImage;
+  /** A live post: og:type article with the dates the article shows (YYYY-MM-DD). Otherwise og:type website. */
+  article?: { published: string; modified: string };
+};
+
 /** Shared tags for any page: canonical, reciprocal hreflang, Open Graph and Twitter. */
 export function pageMetadata(opts: {
   lang: Lang;
   title: string;
   description: string;
   paths: Record<Lang, string>;
-  ogImage?: string;
+  share?: Share;
   keywords?: string[];
   /** Default: this page's own path. */
   canonical?: string;
@@ -56,7 +68,14 @@ export function pageMetadata(opts: {
   const { lang, title, description, paths } = opts;
   const canonical = opts.canonical ?? paths[lang];
   const languages = opts.languages === undefined ? { ar: paths.ar, en: paths.en, "x-default": paths.ar } : opts.languages;
-  const image = opts.ogImage || OG_DEFAULT;
+  const share = opts.share ?? {};
+  const ogTitle = share.title || title;
+  const ogDescription = share.description || description;
+  const image = share.image ?? defaultShareImage(lang);
+  const sized = image.width && image.height ? { width: image.width, height: image.height } : {};
+  const kind = share.article
+    ? { type: "article" as const, publishedTime: share.article.published, modifiedTime: share.article.modified }
+    : { type: "website" as const };
   return {
     metadataBase: new URL(SITE_URL),
     title,
@@ -65,21 +84,22 @@ export function pageMetadata(opts: {
     alternates: { canonical, languages: languages ?? undefined },
     ...(opts.noindex ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
-      type: "website",
+      ...kind,
       url: canonical,
       siteName: "OGP — Online Growth Partner",
-      title,
-      description,
+      title: ogTitle,
+      description: ogDescription,
       locale: OG_LOCALE[lang],
       alternateLocale: OG_LOCALE[lang === "ar" ? "en" : "ar"],
-      images: [{ url: image, width: opts.ogImage ? undefined : 1200, height: opts.ogImage ? undefined : 630 }],
+      images: [{ url: image.url, ...sized, alt: image.alt }],
     },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    twitter: { card: "summary_large_image", title: ogTitle, description: ogDescription, images: [{ url: image.url, alt: image.alt }] },
     formatDetection: { telephone: false },
   };
 }
 
-export function buildMetadata(s: Settings, lang: Lang, page?: Pick<Parameters<typeof pageMetadata>[0], "canonical" | "noindex" | "languages">): Metadata {
+/** The homepage's tags: title, description and keywords from /admin/seo; `page.share` from /admin/pages. */
+export function buildMetadata(s: Settings, lang: Lang, page?: Pick<Parameters<typeof pageMetadata>[0], "canonical" | "noindex" | "languages" | "share">): Metadata {
   const v = seoValues(s);
   const keywords = v.keywords[lang]
     .split(/[,،\n]/)
@@ -90,7 +110,6 @@ export function buildMetadata(s: Settings, lang: Lang, page?: Pick<Parameters<ty
     title: v.title[lang] || SEO_DEFAULTS[lang].title,
     description: v.description[lang] || SEO_DEFAULTS[lang].description,
     paths: { ar: homePath("ar"), en: homePath("en") },
-    ogImage: v.ogImage,
     keywords,
     ...page,
   });
