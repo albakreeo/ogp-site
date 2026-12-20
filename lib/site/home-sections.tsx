@@ -2,8 +2,9 @@
 // that /admin/seo can change come in as `text` (see lib/content.ts).
 import type { ContentKey } from "../content";
 import type { Lang } from "../localize";
-import { FAQ, INDUSTRIES, SERVICES, findCase, type CaseSlug, type ServiceSlug, type T } from "./data";
+import { INDUSTRIES, SERVICES, findCase, type CaseSlug, type ServiceSlug, type T } from "./data";
 import { ARTICLES } from "./content/blog";
+import type { QA } from "./content-types";
 import { TOOLS } from "./content/tools";
 import type { IconName } from "./sprite";
 import { Art } from "./art";
@@ -168,7 +169,7 @@ function Simulator({ lang, title }: { lang: Lang; title: string }) {
   );
 }
 
-export function HomeSections({ lang, text }: { lang: Lang; text: Record<ContentKey, string> }) {
+export function HomeSections({ lang, text, faq }: { lang: Lang; text: Record<ContentKey, string>; faq: QA[] }) {
   return (
     <>
       <Hero h1={text.hero_h1} lang={lang} sub={text.hero_sub} />
@@ -219,7 +220,7 @@ export function HomeSections({ lang, text }: { lang: Lang; text: Record<ContentK
         <InfoCards items={WHY} lang={lang} />
       </Band>
       <FaqForm
-        items={FAQ}
+        items={faq}
         lang={lang}
         links={[
           { href: "/faq", label: L(lang, "All questions", "كل الأسئلة") },

@@ -5,7 +5,7 @@ import "@/app/site.css";
 type Props = { params: Promise<{ slug: string[] }> };
 
 export const dynamicParams = false;
-// The clients heading on /work is editable in /admin/seo, so the pages refresh daily like the homepage.
+// The pages are editable in the admin (saving revalidates them); they also refresh daily like the homepage.
 export const revalidate = 86400;
 export const generateStaticParams = () => INNER_PATHS.map((p) => ({ slug: p.split("/").filter(Boolean) }));
 

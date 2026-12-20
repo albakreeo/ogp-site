@@ -1,20 +1,66 @@
-import "@/app/site.css";
 import { Email } from "./email";
 import type { Lang } from "./localize";
-import { Band } from "./site/blocks";
-import { Crumbs, Frame, L } from "./site/ui";
+import { JsonLd, faqSchema, mainSchema, toQA } from "./schema";
+import { pageMetadata, PRIVACY_META } from "./seo";
+import { getSiteData } from "./pages/data";
+import { effective, hreflang } from "./pages/rules";
+import type { PageDefaults } from "./pages/types";
+import { UPDATED } from "./pages/updated";
+import { Band, FaqBand } from "./site/blocks";
+import { Crumbs, Frame, L, to } from "./site/ui";
 
 const UPDATED_EN = "28 November 2026";
 const UPDATED_AR = "28 نوفمبر 2026";
 
-/** The privacy policy in one language; /privacy is Arabic, /en/privacy is English. */
-export function PrivacyPage({ lang }: { lang: Lang }) {
+/** What the policy page shows when nothing is stored for it (see PageDefaults). */
+export function privacyDefaults(lang: Lang): PageDefaults {
   const title = L(lang, "Privacy Policy", "سياسة الخصوصية");
+  return {
+    key: "/privacy",
+    lang,
+    type: "legal",
+    title: PRIVACY_META[lang].title,
+    description: PRIVACY_META[lang].description,
+    h1: title,
+    breadcrumb: title,
+    faq: [],
+    faqSchema: false,
+    schemaType: null,
+    howTo: false,
+    updated: UPDATED.privacy,
+  };
+}
+
+export async function privacyMetadata(lang: Lang) {
+  const data = await getSiteData();
+  const [ar, en] = [effective(privacyDefaults("ar"), data), effective(privacyDefaults("en"), data)];
+  const e = lang === "ar" ? ar : en;
+  return pageMetadata({
+    lang,
+    title: e.title,
+    description: e.description,
+    paths: { ar: ar.url, en: en.url },
+    canonical: e.canonical,
+    noindex: e.noindex,
+    languages: hreflang(ar, en),
+  });
+}
+
+/** The privacy policy in one language; /privacy is Arabic, /en/privacy is English. */
+export async function PrivacyPage({ lang }: { lang: Lang }) {
+  const data = await getSiteData();
+  const e = effective(privacyDefaults(lang), data);
+  const faq = toQA(e.faq);
+  const schema = [...(mainSchema(e) ?? []), ...(e.faqSchema ? [faqSchema(lang, faq)] : [])];
   return (
-    <Frame audit={L(lang, "/en/free-audit", "/free-audit")} lang={lang} path="/privacy">
-      <Crumbs items={[{ label: title }]} lang={lang} />
-      <Band h1 id="hero" kind="dot" sub={L(lang, `Last updated: ${UPDATED_EN}`, `آخر تحديث: ${UPDATED_AR}`)} title={title} />
+    <Frame audit={to(lang, "/free-audit")} lang={lang} path="/privacy">
+      {schema.map((s, n) => (
+        <JsonLd data={s} key={n} />
+      ))}
+      <Crumbs home={data.translations[`/|${lang}`]?.breadcrumb ?? undefined} items={[{ label: e.breadcrumb }]} lang={lang} />
+      <Band h1 id="hero" kind="dot" sub={L(lang, `Last updated: ${UPDATED_EN}`, `آخر تحديث: ${UPDATED_AR}`)} title={e.h1} />
       <Band id="policy">{lang === "ar" ? <Arabic /> : <English />}</Band>
+      <FaqBand items={faq} kind="tint" lang={lang} />
     </Frame>
   );
 }

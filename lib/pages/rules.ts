@@ -1,0 +1,271 @@
+// Pure rules for editable pages: URL paths, stored-vs-default values, hreflang, the proxy's route
+// decisions and redirect planning. No runtime imports, so `node --test test/rules.test.mjs` runs it directly.
+import type {
+  Effective,
+  FaqItem,
+  Lang,
+  LiveRoutes,
+  PageDefaults,
+  RouteDecision,
+  RouteTable,
+  SchemaChoice,
+  SiteData,
+  StoredValues,
+  TranslationInput,
+} from "./types";
+
+export const SITE_ORIGINS = ["https://www.ogpdigital.com", "https://ogpdigital.com"];
+
+export const SCHEMA_TYPES: SchemaChoice[] = ["auto", "Service", "Article", "BlogPosting", "HowTo", "WebPage", "AboutPage", "ContactPage", "CollectionPage", "none"];
+
+/** Field limits, shared by the form (maxLength) and the server checks. */
+export const LIMITS = { metaTitle: 200, metaDescription: 400, h1: 200, breadcrumb: 80, focusKeyword: 100, canonical: 500, faqItems: 30, question: 300, answer: 2000 };
+/** Search-result lengths the editor warns about. */
+export const HINTS = { metaTitle: 60, metaDescription: 160 };
+
+const RESERVED = new Set(["en", "admin", "api", "_next"]);
+const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** "/services/seo" in a language: Arabic as is, English under /en. */
+export const publicPath = (lang: Lang, path: string) => (lang === "ar" ? path : path === "/" ? "/en" : `/en${path}`);
+
+/** The language and the path without /en of a public path. */
+export function splitPublic(pathname: string): { lang: Lang; path: string } {
+  if (pathname === "/en") return { lang: "en", path: "/" };
+  if (pathname.startsWith("/en/")) return { lang: "en", path: pathname.slice(3) };
+  return { lang: "ar", path: pathname };
+}
+
+const stripSlash = (p: string) => (p.length > 1 && p.endsWith("/") ? p.replace(/\/+$/, "") || "/" : p);
+
+/** What an editor typed for a URL path, made canonical: lower case, one leading slash, no trailing slash. */
+export function normalizePath(input: string): string {
+  const parts = input.trim().toLowerCase().split("/").filter(Boolean);
+  return `/${parts.join("/")}`;
+}
+
+/** Why a URL path cannot be used, or null. Latin letters, digits and single hyphens, up to five segments. */
+export function pathError(path: string): string | null {
+  if (path === "/") return "The homepage address cannot be changed; give the page its own path.";
+  if (!path.startsWith("/")) return "The path must start with /.";
+  if (path.length > 120) return "The path is longer than 120 characters.";
+  const parts = path.slice(1).split("/");
+  if (parts.length > 5) return "Use at most five parts separated by /.";
+  if (RESERVED.has(parts[0])) return `Paths cannot start with /${parts[0]}.`;
+  for (const p of parts) {
+    if (!SEGMENT.test(p)) return "Use lower-case Latin letters, digits and single hyphens between the slashes (for example /services/seo-riyadh).";
+  }
+  return null;
+}
+
+const later = (a: string, b: string | null | undefined) => (b && new Date(b).getTime() > new Date(a).getTime() ? b : a);
+
+const isSelf = (canonical: string, url: string) => canonical === url || SITE_ORIGINS.some((o) => canonical === `${o}${url === "/" ? "" : url}` || canonical === `${o}${url}`);
+
+/** The values a page uses in one language: what is stored, else the code default. */
+export function effective(d: PageDefaults, data: SiteData): Effective {
+  const r = data.translations[`${d.key}|${d.lang}`];
+  const path = d.key === "/" ? "/" : (r?.path ?? d.key);
+  const url = publicPath(d.lang, path);
+  const faqCustom = Boolean(r && r.faq !== null);
+  const faq = faqCustom ? r!.faq! : d.faq;
+  const canonical = r?.canonical ?? url;
+  const canonicalSelf = isSelf(canonical, url);
+  const noindex = r?.noindex ?? false;
+  const inSitemap = r?.inSitemap ?? true;
+  let lastmod = later(d.updated, r?.updatedAt);
+  if (d.key === "/") lastmod = later(lastmod, data.settingsUpdatedAt);
+  const chosen = data.schemaTypes[d.key];
+  return {
+    key: d.key,
+    lang: d.lang,
+    type: d.type,
+    path,
+    url,
+    customPath: path !== d.key,
+    title: r?.metaTitle ?? d.title,
+    description: r?.metaDescription ?? d.description,
+    h1: r?.h1 ?? d.h1,
+    breadcrumb: r?.breadcrumb ?? d.breadcrumb,
+    faq,
+    faqCustom,
+    faqSchema: faqCustom ? faq.length > 0 : d.faqSchema && faq.length > 0,
+    noindex,
+    canonical,
+    canonicalSelf,
+    inSitemap,
+    listed: !noindex && canonicalSelf && inSitemap,
+    schemaType: chosen && chosen !== "auto" ? chosen : null,
+    focusKeyword: r?.focusKeyword ?? null,
+    updatedAt: r?.updatedAt ?? null,
+    lastmod,
+    version: r?.version ?? "",
+  };
+}
+
+/** hreflang for a page pair: both languages only when both are indexable and canonical to themselves. */
+export function hreflang(ar: Effective, en: Effective): Record<string, string> | null {
+  const ok = (e: Effective) => !e.noindex && e.canonicalSelf;
+  return ok(ar) && ok(en) ? { ar: ar.url, en: en.url, "x-default": ar.url } : null;
+}
+
+/** Pages whose URL was changed, per language: key -> path. */
+export function liveRoutes(data: SiteData): LiveRoutes {
+  const out: LiveRoutes = { ar: {}, en: {} };
+  for (const r of Object.values(data.translations)) if (r.path && r.path !== r.key && r.key !== "/") out[r.lang][r.key] = r.path;
+  return out;
+}
+
+export type CompiledRoutes = { rewrite: Map<string, string>; moved: Map<string, string>; redirects: Map<string, string> };
+
+/** Lookup maps for the proxy, built once per route-table load. */
+export function compileRoutes(t: RouteTable): CompiledRoutes {
+  const rewrite = new Map<string, string>();
+  const moved = new Map<string, string>();
+  for (const lang of ["ar", "en"] as const) {
+    for (const [key, path] of Object.entries(t.live[lang])) {
+      if (path === key) continue;
+      rewrite.set(publicPath(lang, path), publicPath(lang, key));
+      moved.set(publicPath(lang, key), publicPath(lang, path));
+    }
+  }
+  return { rewrite, moved, redirects: new Map(Object.entries(t.redirects)) };
+}
+
+/** What the proxy does with a public path: serve a moved page from its internal route, 301 an old address, or nothing. */
+export function decideRoute(pathname: string, c: CompiledRoutes): RouteDecision {
+  const p = stripSlash(pathname);
+  const internal = c.rewrite.get(p);
+  if (internal) return { kind: "rewrite", to: internal };
+  const live = c.moved.get(p);
+  if (live) return { kind: "redirect", to: live };
+  const target = c.redirects.get(p);
+  if (target && target !== p) return { kind: "redirect", to: target };
+  return { kind: "pass" };
+}
+
+type Redirect = { from: string; to: string };
+
+/** Redirect changes when a page moves from oldUrl to newUrl (public paths). */
+export function planMove(redirects: Redirect[], oldUrl: string, newUrl: string) {
+  if (oldUrl === newUrl) return { deleteFrom: [] as string[], retarget: [] as Redirect[], insert: null as Redirect | null };
+  return {
+    // the new address is live now, so a redirect away from it would never run
+    deleteFrom: redirects.filter((r) => r.from === newUrl).map((r) => r.from),
+    // old links that pointed at the old address go straight to the new one
+    retarget: redirects.filter((r) => r.to === oldUrl && r.from !== newUrl).map((r) => ({ from: r.from, to: newUrl })),
+    insert: { from: oldUrl, to: newUrl } as Redirect | null,
+  };
+}
+
+/** A redirect typed in the Redirects screen: checked, with the target followed to its end. */
+export function planRedirect(fromRaw: string, toRaw: string, redirects: Redirect[], live: Set<string>): { error: string } | { from: string; to: string; retarget: Redirect[] } {
+  const from = stripSlash(fromRaw.trim());
+  if (!from.startsWith("/") || /[?#\s]/.test(from)) return { error: "The old URL must be a path starting with / (no domain, no ? or #)." };
+  if (/^\/(admin|api|_next)(\/|$)/.test(from)) return { error: "This path is reserved." };
+  if (live.has(from)) return { error: "This URL is a live page. Change the page's URL in Pages instead." };
+  const rawTo = toRaw.trim();
+  let to: string;
+  if (/^https:\/\/[^\s]+$/i.test(rawTo)) {
+    const origin = SITE_ORIGINS.find((o) => rawTo === o || rawTo.startsWith(`${o}/`));
+    to = origin ? stripSlash(rawTo.slice(origin.length) || "/") : rawTo;
+  } else if (rawTo.startsWith("/") && !/[\s#]/.test(rawTo)) {
+    to = stripSlash(rawTo);
+  } else {
+    return { error: "The new URL must be a path starting with / or a full https:// address." };
+  }
+  if (to === from) return { error: "The old and the new URL are the same." };
+  const map = new Map(redirects.map((r) => [r.from, r.to]));
+  const seen = new Set([from]);
+  while (to.startsWith("/") && map.has(to)) {
+    if (seen.has(to)) return { error: "These redirects would form a loop." };
+    seen.add(to);
+    to = map.get(to)!;
+  }
+  if (to === from || seen.has(to)) return { error: "These redirects would form a loop." };
+  if (to.startsWith("/") && !live.has(to.split("?")[0])) return { error: `${to} is not a page on this site.` };
+  return { from, to, retarget: redirects.filter((r) => r.to === from).map((r) => ({ from: r.from, to })) };
+}
+
+/** Questions as posted by the editor: trimmed, empty rows dropped, both fields required. */
+export function cleanFaq(raw: unknown): { items: FaqItem[]; error?: string } {
+  if (!Array.isArray(raw)) return { items: [], error: "The questions could not be read." };
+  const items: FaqItem[] = [];
+  for (const [n, x] of raw.entries()) {
+    const q = typeof x?.q === "string" ? x.q.replace(/\r\n/g, "\n").trim() : "";
+    const a = typeof x?.a === "string" ? x.a.replace(/\r\n/g, "\n").trim() : "";
+    if (!q && !a) continue;
+    if (!q || !a) return { items, error: `Question ${n + 1} needs both the question and the answer.` };
+    if (q.length > LIMITS.question || a.length > LIMITS.answer) return { items, error: `Question ${n + 1} is too long.` };
+    items.push({ q, a });
+  }
+  if (items.length > LIMITS.faqItems) return { items, error: `Use at most ${LIMITS.faqItems} questions.` };
+  return { items };
+}
+
+export const sameFaq = (a: FaqItem[], b: FaqItem[]) => a.length === b.length && a.every((x, i) => x.q === b[i].q && x.a === b[i].a);
+
+const text = (s: string, def: string) => {
+  const v = s.replace(/\r\n/g, "\n").replace(/\s*\n\s*/g, " ").trim();
+  return v && v !== def ? v : null;
+};
+
+/** What to store for one language: anything equal to the code default is stored as null. */
+export function toStored(input: TranslationInput, d: PageDefaults): StoredValues {
+  const path = d.key === "/" ? null : normalizePath(input.path);
+  const url = publicPath(d.lang, path ?? d.key);
+  const canonical = input.canonical.trim();
+  const faq = cleanFaq(input.faq).items;
+  return {
+    path: path && path !== d.key ? path : null,
+    metaTitle: text(input.metaTitle, d.title),
+    metaDescription: text(input.metaDescription, d.description),
+    h1: text(input.h1, d.h1),
+    focusKeyword: input.focusKeyword.trim() || null,
+    noindex: input.noindex,
+    canonical: canonical && !isSelf(stripSlash(canonical), url) ? stripSlash(canonical) : null,
+    inSitemap: input.inSitemap,
+    breadcrumb: text(input.breadcrumb, d.breadcrumb),
+    faq: sameFaq(faq, d.faq) ? null : faq,
+  };
+}
+
+/** Field errors for one language of the form ({} when it can be saved). */
+export function validateInput(input: TranslationInput, d: PageDefaults): Partial<Record<keyof TranslationInput, string>> {
+  const errors: Partial<Record<keyof TranslationInput, string>> = {};
+  if (d.key !== "/") {
+    const p = normalizePath(input.path);
+    const e = p === d.key ? null : pathError(p);
+    if (e) errors.path = e;
+  }
+  const long = (k: "metaTitle" | "metaDescription" | "h1" | "breadcrumb" | "focusKeyword", label: string) => {
+    if (input[k].trim().length > LIMITS[k]) errors[k] = `${label} is longer than ${LIMITS[k]} characters.`;
+  };
+  long("metaTitle", "The meta title");
+  long("metaDescription", "The meta description");
+  long("h1", "The H1");
+  long("breadcrumb", "The breadcrumb name");
+  long("focusKeyword", "The focus keyword");
+  const c = input.canonical.trim();
+  if (c && !(/^\/[^\s]*$/.test(c) || /^https:\/\/[^\s/]+(\/[^\s]*)?$/i.test(c))) errors.canonical = "Use a path starting with / or a full https:// address.";
+  else if (c.length > LIMITS.canonical) errors.canonical = "The canonical URL is too long.";
+  const faq = cleanFaq(input.faq);
+  if (faq.error) errors.faq = faq.error;
+  return errors;
+}
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Warnings shown in the editor: another page with the same meta title or focus keyword. */
+export function pageWarnings(e: Effective, all: Effective[]): string[] {
+  const others = all.filter((x) => x.key !== e.key || x.lang !== e.lang);
+  const out: string[] = [];
+  const sameTitle = others.filter((x) => norm(x.title) === norm(e.title));
+  if (sameTitle.length) out.push(`The meta title is also used on ${sameTitle.map((x) => x.url).join(", ")}.`);
+  if (e.focusKeyword) {
+    const k = norm(e.focusKeyword);
+    const sameKey = others.filter((x) => x.focusKeyword && norm(x.focusKeyword) === k);
+    if (sameKey.length) out.push(`The focus keyword is also used on ${sameKey.map((x) => x.url).join(", ")}.`);
+  }
+  return out;
+}

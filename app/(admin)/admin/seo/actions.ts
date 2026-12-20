@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { assertAdmin } from "@/lib/admin-auth";
 import { CONTENT_FIELDS } from "@/lib/content";
+import { revalidatePublic } from "@/lib/pages/registry";
 import { saveSettings } from "@/lib/settings";
 
 const text = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
@@ -21,8 +22,7 @@ export async function saveSeoAction(fd: FormData): Promise<void> {
     "seo.keywords.en": text(fd, "keywords_en", 500),
     "seo.og_image": og,
   });
-  revalidatePath("/");
-  revalidatePath("/en");
+  revalidatePublic();
   revalidatePath("/admin/seo");
 }
 
@@ -35,7 +35,6 @@ export async function saveContentAction(fd: FormData): Promise<void> {
     entries[`content.${f.key}.ar`] = text(fd, `${f.key}_ar`, max).replace(/\n+/g, " ");
   }
   await saveSettings(entries);
-  revalidatePath("/");
-  revalidatePath("/en");
+  revalidatePublic();
   revalidatePath("/admin/seo");
 }

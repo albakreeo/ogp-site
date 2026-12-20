@@ -326,13 +326,25 @@ export function Faq({ lang, items }: { lang: Lang; items: QA[] }) {
   );
 }
 
+/** A band of questions on their own; nothing when there are none. */
+export function FaqBand({ lang, items, title, kind }: { lang: Lang; items: QA[]; title?: string; kind?: BandKind }) {
+  if (!items.length) return null;
+  return (
+    <Band id="faq" kind={kind} title={title ?? L(lang, "Frequently asked questions", "أسئلة شائعة")}>
+      <div className="narrow">
+        <Faq items={items} lang={lang} />
+      </div>
+    </Band>
+  );
+}
+
 /** Questions beside the lead form. */
 export function FaqForm({ lang, items, title, links }: { lang: Lang; items: QA[]; title?: string; links?: { href: string; label: string }[] }) {
   return (
     <Band id="faq" kind="tint" title={title ?? L(lang, "Frequently asked questions", "أسئلة شائعة")}>
       <div className="ffg">
         <div>
-          <Faq items={items} lang={lang} />
+          {items.length > 0 && <Faq items={items} lang={lang} />}
           {links && <More lang={lang} links={links} />}
         </div>
         <div id="contact">
