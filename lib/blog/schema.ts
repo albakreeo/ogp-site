@@ -1,5 +1,6 @@
 // Tables for the blog in the database (/admin/blog): authors, categories, posts and their Arabic and English texts.
-// Additive only: every statement is "if not exists", so running it again or on an older database changes nothing.
+// Additive only: every statement is "if not exists" (a table, an index, or a column added to a table that may already
+// exist), so running it again or on an older database changes nothing and keeps every row.
 // lib/db.ts runs it on first use; db/migrations/2026-12-20-blog.sql is the same SQL for running by hand
 // (test/schema.test.mjs keeps them equal).
 export const BLOG_SCHEMA = `
@@ -57,4 +58,6 @@ create table if not exists post_translations (
   cover_alt text not null default '',
   primary key (post_id, lang)
 );
+alter table posts add column if not exists updated_on date;
+alter table post_translations add column if not exists summary text not null default '';
 `;

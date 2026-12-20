@@ -43,6 +43,8 @@ export type PostText = {
   title: string;
   /** The paragraph under the H1. */
   lead: string;
+  /** Key takeaways shown in a box at the top of the article, one point per line ("" = no box). */
+  summary: string;
   body: TiptapDoc;
   /** Alt text of the cover image in this language ("" without a cover). */
   coverAlt: string;
@@ -58,8 +60,10 @@ export type BlogPost = {
   /** ISO time it goes (or went) live; null for a draft that was never given a time. */
   publishAt: string | null;
   createdAt: string;
-  /** Last content change (dateModified). */
+  /** Last save in the editor. */
   updatedAt: string;
+  /** The "Updated" date set by hand (YYYY-MM-DD), or null for the date of the last save. See postUpdatedOn in rules.ts. */
+  updatedOn: string | null;
   /** Cover image on Vercel Blob, or null. */
   cover: string | null;
   /** Show a table of contents built from the H2/H3 headings. */
@@ -91,7 +95,9 @@ export type PostInput = {
   relatedService: string | null;
   relatedPosts: number[];
   cover: string | null;
-  t: Record<Lang, { title: string; lead: string; body: unknown; coverAlt: string }>;
+  /** YYYY-MM-DD, "" = the date of the last save. */
+  updatedOn: string;
+  t: Record<Lang, { title: string; lead: string; summary: string; body: unknown; coverAlt: string }>;
 };
 
 export type CategoryInput = { id?: number; slug: string; service: string | null; position: number; t: Record<Lang, CategoryText> };

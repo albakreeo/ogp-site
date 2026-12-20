@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "@tiptap/extension-image";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useId, useRef, useState } from "react";
-import { BLOB_IMAGE, safeHref } from "@/lib/blog/body";
+import { BLOB_IMAGE, TABLE_LIMITS, safeHref } from "@/lib/blog/body";
 import type { Lang } from "@/lib/blog/types";
 import { uploadImage } from "./upload-client";
 import { IMAGE_ACCEPT, UPLOAD_OFF } from "./upload-text";
@@ -33,14 +34,33 @@ const BlobImage = Image.extend({
 
 type Panel = "link" | "image" | null;
 
-/** The cursor is in a list or a quote, where the site shows no pictures or dividers. */
+/** The cursor is in a list or a quote, where the site shows no pictures, tables or dividers. */
 const inBlockOnly = (e: Editor) => e.isActive("bulletList") || e.isActive("orderedList") || e.isActive("blockquote");
 const NOT_HERE = "Put the cursor in a plain paragraph (not in a list or a quote) to insert an image.";
 const NO_WRAP = "A picture cannot go in a list or a quote: it stays on a line of its own.";
+const TABLE_NOT_HERE = "Put the cursor in a plain paragraph (not in a list or a quote) to insert a table.";
+const IN_TABLE = "A table cell holds plain text only (bold, italic, links): headings, lists, quotes, dividers and pictures go outside the table.";
+
+/** The table around the cursor, if any: its size and whether its first row is a header row. */
+function tableAt(e: Editor): { rows: number; cols: number; header: boolean } | null {
+  const { $from } = e.state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const node = $from.node(d);
+    if (node.type.name !== "table") continue;
+    const first = node.firstChild;
+    let cols = 0;
+    node.forEach((row) => (cols = Math.max(cols, row.childCount)));
+    let header = Boolean(first?.childCount);
+    first?.forEach((c) => (header &&= c.type.name === "tableHeader"));
+    return { rows: node.childCount, cols, header };
+  }
+  return null;
+}
 
 /**
  * The article text: a Tiptap editor limited to what the site shows (body.ts keeps the same list on save): H2 and
- * H3, paragraphs, lists, quotes, bold, italic, links, dividers and pictures with alt text. It fills the hidden input
+ * H3, paragraphs, lists, quotes, bold, italic, links, dividers, pictures with alt text and simple tables (plain text
+ * cells, an optional header row, no merged cells). It fills the hidden input
  * `name` with the Tiptap JSON, which is what the form posts; until the text is changed the input keeps the body
  * exactly as it was loaded.
  */
@@ -93,6 +113,11 @@ export function BodyEditor({
         },
       }),
       BlobImage,
+      // no column resizing: the site sizes the columns itself
+      Table.configure({ resizable: false }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content: parse(initial),
     editorProps: {
@@ -116,11 +141,13 @@ export function BodyEditor({
       {/* what the editor puts here is what gets saved */}
       <input type="hidden" name={name} ref={input} />
       <div className="rte">
-        {editor ? (
-          <Toolbar editor={editor} lang={lang} panel={panel} setPanel={setPanel} uploadOn={uploadOn} setNotice={setNotice} />
-        ) : (
-          <div className="rte-bar" aria-hidden="true" />
-        )}
+        <div className="rte-top">
+          {editor ? (
+            <Toolbar editor={editor} lang={lang} panel={panel} setPanel={setPanel} uploadOn={uploadOn} setNotice={setNotice} />
+          ) : (
+            <div className="rte-bar" aria-hidden="true" />
+          )}
+        </div>
         {editor && panel === "link" && <LinkPanel editor={editor} close={() => setPanel(null)} />}
         {editor && panel === "image" && <ImagePanel editor={editor} lang={lang} close={() => setPanel(null)} />}
         {editor && <AltPanel editor={editor} lang={lang} />}
@@ -164,6 +191,8 @@ function Toolbar({
       quote: e.isActive("blockquote"),
       link: e.isActive("link"),
       image: e.isActive("image"),
+      table: tableAt(e),
+      canSplit: e.can().splitCell(),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -187,44 +216,73 @@ function Toolbar({
       {label}
     </button>
   );
+  /** Blocks that cannot go in a table cell: refused there with a word instead of being flattened on save. */
+  const block = (action: () => void) => () => (s.table ? setNotice(IN_TABLE) : action());
+  const t = s.table;
   return (
-    <div className="rte-bar" role="toolbar" aria-label={`Text formatting (${LANG_NAME[lang]})`}>
-      <span className="grp">
-        {btn("H2", "Heading (H2)", s.h2, () => run((c) => c.toggleHeading({ level: 2 })))}
-        {btn("H3", "Subheading (H3)", s.h3, () => run((c) => c.toggleHeading({ level: 3 })))}
-        {btn("¶", "Plain paragraph", null, () => run((c) => c.setParagraph()))}
-      </span>
-      <span className="grp">
-        {btn("B", "Bold", s.bold, () => run((c) => c.toggleBold()))}
-        {btn("I", "Italic", s.italic, () => run((c) => c.toggleItalic()))}
-        {btn("Link", "Link", s.link || panel === "link", () => {
-          setNotice("");
-          if (editor.state.selection.empty && !s.link) setNotice("Select the words to link first.");
-          else setPanel(panel === "link" ? null : "link");
-        })}
-      </span>
-      <span className="grp">
-        {btn("• List", "Bulleted list", s.bullet, () => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBulletList())))}
-        {btn("1. List", "Numbered list", s.ordered, () => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleOrderedList())))}
-        {btn("Quote", "Quote", s.quote, () => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBlockquote())))}
-        {btn("Divider", "Divider (also ends the section above it)", null, () => {
-          if (s.bullet || s.ordered || s.quote) setNotice("Put the cursor in a plain paragraph (not in a list or a quote) to add a divider.");
-          else run((c) => c.setHorizontalRule());
-        })}
-      </span>
-      <span className="grp">
-        {btn("Image", uploadOn ? "Insert an image" : UPLOAD_OFF, panel === "image", () => {
-          setNotice("");
-          // the site shows pictures between blocks, not inside a list or a quote
-          if (s.bullet || s.ordered || s.quote) setNotice(NOT_HERE);
-          else setPanel(panel === "image" ? null : "image");
-        }, !uploadOn)}
-      </span>
-      <span className="grp">
-        {btn("Undo", "Undo", null, () => run((c) => c.undo()), !s.canUndo)}
-        {btn("Redo", "Redo", null, () => run((c) => c.redo()), !s.canRedo)}
-      </span>
-    </div>
+    <>
+      <div className="rte-bar" role="toolbar" aria-label={`Text formatting (${LANG_NAME[lang]})`}>
+        <span className="grp">
+          {btn("H2", "Heading (H2)", s.h2, block(() => run((c) => c.toggleHeading({ level: 2 }))))}
+          {btn("H3", "Subheading (H3)", s.h3, block(() => run((c) => c.toggleHeading({ level: 3 }))))}
+          {btn("¶", "Plain paragraph", null, () => run((c) => c.setParagraph()))}
+        </span>
+        <span className="grp">
+          {btn("B", "Bold", s.bold, () => run((c) => c.toggleBold()))}
+          {btn("I", "Italic", s.italic, () => run((c) => c.toggleItalic()))}
+          {btn("Link", "Link", s.link || panel === "link", () => {
+            setNotice("");
+            if (editor.state.selection.empty && !s.link) setNotice("Select the words to link first.");
+            else setPanel(panel === "link" ? null : "link");
+          })}
+        </span>
+        <span className="grp">
+          {btn("• List", "Bulleted list", s.bullet, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBulletList()))))}
+          {btn("1. List", "Numbered list", s.ordered, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleOrderedList()))))}
+          {btn("Quote", "Quote", s.quote, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBlockquote()))))}
+          {btn("Divider", "Divider (also ends the section above it)", null, block(() => {
+            if (s.bullet || s.ordered || s.quote) setNotice("Put the cursor in a plain paragraph (not in a list or a quote) to add a divider.");
+            else run((c) => c.setHorizontalRule());
+          }))}
+        </span>
+        <span className="grp">
+          {btn("Image", uploadOn ? "Insert an image" : UPLOAD_OFF, panel === "image", block(() => {
+            setNotice("");
+            // the site shows pictures between blocks, not inside a list or a quote
+            if (s.bullet || s.ordered || s.quote) setNotice(NOT_HERE);
+            else setPanel(panel === "image" ? null : "image");
+          }), !uploadOn)}
+          {btn("Table", "Insert a table", null, () => {
+            if (t) setNotice("The cursor is already in a table.");
+            else if (s.bullet || s.ordered || s.quote) setNotice(TABLE_NOT_HERE);
+            else run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }));
+          })}
+        </span>
+        <span className="grp">
+          {btn("Undo", "Undo", null, () => run((c) => c.undo()), !s.canUndo)}
+          {btn("Redo", "Redo", null, () => run((c) => c.redo()), !s.canRedo)}
+        </span>
+      </div>
+      {t && (
+        // shown while the cursor is in a table
+        <div className="rte-bar rte-sub" role="toolbar" aria-label={`Table (${LANG_NAME[lang]})`}>
+          <span className="lbl">Table</span>
+          <span className="grp">
+            {btn("+ Row", "Add a row below", null, () => run((c) => c.addRowAfter()), t.rows >= TABLE_LIMITS.rows)}
+            {btn("− Row", "Remove this row", null, () => run((c) => c.deleteRow()), t.rows <= 1)}
+          </span>
+          <span className="grp">
+            {btn("+ Column", "Add a column after this one", null, () => run((c) => c.addColumnAfter()), t.cols >= TABLE_LIMITS.cols)}
+            {btn("− Column", "Remove this column", null, () => run((c) => c.deleteColumn()), t.cols <= 1)}
+          </span>
+          <span className="grp">
+            {btn("Header row", "First row as a header row", t.header, () => run((c) => c.toggleHeaderRow()))}
+            {s.canSplit && btn("Split cell", "Split cell (the site shows no merged cells)", null, () => run((c) => c.splitCell()))}
+            {btn("Delete table", "Delete the table", null, () => run((c) => c.deleteTable()))}
+          </span>
+        </div>
+      )}
+    </>
   );
 }
 

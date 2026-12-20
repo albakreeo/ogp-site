@@ -199,6 +199,7 @@ body:has(.adm) { margin:0; }
 .lbl { font-size:13px; color:var(--muted); }
 .nowrap { flex-wrap:nowrap; }
 .nowrap input { flex:1 1 auto; min-width:0; }
+.nowrap button { flex:none; white-space:nowrap; }
 /* fields of the post editor shrink to the phone width (a date-time input is wider than the column by itself) */
 .postform .fld { grid-template-columns:minmax(0,1fr); }
 .two.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -216,7 +217,10 @@ body:has(.adm) { margin:0; }
 .rte { border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.04); min-width:0; }
 .body-editor[aria-invalid="true"] .rte { border-color:#f87171; }
 .rte:focus-within { border-color:var(--green); }
-.rte-bar { display:flex; flex-wrap:wrap; gap:6px 10px; padding:8px; min-height:50px; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:1; background:var(--card); border-radius:12px 12px 0 0; }
+.rte-top { position:sticky; top:0; z-index:1; background:var(--card); border-radius:12px 12px 0 0; }
+.rte-bar { display:flex; flex-wrap:wrap; gap:6px 10px; padding:8px; min-height:50px; border-bottom:1px solid var(--line); }
+.rte-sub { align-items:center; min-height:0; background:rgba(61,190,122,.06); }
+.rte-sub .lbl { font-size:13px; font-weight:700; color:var(--muted); }
 .rte-bar .grp { display:flex; flex-wrap:wrap; gap:4px; }
 .adm .rte-bar button { background:none; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; min-width:36px; min-height:34px; font-weight:600; font-size:13px; line-height:1.2; }
 .adm .rte-bar button:hover:not(:disabled) { border-color:var(--green); }
@@ -241,12 +245,19 @@ body:has(.adm) { margin:0; }
 .rich a { color:var(--green); text-decoration:underline; }
 .rich img { display:block; max-width:100%; height:auto; max-height:420px; border-radius:10px; margin:12px 0; }
 .rich img.ProseMirror-selectednode { outline:3px solid var(--green); outline-offset:2px; }
+.rich table { width:100%; border-collapse:collapse; table-layout:fixed; margin:12px 0; }
+.rich th, .rich td { position:relative; min-width:60px; padding:6px 8px; border:1px solid var(--line); vertical-align:top; text-align:start; }
+.rich th { background:rgba(61,190,122,.12); font-weight:700; }
+.rich th p, .rich td p { margin:0; }
+.rich .selectedCell::after { content:""; position:absolute; inset:0; background:rgba(61,190,122,.2); pointer-events:none; }
 /* a picture without a description, or from outside the site's store, cannot be saved: show it */
 .rich img:not([alt]), .rich img[alt=""], .rich img:not([src*=".public.blob.vercel-storage.com/"]) { outline:3px dashed #f87171; outline-offset:2px; }
 /* phone: one toolbar row that scrolls sideways, and the text grows with the page (no scroll box inside a scroll) */
 @media (max-width:760px){
   .rte-bar, .rte-bar .grp { flex-wrap:nowrap; }
   .rte-bar { overflow-x:auto; gap:8px; scrollbar-width:thin; }
+  /* the groups keep their width and the row scrolls, instead of squeezing the buttons over each other */
+  .rte-bar .grp, .rte-bar .lbl { flex:none; }
   .adm .rte-bar button { flex:0 0 auto; min-height:36px; }
   .rich { min-height:220px; max-height:none; padding:10px 12px; }
 }

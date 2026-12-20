@@ -9,6 +9,8 @@ export const BLOB_IMAGE = /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.
 const MAX_DEPTH = 8;
 const MAX_ALT = 300;
 const MAX_SIZE = 20000;
+/** The biggest table a post may hold. Bigger ones are refused, never cut. */
+export const TABLE_LIMITS = { rows: 40, cols: 8 };
 
 /** A link address that is safe to put in an href: our own paths, anchors, http(s), mailto and tel. Anything else is null. */
 export function safeHref(x: unknown): string | null {
@@ -59,11 +61,88 @@ function inlines(nodes: unknown, depth: number): TiptapNode[] {
 
 const hasText = (inline: TiptapNode[]) => inline.some((n) => n.type === "text" && n.text!.trim() !== "");
 
-type Ctx = { image: number; errors: string[] };
+type Ctx = { image: number; table: number; errors: string[] };
+
+/** One paragraph of loose inline nodes, or nothing when they hold no words. */
+function paraOf(nodes: unknown, depth: number): TiptapNode[] {
+  const content = inlines(nodes, depth);
+  return hasText(content) ? [{ type: "paragraph", content }] : [];
+}
 
 /**
- * Block content. `inside` is true in lists and quotes: there headings become paragraphs, rules go and images are
- * refused, so the renderer only ever meets those at the top level.
+ * What a table cell holds: paragraphs only. A heading becomes a paragraph; a list, a quote or a table pasted into
+ * a cell is opened up into its paragraphs, so its words stay. A picture is refused (the site shows none in tables).
+ */
+function cellParas(nodes: unknown, depth: number, ctx: Ctx): TiptapNode[] {
+  if (!Array.isArray(nodes) || depth > MAX_DEPTH) return [];
+  const out: TiptapNode[] = [];
+  let run: unknown[] = [];
+  const flush = () => {
+    out.push(...paraOf(run, depth));
+    run = [];
+  };
+  for (const n of nodes) {
+    if (!isObj(n)) continue;
+    if (n.type === "text" || n.type === "hardBreak") {
+      run.push(n);
+      continue;
+    }
+    flush();
+    if (n.type === "paragraph" || n.type === "heading") out.push(...paraOf(n.content, depth));
+    else if (n.type === "image") {
+      ctx.image += 1;
+      ctx.errors.push(`Image ${ctx.image} is inside a table: move it to a line of its own between paragraphs.`);
+    } else out.push(...cellParas(n.content, depth + 1, ctx));
+  }
+  flush();
+  return out;
+}
+
+const isCell = (x: unknown): x is Record<string, unknown> => isObj(x) && (x.type === "tableCell" || x.type === "tableHeader");
+/** A cell spanning more than one column or row. */
+const isMerged = (attrs: unknown) => isObj(attrs) && ((size(attrs.colspan) ?? 1) > 1 || (size(attrs.rowspan) ?? 1) > 1);
+
+/**
+ * A table: rows of header and data cells, each cell one or more paragraphs (an empty cell keeps one empty paragraph,
+ * which the editor needs). Short rows get empty cells up to the widest row. A table with no words is dropped; one
+ * that is too big or has merged cells is refused with a message, so a save never changes its shape unseen.
+ */
+function tableOf(n: Record<string, unknown>, depth: number, ctx: Ctx): TiptapNode | null {
+  const no = ++ctx.table;
+  let merged = false;
+  const rows: TiptapNode[][] = [];
+  for (const r of Array.isArray(n.content) ? n.content : []) {
+    if (!isObj(r) || r.type !== "tableRow" || !Array.isArray(r.content)) continue;
+    const cells: TiptapNode[] = [];
+    for (const c of r.content) {
+      if (!isCell(c)) continue;
+      if (isMerged(c.attrs)) merged = true;
+      const content = cellParas(c.content, depth + 2, ctx);
+      cells.push({ type: c.type as string, content: content.length ? content : [{ type: "paragraph" }] });
+    }
+    if (cells.length) rows.push(cells);
+  }
+  const cols = Math.max(0, ...rows.map((r) => r.length));
+  const refuse = (why: string) => {
+    ctx.errors.push(`Table ${no} ${why}`);
+    return null;
+  };
+  if (merged) return refuse('has merged cells: the site shows simple tables only. Click the merged cell and press "Split cell".');
+  if (rows.length > TABLE_LIMITS.rows) return refuse(`has more than ${TABLE_LIMITS.rows} rows: split it into smaller tables.`);
+  if (cols > TABLE_LIMITS.cols) return refuse(`has more than ${TABLE_LIMITS.cols} columns: remove some columns or split the table.`);
+  if (!rows.some((r) => r.some((c) => c.content!.some((x) => x.content?.length)))) return null;
+  return {
+    type: "table",
+    content: rows.map((cells) => {
+      const fill = Array.from({ length: cols - cells.length }, () => ({ type: cells[cells.length - 1].type, content: [{ type: "paragraph" }] }));
+      return { type: "tableRow", content: [...cells, ...fill] };
+    }),
+  };
+}
+
+/**
+ * Block content. `inside` is true in lists and quotes: there headings become paragraphs, rules go and images and
+ * tables are refused, so the renderer only ever meets those at the top level.
  */
 function blocks(nodes: unknown, depth: number, inside: boolean, ctx: Ctx): TiptapNode[] {
   if (!Array.isArray(nodes) || depth > MAX_DEPTH) return [];
@@ -121,6 +200,16 @@ function blocks(nodes: unknown, depth: number, inside: boolean, ctx: Ctx): Tipta
         flush();
         if (!inside) out.push({ type: "horizontalRule" });
         break;
+      case "table": {
+        flush();
+        if (inside) {
+          ctx.errors.push(`Table ${++ctx.table} is inside a list or a quote: move it to a line of its own between paragraphs.`);
+          break;
+        }
+        const table = tableOf(n, depth + 1, ctx);
+        if (table) out.push(table);
+        break;
+      }
       case "image": {
         flush();
         ctx.image += 1;
@@ -160,11 +249,12 @@ function blocks(nodes: unknown, depth: number, inside: boolean, ctx: Ctx): Tipta
 
 /**
  * The strict whitelist. Anything not listed is removed (its text stays): paragraphs, H2/H3 (H1 becomes H2, H4-H6 become H3),
- * bullet and numbered lists, quotes, rules, line breaks, bold, italic, safe links, and images from our store with alt text.
- * Never throws; garbage gives an empty document. `errors` are things the editor must fix (images).
+ * bullet and numbered lists, quotes, rules, line breaks, bold, italic, safe links, images from our store with alt text,
+ * and tables of plain cells (paragraphs only, at most TABLE_LIMITS, no merged cells).
+ * Never throws; garbage gives an empty document. `errors` are things the editor must fix (images, tables).
  */
 export function sanitizeDoc(x: unknown): { doc: TiptapDoc; errors: string[] } {
-  const ctx: Ctx = { image: 0, errors: [] };
+  const ctx: Ctx = { image: 0, table: 0, errors: [] };
   if (!isObj(x) || x.type !== "doc" || !Array.isArray(x.content)) return { doc: { type: "doc", content: [] }, errors: [] };
   return { doc: { type: "doc", content: blocks(x.content, 0, false, ctx) }, errors: ctx.errors };
 }

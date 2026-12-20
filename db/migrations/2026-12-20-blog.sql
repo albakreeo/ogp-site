@@ -54,3 +54,6 @@ create table if not exists post_translations (
   cover_alt text not null default '',
   primary key (post_id, lang)
 );
+-- Columns added later (the article editor): the updated date chosen by hand and the key takeaways.
+alter table posts add column if not exists updated_on date;
+alter table post_translations add column if not exists summary text not null default '';

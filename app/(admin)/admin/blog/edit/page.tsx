@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { isLive, postKey, postState, toRiyadhInput } from "@/lib/blog/rules";
+import { isLive, postKey, postState, riyadhDate, toRiyadhInput } from "@/lib/blog/rules";
 import { loadBlog } from "@/lib/blog/store";
 import type { Lang } from "@/lib/blog/types";
 import { allEffective, pageDefaults } from "@/lib/pages/registry";
@@ -57,9 +57,10 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
     relatedService: post.relatedService ?? "",
     relatedPosts: post.relatedPosts.map(String),
     cover: post.cover ?? "",
+    updatedOn: post.updatedOn ?? "",
     t: {
-      ar: { title: post.t.ar.title, lead: post.t.ar.lead, body: JSON.stringify(post.t.ar.body), coverAlt: post.t.ar.coverAlt },
-      en: { title: post.t.en.title, lead: post.t.en.lead, body: JSON.stringify(post.t.en.body), coverAlt: post.t.en.coverAlt },
+      ar: { title: post.t.ar.title, lead: post.t.ar.lead, summary: post.t.ar.summary, body: JSON.stringify(post.t.ar.body), coverAlt: post.t.ar.coverAlt },
+      en: { title: post.t.en.title, lead: post.t.en.lead, summary: post.t.en.summary, body: JSON.stringify(post.t.en.body), coverAlt: post.t.en.coverAlt },
     },
   };
 
@@ -96,6 +97,8 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
         posts={blog.posts.filter((p) => p.id !== post.id).map((p) => ({ value: String(p.id), label: postTitle(p) }))}
         uploadOn={uploadOn()}
         startLang={lang}
+        lastSaved={riyadhDate(post.updatedAt)}
+        today={riyadhDate(new Date(now).toISOString())}
       />
 
       <section className="stack" id="seo" aria-labelledby="seo-h">

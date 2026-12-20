@@ -10,7 +10,7 @@ const MAX_SLUG = 80;
 /** "/blog/category/<slug>" is the category route, so no post can take this slug. */
 const RESERVED = "category";
 
-export const LIMITS = { title: 200, lead: 600, coverAlt: 300, body: 400_000, name: 80, jobTitle: 120, bio: 1500, categoryDescription: 300 };
+export const LIMITS = { title: 200, lead: 600, summary: 1500, summaryPoints: 8, coverAlt: 300, body: 400_000, name: 80, jobTitle: 120, bio: 1500, categoryDescription: 300 };
 
 export const postKey = (slug: string) => `/blog/${slug}`;
 export const categoryKey = (slug: string) => `/blog/category/${slug}`;
@@ -78,16 +78,38 @@ export function fromRiyadhInput(s: string): string | null {
   return new Date(utc.getTime() - RIYADH_MS).toISOString();
 }
 
+/** A real calendar date written YYYY-MM-DD. */
+export function isDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === s;
+}
+
+/**
+ * The date a post was last updated (YYYY-MM-DD): the one set by hand in the editor, else the Riyadh date of its last
+ * save. The "Updated" line, BlogPosting dateModified and the sitemap lastmod all come from it.
+ */
+export const postUpdatedOn = (p: { updatedOn: string | null; updatedAt: string }): string => p.updatedOn ?? riyadhDate(p.updatedAt);
+
+/** Key takeaways as points: one a line, without the bullets people type by hand and without empty lines. */
+export const summaryPoints = (s: string): string[] =>
+  s
+    .split(/\r?\n/)
+    .map((x) => x.trim().replace(/^[-•*–·]\s+/, "").trim())
+    .filter(Boolean);
+
 export type PostContext = { categories: number[]; authors: number[]; posts: number[]; services: string[] };
 
 const str = (x: unknown) => (typeof x === "string" ? x.trim() : "");
 
 /**
  * Everything checked before a post is saved. A draft may be half written; a published post needs both languages,
- * a category and a publish time. Images must have alt text whatever the status. `t` holds the cleaned texts and
- * the sanitised bodies, ready to store.
+ * a category and a publish time. Images must have alt text whatever the status. The updated date, when set, lies
+ * between the publish date and today (Riyadh dates; `now` is the clock). `t` holds the cleaned texts and the
+ * sanitised bodies, ready to store.
  */
-export function validatePost(input: PostInput, ctx: PostContext): { errors: Record<string, string>; t: Record<Lang, PostText> } {
+export function validatePost(input: PostInput, ctx: PostContext, now: number = Date.now()): { errors: Record<string, string>; t: Record<Lang, PostText> } {
   const errors: Record<string, string> = {};
   const publish = input.status === "published";
   if (input.status !== "draft" && input.status !== "published") errors.status = "Choose Draft or Published.";
@@ -97,13 +119,17 @@ export function validatePost(input: PostInput, ctx: PostContext): { errors: Reco
     const src = input.t?.[lang];
     const title = str(src?.title);
     const lead = str(src?.lead);
+    const points = summaryPoints(typeof src?.summary === "string" ? src.summary : "");
+    const summary = points.join("\n");
     const coverAlt = str(src?.coverAlt);
     const { doc, errors: bodyErrors } = sanitizeDoc(src?.body);
-    t[lang] = { title, lead, body: doc, coverAlt };
+    t[lang] = { title, lead, summary, body: doc, coverAlt };
     // the form shows one language at a time, so every message says which one
     const say = (m: string) => `${lang === "ar" ? "Arabic" : "English"}: ${m}`;
     if (title.length > LIMITS.title) errors[`title_${lang}`] = say(`The title is too long (at most ${LIMITS.title} characters).`);
     if (lead.length > LIMITS.lead) errors[`lead_${lang}`] = say(`The lead is too long (at most ${LIMITS.lead} characters).`);
+    if (points.length > LIMITS.summaryPoints) errors[`summary_${lang}`] = say(`Keep the key takeaways to at most ${LIMITS.summaryPoints} points (one a line).`);
+    else if (summary.length > LIMITS.summary) errors[`summary_${lang}`] = say(`The key takeaways are too long (at most ${LIMITS.summary} characters).`);
     if (coverAlt.length > LIMITS.coverAlt) errors[`coverAlt_${lang}`] = say(`The cover description is too long (at most ${LIMITS.coverAlt} characters).`);
     if (bodyErrors.length) errors[`body_${lang}`] = say(bodyErrors[0]);
     else if (JSON.stringify(doc).length > LIMITS.body) errors[`body_${lang}`] = say("The article is too long.");
@@ -120,9 +146,17 @@ export function validatePost(input: PostInput, ctx: PostContext): { errors: Reco
   } else if (!ctx.categories.includes(input.categoryId)) errors.category = "This category does not exist.";
   if (input.authorId !== null && input.authorId !== undefined && !ctx.authors.includes(input.authorId)) errors.author = "This author does not exist.";
 
+  const publishOk = Boolean(input.publishAt) && !Number.isNaN(Date.parse(input.publishAt));
   if (input.publishAt) {
-    if (Number.isNaN(Date.parse(input.publishAt))) errors.publishAt = "This publish time is not a valid date and time.";
+    if (!publishOk) errors.publishAt = "This publish time is not a valid date and time.";
   } else if (publish) errors.publishAt = "Set the publish time before publishing.";
+
+  const updatedOn = str(input.updatedOn);
+  if (updatedOn) {
+    if (!isDate(updatedOn)) errors.updatedOn = "This updated date is not a valid date.";
+    else if (updatedOn > riyadhDate(new Date(now).toISOString())) errors.updatedOn = "The updated date cannot be in the future.";
+    else if (publishOk && updatedOn < riyadhDate(input.publishAt)) errors.updatedOn = "The updated date cannot be before the publish date.";
+  }
 
   if (input.cover && !BLOB_IMAGE.test(input.cover)) errors.cover = "The cover must be an image uploaded to the site's image store.";
   if (input.relatedService && !ctx.services.includes(input.relatedService)) errors.relatedService = "This service does not exist.";

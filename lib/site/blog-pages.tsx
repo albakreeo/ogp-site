@@ -5,14 +5,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readMinutes } from "../blog/body";
-import { PostBody, Toc, blobImg } from "../blog/render";
-import { authorKey, categoryKey, livePosts, parseBlogKey, postKey, riyadhDate } from "../blog/rules";
+import { PostBody, Takeaways, Toc, blobImg } from "../blog/render";
+import { authorKey, categoryKey, livePosts, parseBlogKey, postKey, postUpdatedOn, riyadhDate } from "../blog/rules";
 import type { BlogAuthor, BlogCat, BlogData, BlogPost } from "../blog/types";
 import { getSiteData } from "../pages/data";
 import type { PageDefaults, SiteData } from "../pages/types";
 import { UPDATED } from "../pages/updated";
 import type { Lang } from "../localize";
-import { AuditBand, Band, FaqBand, More, PostGrid, PostMeta, type PostCard } from "./blocks";
+import { AuditBand, Band, CtaBox, FaqBand, More, PostGrid, PostMeta, type PostCard } from "./blocks";
 import { findService, type T } from "./data";
 import { META } from "./meta";
 import { Closing, InnerView, ORG, abs, innerMetadataFor, type Page } from "./pages";
@@ -34,11 +34,8 @@ const INDEX = {
   },
 } satisfies Record<string, T>;
 
-/** The later of the code's date and the Riyadh date of the entity's last edit (YYYY-MM-DD). */
-const updatedOn = (iso: string) => {
-  const d = riyadhDate(iso);
-  return d > UPDATED.inner ? d : UPDATED.inner;
-};
+/** The sitemap date of a blog page: the later of the code's date and the date of the entity's last update (YYYY-MM-DD). */
+const lastmodOf = (date: string) => (date > UPDATED.inner ? date : UPDATED.inner);
 
 /* ---------- defaults for /admin/pages, the sitemap and the metadata ---------- */
 
@@ -75,7 +72,7 @@ export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefau
       h1: name,
       breadcrumb: name,
       schemaType: "CollectionPage",
-      updated: updatedOn(c.updatedAt),
+      updated: lastmodOf(riyadhDate(c.updatedAt)),
     };
   }
   if (k.kind === "post") {
@@ -84,7 +81,7 @@ export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefau
     const { title, lead } = p.t[lang];
     // a draft may have no title yet: its address stands in
     const name = title || p.slug;
-    return { ...page, type: "article", title: `${name} | OGP`, description: lead, h1: name, breadcrumb: name, schemaType: "BlogPosting", updated: updatedOn(p.updatedAt) };
+    return { ...page, type: "article", title: `${name} | OGP`, description: lead, h1: name, breadcrumb: name, schemaType: "BlogPosting", updated: lastmodOf(postUpdatedOn(p)) };
   }
   const a = blog.authors.find((x) => x.slug === k.slug);
   if (!a) return null;
@@ -97,7 +94,7 @@ export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefau
     h1: name,
     breadcrumb: name,
     schemaType: "ProfilePage",
-    updated: updatedOn(a.updatedAt),
+    updated: lastmodOf(riyadhDate(a.updatedAt)),
   };
 }
 
@@ -110,7 +107,8 @@ export function postCard(lang: Lang, data: SiteData, p: BlogPost): PostCard {
   const cat = data.blog.categories.find((c) => c.id === p.categoryId);
   const author = data.blog.authors.find((a) => a.id === p.authorId);
   const date = riyadhDate(p.publishAt ?? p.createdAt);
-  const edited = riyadhDate(p.updatedAt);
+  // the date set in the editor, else the last save
+  const edited = postUpdatedOn(p);
   return {
     key,
     title: t.title,
@@ -225,7 +223,7 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
         headline: v.h1,
         description: v.description,
         datePublished: published,
-        // the later of the publish date and the last edit
+        // the "Updated" date when it is later than the publish date
         dateModified: card.updated ?? published,
         inLanguage: lang,
         url: abs(lang, key),
@@ -257,9 +255,11 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
                 <img alt={t.coverAlt} height={630} width={1200} {...blobImg(post.cover, "(max-width: 900px) 100vw, 860px")} loading="eager" />
               </figure>
             )}
+            <Takeaways lang={lang} summary={t.summary} />
             {post.toc && <Toc doc={t.body} lang={lang} />}
             <PostBody doc={t.body} lang={lang} toc={post.toc} />
           </article>
+          <CtaBox lang={lang} />
           {service && <More lang={lang} links={[{ href: `/services/${service.slug}`, label: service.h1[lang] }]} />}
         </Band>
         {more.length > 0 && (
