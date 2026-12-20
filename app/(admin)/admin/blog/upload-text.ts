@@ -10,9 +10,9 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
 /** Large enough for a photo straight from a camera, small enough to stop a mistake (a video, a scan). */
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
-/** Store folders: post covers, pictures inside posts, author photos. */
-export type UploadFolder = "blog/covers" | "blog/posts" | "blog/authors";
-export const UPLOAD_FOLDERS: readonly UploadFolder[] = ["blog/covers", "blog/posts", "blog/authors"];
+/** Store folders: post covers, pictures inside posts, author photos, share images of pages and posts (/admin/pages). */
+export type UploadFolder = "blog/covers" | "blog/posts" | "blog/authors" | "og";
+export const UPLOAD_FOLDERS: readonly UploadFolder[] = ["blog/covers", "blog/posts", "blog/authors", "og"];
 
 /** A store path for a file: its folder, the file name in plain latin letters, the extension of its type. */
 export function uploadPath(folder: UploadFolder, file: { name: string; type: string }): string {
@@ -21,7 +21,7 @@ export function uploadPath(folder: UploadFolder, file: { name: string; type: str
 }
 
 /** What the route accepts as a path: one of the folders, a plain file name, a picture extension. */
-export const UPLOAD_PATH = /^blog\/(covers|posts|authors)\/[a-z0-9-]{1,60}\.(png|jpg|webp|avif)$/;
+export const UPLOAD_PATH = /^(?:blog\/(?:covers|posts|authors)|og)\/[a-z0-9-]{1,60}\.(png|jpg|webp|avif)$/;
 
 /** Why a chosen file cannot be uploaded, or null when it can. */
 export function fileError(file: { type: string; size: number }): string | null {

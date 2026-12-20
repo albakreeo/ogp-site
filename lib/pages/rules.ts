@@ -6,6 +6,7 @@ import type {
   Lang,
   LiveRoutes,
   PageDefaults,
+  PageType,
   RouteDecision,
   RouteTable,
   SchemaChoice,
@@ -19,9 +20,35 @@ export const SITE_ORIGINS = ["https://www.ogpdigital.com", "https://ogpdigital.c
 export const SCHEMA_TYPES: SchemaChoice[] = ["auto", "Service", "Article", "BlogPosting", "HowTo", "WebPage", "AboutPage", "ContactPage", "CollectionPage", "none"];
 
 /** Field limits, shared by the form (maxLength) and the server checks. */
-export const LIMITS = { metaTitle: 200, metaDescription: 400, h1: 200, breadcrumb: 80, focusKeyword: 100, canonical: 500, faqItems: 30, question: 300, answer: 2000 };
-/** Search-result lengths the editor warns about. */
-export const HINTS = { metaTitle: 60, metaDescription: 160 };
+export const LIMITS = {
+  metaTitle: 200,
+  metaDescription: 400,
+  h1: 200,
+  breadcrumb: 80,
+  focusKeyword: 100,
+  canonical: 500,
+  faqItems: 30,
+  question: 300,
+  answer: 2000,
+  ogTitle: 200,
+  ogDescription: 400,
+  ogImage: 500,
+  ogImageAlt: 300,
+};
+/** Search-result and share-card lengths the editor warns about. */
+export const HINTS = { metaTitle: 60, metaDescription: 160, ogTitle: 60, ogDescription: 160 };
+
+/** Every page type, in the order the admin lists them. */
+export const PAGE_TYPES: PageType[] = ["home", "hub", "service", "industry", "case-study", "tool", "about", "process", "engagement", "faq", "contact", "blog", "category", "article", "author", "legal"];
+
+/** site_settings key of the page types left out of sitemap.xml (/admin/files), comma separated. */
+export const SITEMAP_EXCLUDE_KEY = "sitemap.exclude_types";
+
+/** The page types left out of sitemap.xml: known types only, in list order; the homepage is always listed. */
+export function excludedTypes(settings: Record<string, string>): PageType[] {
+  const picked = new Set((settings[SITEMAP_EXCLUDE_KEY] ?? "").split(",").map((t) => t.trim()));
+  return PAGE_TYPES.filter((t) => t !== "home" && picked.has(t));
+}
 
 const RESERVED = new Set(["en", "admin", "api", "_next"]);
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -103,6 +130,7 @@ export function effective(d: PageDefaults, data: SiteData): Effective {
   const canonicalSelf = isSelf(canonical, url);
   const noindex = r?.noindex ?? false;
   const inSitemap = r?.inSitemap ?? true;
+  const typeExcluded = excludedTypes(data.settings).includes(d.type);
   let lastmod = later(d.updated, r?.updatedAt);
   if (d.key === "/") lastmod = later(lastmod, data.settingsUpdatedAt);
   const chosen = data.schemaTypes[d.key];
@@ -124,9 +152,16 @@ export function effective(d: PageDefaults, data: SiteData): Effective {
     canonical,
     canonicalSelf,
     inSitemap,
-    listed: !noindex && canonicalSelf && inSitemap,
+    typeExcluded,
+    listed: !noindex && canonicalSelf && inSitemap && !typeExcluded,
     schemaType: chosen && chosen !== "auto" ? chosen : null,
     focusKeyword: r?.focusKeyword ?? null,
+    ogTitle: r?.ogTitle ?? null,
+    ogDescription: r?.ogDescription ?? null,
+    ogImage: r?.ogImage ?? null,
+    ogImageAlt: r?.ogImage ? (r.ogImageAlt ?? null) : null,
+    ogImageWidth: r?.ogImage ? (r.ogImageWidth ?? null) : null,
+    ogImageHeight: r?.ogImage ? (r.ogImageHeight ?? null) : null,
     updatedAt: r?.updatedAt ?? null,
     lastmod,
     version: r?.version ?? "",
@@ -238,10 +273,39 @@ export function cleanFaq(raw: unknown): { items: FaqItem[]; error?: string } {
 
 export const sameFaq = (a: FaqItem[], b: FaqItem[]) => a.length === b.length && a.every((x, i) => x.q === b[i].q && x.a === b[i].a);
 
+/** One line of text as typed: line breaks become spaces, trimmed. */
+const oneLine = (s: string | undefined) => (s ?? "").replace(/\r\n/g, "\n").replace(/\s*\n\s*/g, " ").trim();
+
 const text = (s: string, def: string) => {
-  const v = s.replace(/\r\n/g, "\n").replace(/\s*\n\s*/g, " ").trim();
+  const v = oneLine(s);
   return v && v !== def ? v : null;
 };
+
+/** A pixel size as the browser read it; null when missing or not a sensible number. */
+const pixels = (s: string | undefined) => {
+  const v = (s ?? "").trim();
+  if (!/^\d{1,5}$/.test(v)) return null;
+  const n = Number(v);
+  return n >= 1 && n <= 20000 ? n : null;
+};
+
+/** An absolute https address without spaces (the share image). */
+const HTTPS_URL = /^https:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i;
+
+/** The social sharing values to store for one language: empty, or the same as the meta title or description, = null (the fallback). */
+function storedOg(input: TranslationInput, d: PageDefaults) {
+  const image = (input.ogImage ?? "").trim() || null;
+  const [width, height] = image ? [pixels(input.ogImageWidth), pixels(input.ogImageHeight)] : [null, null];
+  const sized = width !== null && height !== null;
+  return {
+    ogTitle: text(input.ogTitle ?? "", oneLine(input.metaTitle) || d.title),
+    ogDescription: text(input.ogDescription ?? "", oneLine(input.metaDescription) || d.description),
+    ogImage: image,
+    ogImageAlt: image ? oneLine(input.ogImageAlt) || null : null,
+    ogImageWidth: sized ? width : null,
+    ogImageHeight: sized ? height : null,
+  };
+}
 
 /** What to store for one language: anything equal to the code default is stored as null. */
 export function toStored(input: TranslationInput, d: PageDefaults): StoredValues {
@@ -260,6 +324,29 @@ export function toStored(input: TranslationInput, d: PageDefaults): StoredValues
     inSitemap: input.inSitemap,
     breadcrumb: text(input.breadcrumb, d.breadcrumb),
     faq: sameFaq(faq, d.faq) ? null : faq,
+    ...storedOg(input, d),
+  };
+}
+
+/** A saved version as it is put back: fields it was saved without (it predates them) are the default, null. */
+export function restoredValues(v: Partial<StoredValues>): StoredValues {
+  return {
+    path: v.path ?? null,
+    metaTitle: v.metaTitle ?? null,
+    metaDescription: v.metaDescription ?? null,
+    h1: v.h1 ?? null,
+    focusKeyword: v.focusKeyword ?? null,
+    noindex: v.noindex ?? false,
+    canonical: v.canonical ?? null,
+    inSitemap: v.inSitemap ?? true,
+    breadcrumb: v.breadcrumb ?? null,
+    faq: v.faq ?? null,
+    ogTitle: v.ogTitle ?? null,
+    ogDescription: v.ogDescription ?? null,
+    ogImage: v.ogImage ?? null,
+    ogImageAlt: v.ogImage ? (v.ogImageAlt ?? null) : null,
+    ogImageWidth: v.ogImage ? (v.ogImageWidth ?? null) : null,
+    ogImageHeight: v.ogImage ? (v.ogImageHeight ?? null) : null,
   };
 }
 
@@ -271,14 +358,23 @@ export function validateInput(input: TranslationInput, d: PageDefaults): Partial
     const e = p === d.key ? null : pathError(p);
     if (e) errors.path = e;
   }
-  const long = (k: "metaTitle" | "metaDescription" | "h1" | "breadcrumb" | "focusKeyword", label: string) => {
-    if (input[k].trim().length > LIMITS[k]) errors[k] = `${label} is longer than ${LIMITS[k]} characters.`;
+  const long = (k: "metaTitle" | "metaDescription" | "h1" | "breadcrumb" | "focusKeyword" | "ogTitle" | "ogDescription", label: string) => {
+    if ((input[k] ?? "").trim().length > LIMITS[k]) errors[k] = `${label} is longer than ${LIMITS[k]} characters.`;
   };
   long("metaTitle", "The meta title");
   long("metaDescription", "The meta description");
   long("h1", "The H1");
   long("breadcrumb", "The breadcrumb name");
   long("focusKeyword", "The focus keyword");
+  long("ogTitle", "The share title");
+  long("ogDescription", "The share description");
+  const image = (input.ogImage ?? "").trim();
+  if (image) {
+    if (image.length > LIMITS.ogImage || !HTTPS_URL.test(image)) errors.ogImage = "The share image must be a full https:// address.";
+    const alt = oneLine(input.ogImageAlt);
+    if (!alt) errors.ogImageAlt = "Add alt text for the share image (what the picture shows), or remove the image.";
+    else if (alt.length > LIMITS.ogImageAlt) errors.ogImageAlt = `The alt text is longer than ${LIMITS.ogImageAlt} characters.`;
+  }
   const c = input.canonical.trim();
   if (c && !(/^\/[^\s]*$/.test(c) || /^https:\/\/[^\s/]+(\/[^\s]*)?$/i.test(c))) errors.canonical = "Use a path starting with / or a full https:// address.";
   else if (c.length > LIMITS.canonical) errors.canonical = "The canonical URL is too long.";

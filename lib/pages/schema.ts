@@ -50,3 +50,18 @@ create table if not exists page_versions (
 );
 create index if not exists page_versions_page_idx on page_versions (page_key, lang, id desc);
 `;
+
+/**
+ * Social sharing fields (Open Graph / Twitter) of a page in one language, edited in /admin/pages and in the post
+ * editor's SEO panel. Added later, so they are new nullable columns: existing rows keep their values and null means
+ * the fallback (the meta title and description, the post cover, the default share image). Runs after PAGES_SCHEMA;
+ * db/migrations/2026-12-22-page-og.sql is the same SQL (test/schema.test.mjs keeps them equal).
+ */
+export const PAGES_OG_SCHEMA = `
+alter table page_translations add column if not exists og_title text;
+alter table page_translations add column if not exists og_description text;
+alter table page_translations add column if not exists og_image text;
+alter table page_translations add column if not exists og_image_alt text;
+alter table page_translations add column if not exists og_image_width integer;
+alter table page_translations add column if not exists og_image_height integer;
+`;

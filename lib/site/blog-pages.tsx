@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readMinutes } from "../blog/body";
 import { PostBody, Takeaways, Toc, blobImg } from "../blog/render";
-import { authorKey, categoryKey, livePosts, parseBlogKey, postKey, postUpdatedOn, riyadhDate } from "../blog/rules";
+import { authorKey, categoryKey, livePosts, parseBlogKey, postDates, postKey, postUpdatedOn, riyadhDate } from "../blog/rules";
 import type { BlogAuthor, BlogCat, BlogData, BlogPost } from "../blog/types";
 import { getSiteData } from "../pages/data";
 import type { PageDefaults, SiteData } from "../pages/types";
@@ -209,7 +209,8 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
   const card = postCard(lang, data, post);
   const more = moreOf(post, live).map((p) => postCard(lang, data, p));
   const service = post.relatedService ? findService(post.relatedService) : undefined;
-  const published = riyadhDate(post.publishAt ?? post.createdAt);
+  // the same dates as the line under the title and article:published_time / modified_time
+  const { published, modified } = postDates(post);
   return {
     type: d.type,
     title: d.title,
@@ -224,7 +225,7 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
         description: v.description,
         datePublished: published,
         // the "Updated" date when it is later than the publish date
-        dateModified: card.updated ?? published,
+        dateModified: modified,
         inLanguage: lang,
         url: abs(lang, key),
         mainEntityOfPage: abs(lang, key),
@@ -374,8 +375,14 @@ export async function blogMetadata(lang: Lang, path: string): Promise<Metadata> 
   const hit = find(keyPath, data, live);
   if (!hit) return {};
   const pair = { ar: blogDefaults("ar", keyPath, data.blog)!, en: blogDefaults("en", keyPath, data.blog)! };
-  const image = hit.kind === "post" ? hit.post.cover : hit.kind === "author" ? hit.author.photo : null;
-  return innerMetadataFor(lang, pair, data, image ?? undefined);
+  const d = pair[lang];
+  // without a share image of its own, a post shares its cover and an author page the author's photo
+  if (hit.kind === "post") {
+    const { cover, t } = hit.post;
+    return innerMetadataFor(lang, pair, data, { image: cover ? { url: cover, alt: t[lang].coverAlt || d.h1 } : null, article: postDates(hit.post) });
+  }
+  if (hit.kind === "author") return innerMetadataFor(lang, pair, data, { image: hit.author.photo ? { url: hit.author.photo, alt: hit.author.t[lang].name } : null });
+  return innerMetadataFor(lang, pair, data);
 }
 
 /** The page of a blog key ("/blog", "/blog/category/seo", "/blog/<slug>", "/authors/<slug>"); 404 when it is not shown. */

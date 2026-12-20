@@ -56,6 +56,12 @@ export async function saveTranslationAction(prev: SaveState, fd: FormData): Prom
     breadcrumb: str(fd, "breadcrumb"),
     // validateInput checks the shape of what was posted
     faq: parseJson(str(fd, "faq")) as FaqItem[],
+    ogTitle: str(fd, "ogTitle"),
+    ogDescription: str(fd, "ogDescription"),
+    ogImage: str(fd, "ogImage"),
+    ogImageAlt: str(fd, "ogImageAlt"),
+    ogImageWidth: str(fd, "ogImageWidth"),
+    ogImageHeight: str(fd, "ogImageHeight"),
   };
   const errors = validateInput(input, d);
   if (Object.keys(errors).length > 0) return { ...keep, status: "error", message: "Not saved. Fix these fields:", errors };

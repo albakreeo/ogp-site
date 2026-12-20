@@ -1,7 +1,9 @@
 // Starts the production build on a free port and reads the parts of a page that must survive a redesign.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import fs from "node:fs";
 import { createServer } from "node:net";
+import path from "node:path";
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -11,21 +13,59 @@ const freePort = () =>
     });
   });
 
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+};
+
+/**
+ * One test file at a time uses the build: `node --test` runs the files in parallel, and two servers rendering the
+ * same blog page on its first visit write the same file in .next, so one of them could read it half written.
+ * A folder in .next is the lock (mkdir is atomic); a lock left by a process that is gone is taken over.
+ */
+async function lockBuild() {
+  const lock = path.join(process.cwd(), ".next", "test-site.lock");
+  for (let i = 0; i < 6000; i++) {
+    try {
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
+      const release = () => fs.rmSync(lock, { recursive: true, force: true });
+      process.once("exit", release);
+      return release;
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+      const pid = Number(fs.readFileSync(path.join(lock, "pid"), { encoding: "utf8", flag: "a+" }));
+      if (pid && !alive(pid)) fs.rmSync(lock, { recursive: true, force: true });
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  throw new Error("another test kept the built site for 10 minutes");
+}
+
 /** Runs `next start` (needs `npm run build` first) without a database or mail key, so nothing is stored or sent. */
 export async function startSite() {
+  const release = await lockBuild();
   const port = await freePort();
   const env = { ...process.env, DATABASE_URL: "", POSTGRES_URL: "", RESEND_API_KEY: "" };
   const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { env, stdio: "ignore" });
   const base = `http://localhost:${port}`;
+  const stop = () => {
+    child.kill();
+    release();
+  };
   for (let i = 0; i < 100; i++) {
     try {
       await fetch(base, { method: "HEAD" });
-      return { base, stop: () => child.kill() };
+      return { base, stop };
     } catch {
       await new Promise((r) => setTimeout(r, 200));
     }
   }
-  child.kill();
+  stop();
   throw new Error("the site did not start: run `npm run build` first");
 }
 
@@ -52,6 +92,16 @@ export const visibleText = (html) =>
 
 /** Every link target in document order, so a broken or moved internal link changes the snapshot. */
 export const linkTargets = (html) => [...html.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map((m) => decode(m[1]));
+
+/** Every <meta name|property=...> of a page: key -> contents in document order. */
+export function metaTags(html) {
+  const out = {};
+  for (const t of tags(html, "meta")) {
+    const k = attr(t, "property") ?? attr(t, "name");
+    if (k) (out[k] ??= []).push(attr(t, "content"));
+  }
+  return out;
+}
 
 /** What search engines, GTM and the lead API depend on. */
 export function readPage(html) {

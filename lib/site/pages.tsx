@@ -39,6 +39,7 @@ import { pageMetadata, SITE_URL } from "../seo";
 import { siteTextFrom } from "../text";
 import { getSiteData } from "../pages/data";
 import { effective, hreflang } from "../pages/rules";
+import { shareFor, type ShareImage } from "../pages/share";
 import type { PageDefaults, PageType, SiteData } from "../pages/types";
 import { UPDATED } from "../pages/updated";
 import type { Lang } from "../localize";
@@ -1369,8 +1370,17 @@ export function innerDefaults(lang: Lang, key: string): PageDefaults | null {
   return p && defaultsOf(lang, key, p);
 }
 
-/** Title, description, canonical and hreflang of a page from its code defaults in both languages (`ogImage` is a cover). */
-export function innerMetadataFor(lang: Lang, pair: Record<Lang, PageDefaults>, data: SiteData, ogImage?: string): Metadata {
+/**
+ * Title, description, canonical, hreflang and sharing tags of a page from its code defaults in both languages.
+ * `image` is the share image when none is set for the page (a post's cover, an author's photo); `article` makes a
+ * live post og:type article with the dates it shows.
+ */
+export function innerMetadataFor(
+  lang: Lang,
+  pair: Record<Lang, PageDefaults>,
+  data: SiteData,
+  opts: { image?: ShareImage | null; article?: { published: string; modified: string } } = {},
+): Metadata {
   const [ar, en] = [effective(pair.ar, data), effective(pair.en, data)];
   const e = lang === "ar" ? ar : en;
   return pageMetadata({
@@ -1378,7 +1388,7 @@ export function innerMetadataFor(lang: Lang, pair: Record<Lang, PageDefaults>, d
     title: e.title,
     description: e.description,
     paths: { ar: ar.url, en: en.url },
-    ogImage,
+    share: { ...shareFor(e, [opts.image]), article: opts.article },
     canonical: e.canonical,
     noindex: e.noindex,
     languages: hreflang(ar, en),
