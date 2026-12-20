@@ -4,6 +4,8 @@ import Script from "next/script";
 import { SPRITE, type IconName } from "./sprite";
 import { SERVICES, INDUSTRIES, type T } from "./data";
 import type { Lang } from "../localize";
+import { liveSlug } from "../pages/live";
+import { publicPath } from "../pages/rules";
 
 export const WA = "https://wa.me/966579294514";
 export const TEL = "+966579294514";
@@ -11,8 +13,8 @@ export const TEL_SHOWN = "+966 57 929 4514";
 /** Riyadh office on Google Maps. Replace with the Google Business Profile share link once OGP sends it. */
 export const MAPS = "https://www.google.com/maps/search/?api=1&query=Online%20Growth%20Partner%20OGP%20Riyadh";
 
-/** Path in the given language: "/services" → "/en/services" for English. */
-export const to = (lang: Lang, path: string) => (lang === "ar" ? path : path === "/" ? "/en" : `/en${path}`);
+/** Live address of a page key in the given language: "/services" → "/en/services" for English, or the URL set in /admin/pages. */
+export const to = (lang: Lang, key: string) => publicPath(lang, liveSlug(lang, key));
 export const L = (lang: Lang, en: string, ar: string) => (lang === "ar" ? ar : en);
 
 export const CTA: T = { en: "Free audit", ar: "تحليل مجاني" };
@@ -232,15 +234,15 @@ export function Frame({ lang, path, audit = "#contact", children }: { lang: Lang
   );
 }
 
-export function Crumbs({ lang, items }: { lang: Lang; items: { href?: string; label: string }[] }) {
+export function Crumbs({ lang, items, home }: { lang: Lang; items: { href?: string; label: string }[]; home?: string }) {
   return (
     <nav aria-label={L(lang, "Breadcrumb", "مسار التصفح")} className="crumb">
       <ol className="wrap">
         <li>
-          <a href={to(lang, "/")}>{MENU.home[lang]}</a>
+          <a href={to(lang, "/")}>{home ?? MENU.home[lang]}</a>
         </li>
         {items.map((i) => (
-          <li key={i.label}>{i.href ? <a href={to(lang, i.href)}>{i.label}</a> : <span aria-current="page">{i.label}</span>}</li>
+          <li key={i.href ?? i.label}>{i.href ? <a href={to(lang, i.href)}>{i.label}</a> : <span aria-current="page">{i.label}</span>}</li>
         ))}
       </ol>
     </nav>

@@ -14,6 +14,7 @@ import {
   CaseGrid,
   CtaBand,
   Faq,
+  FaqBand,
   FaqForm,
   IndustryCard,
   InfoCards,
@@ -34,9 +35,13 @@ import {
 import { Stats } from "./home-sections";
 import { Art, type ArtName } from "./art";
 import type { IconName } from "./sprite";
-import { JsonLd, faqSchema } from "../schema";
+import { JsonLd, faqIn, faqSchema, mainSchema, toQA } from "../schema";
 import { pageMetadata, SITE_URL } from "../seo";
-import { siteText } from "../text";
+import { siteTextFrom } from "../text";
+import { getSiteData } from "../pages/data";
+import { effective, hreflang } from "../pages/rules";
+import type { PageDefaults, PageType } from "../pages/types";
+import { UPDATED } from "../pages/updated";
 import type { Lang } from "../localize";
 import { META } from "./meta";
 import { ABOUT_SECTIONS, INDUSTRIES_HUB, PROCESS_SECTIONS, SERVICES_HUB } from "./content/hubs-pages";
@@ -46,12 +51,31 @@ import { INDUSTRY_FAQ, SEASONS, SERVICE_EXTRA } from "./content/extras";
 import { TOOLS, findTool, type Tool } from "./content/tools";
 import { CASE_DEPTH, INDUSTRY_DEPTH } from "./content/cases-industries";
 import { ARTICLES, BLOG_CATEGORIES, findArticle, findCategory, inCategory } from "./content/blog";
-import type { Article } from "./content-types";
+import type { Article, QA } from "./content-types";
 
 const abs = (lang: Lang, path: string) => `${SITE_URL}${to(lang, path) === "/" ? "/" : to(lang, path)}`;
 const ORG = { "@id": `${SITE_URL}/#organization` };
 
-type Page = { title: string; description: string; crumbs: { href?: string; label: string }[]; schema?: object[]; body: React.ReactNode };
+/** What the page shows that /admin/pages can change. */
+type View = { h1: string; faq: QA[] };
+type Page = {
+  type: PageType;
+  title: string;
+  description: string;
+  /** The H1 when none is stored. */
+  h1: string;
+  /** The last one is this page. */
+  crumbs: { href?: string; label: string }[];
+  /** The questions the page shows when none are stored. */
+  faq?: QA[];
+  /** The code outputs FAQPage schema for them. */
+  faqSchema?: boolean;
+  /** The main visible step list, which HowTo schema can be built from. */
+  steps?: { t: T; d: T }[];
+  /** The main JSON-LD objects, without BreadcrumbList and FAQPage. */
+  schema?: (v: View) => object[];
+  body: (v: View) => React.ReactNode;
+};
 
 const NAMES = {
   services: { en: "Services", ar: "خدماتنا" },
@@ -262,17 +286,16 @@ const AUDIT_NEEDS: Info[] = [
   { icon: "target", t: { en: "The goal", ar: "الهدف" }, d: { en: "And the approximate budget", ar: "والميزانية التقريبية" } },
 ];
 
-const breadcrumbSchema = (lang: Lang, crumbs: Page["crumbs"], path: string) => ({
+const breadcrumbSchema = (lang: Lang, crumbs: Page["crumbs"], path: string, home: string) => ({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
-  itemListElement: [{ href: "/", label: L(lang, "Home", "الرئيسية") }, ...crumbs].map((c, i, all) => ({
+  itemListElement: [{ href: "/", label: home }, ...crumbs].map((c, i, all) => ({
     "@type": "ListItem",
     position: i + 1,
     name: c.label,
     item: abs(lang, c.href ?? (i === all.length - 1 ? path : "/")),
   })),
 });
-
 
 /* ---------- pages ---------- */
 
@@ -285,8 +308,12 @@ function servicesIndex(lang: Lang): Page {
       "Eight services, one goal: measurable growth. Paid ads, tracking and analytics, SEO, CRO, websites, apps, landing pages and retargeting.",
       "ثماني خدمات بهدف واحد: نمو قابل للقياس. الإعلانات المدفوعة، التتبع والتحليلات، تحسين محركات البحث ومعدل التحويل، المواقع والتطبيقات وصفحات الهبوط وإعادة الاستهداف.",
     ),
+    type: "hub",
+    h1: L(lang, "Everything you need to grow, in one place", "كل ما تحتاجونه للنمو في مكان واحد"),
     crumbs,
-    body: (
+    faq: FAQ.slice(0, 5),
+    steps: SERVICE_STEPS,
+    body: (v) => (
       <>
         <Band
           h1
@@ -297,7 +324,7 @@ function servicesIndex(lang: Lang): Page {
             "Each service has its own page explaining the problem it solves, how we work and the related results. Paid ads and tracking are our core.",
             "لكل خدمة صفحة تشرح المشكلة التي تحلها وطريقة عملنا والنتائج المرتبطة بها. الإعلانات المدفوعة والتتبع هما جوهر عملنا.",
           )}
-          title={L(lang, "Everything you need to grow, in one place", "كل ما تحتاجونه للنمو في مكان واحد")}
+          title={v.h1}
         >
           <h2 className="vh">{NAMES.services[lang]}</h2>
           <div className="grid g4 m1">
@@ -334,7 +361,7 @@ function servicesIndex(lang: Lang): Page {
         <Band id="industries" title={L(lang, "Industries we serve", "القطاعات التي نخدمها")}>
           <IndustryGrid lang={lang} />
         </Band>
-        <FaqForm items={FAQ.slice(0, 5)} lang={lang} title={L(lang, "Questions about services", "أسئلة عن الخدمات")} />
+        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about services", "أسئلة عن الخدمات")} />
         <Closing lang={lang} />
       </>
     ),
@@ -346,7 +373,6 @@ function servicePage(lang: Lang, s: Service): Page {
   const c = s.caseSlug ? findCase(s.caseSlug) : undefined;
   const depth = SERVICE_DEPTH[s.slug]!;
   const extra = SERVICE_EXTRA[s.slug];
-  const faq = depth.faq;
   // some services have their own published section on mistakes; the others use the one from the design
   const mistakes = depth.sections.find((x) => x.h.en.startsWith("Common mistakes"));
   const text = depth.sections.filter((x) => x !== mistakes);
@@ -354,12 +380,17 @@ function servicePage(lang: Lang, s: Service): Page {
   return {
     title: s.meta.title[lang],
     description: s.meta.description[lang],
+    type: "service",
+    h1: s.h1[lang],
     crumbs,
-    schema: [
+    faq: depth.faq,
+    faqSchema: true,
+    steps: SERVICE_STEPS,
+    schema: (v) => [
       {
         "@context": "https://schema.org",
         "@type": "Service",
-        name: s.h1[lang],
+        name: v.h1,
         serviceType: s.name[lang],
         description: s.meta.description[lang],
         url: abs(lang, path),
@@ -367,9 +398,8 @@ function servicePage(lang: Lang, s: Service): Page {
         areaServed: { "@type": "Country", name: "Saudi Arabia" },
         inLanguage: lang,
       },
-      faqSchema(lang, faq),
     ],
-    body: (
+    body: (v) => (
       <>
         <HeroSplit
           aside={
@@ -379,7 +409,7 @@ function servicePage(lang: Lang, s: Service): Page {
               <Problems items={s.problems} lang={lang} />
             </>
           }
-          h1={s.h1[lang]}
+          h1={v.h1}
           lead={s.lead[lang]}
           tag={s.name[lang]}
         >
@@ -443,7 +473,7 @@ function servicePage(lang: Lang, s: Service): Page {
             </ResultPair>
           </Band>
         )}
-        <FaqForm items={faq} lang={lang} title={L(lang, "Questions about this service", "أسئلة عن هذه الخدمة")} />
+        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about this service", "أسئلة عن هذه الخدمة")} />
         <Band id="related" title={L(lang, "Works well with", "خدمات مكمّلة")}>
           <ServiceGrid lang={lang} slugs={s.related} />
         </Band>
@@ -462,15 +492,18 @@ function workIndex(lang: Lang, clients: string): Page {
       "Case studies with verified numbers: 5.6× ROAS for Tania Water, 5.2× for Ghiras Al-Akhlaq, 10×+ for Drive 7 and 8× order growth for Daleel Store.",
       "دراسات حالة بأرقام موثقة: عائد ×5.6 لمياه تانيا، ×5.2 لغراس الأخلاق، ×10+ لدرايف ٧، ونمو ×8 في طلبات دليل ستور.",
     ),
+    type: "hub",
+    h1: L(lang, "Results we are proud of", "نتائج نفخر بها"),
     crumbs,
-    body: (
+    faq: [FAQ[5], FAQ[1], FAQ[2], FAQ[4]],
+    body: (v) => (
       <>
         <Band
           h1
           id="hero"
           kind="dot"
           sub={L(lang, "Every number below is measured against real sales, orders or enrollments. Each one has its own case study.", "كل رقم هنا مقاس بالمبيعات أو الطلبات أو التسجيلات الفعلية، ولكل منها دراسة حالة خاصة.")}
-          title={L(lang, "Results we are proud of", "نتائج نفخر بها")}
+          title={v.h1}
         >
           <h2 className="vh">{L(lang, "Case studies", "دراسات الحالة")}</h2>
           <CaseGrid cols="g2 m2" lang={lang} />
@@ -498,7 +531,7 @@ function workIndex(lang: Lang, clients: string): Page {
         <Band id="industries" kind="tint" title={NAMES.industries[lang]}>
           <IndustryGrid lang={lang} />
         </Band>
-        <FaqForm items={[FAQ[5], FAQ[1], FAQ[2], FAQ[4]]} lang={lang} title={L(lang, "Questions about our work", "أسئلة عن أعمالنا")} />
+        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about our work", "أسئلة عن أعمالنا")} />
         <Closing lang={lang} />
       </>
     ),
@@ -512,8 +545,10 @@ function casePage(lang: Lang, c: Case): Page {
   return {
     title: c.meta.title[lang],
     description: c.meta.description[lang],
+    type: "case-study",
+    h1: c.client[lang],
     crumbs,
-    body: (
+    body: (v) => (
       <>
         <HeroSplit
           aside={
@@ -523,7 +558,7 @@ function casePage(lang: Lang, c: Case): Page {
               <p className="mid">{c.metric[lang]}</p>
             </>
           }
-          h1={c.client[lang]}
+          h1={v.h1}
           lead={c.goal[lang]}
           tag={L(lang, "Case study", "دراسة حالة")}
         >
@@ -577,6 +612,7 @@ function casePage(lang: Lang, c: Case): Page {
           <More lang={lang} links={[{ href: "/work", label: L(lang, "All case studies", "كل دراسات الحالة") }]} />
         </Band>
         <AuditBand lang={lang} />
+        <FaqBand items={v.faq} kind="tint" lang={lang} />
         <Closing lang={lang} title={L(lang, "Want a similar result for your business?", "تريد نتيجة مشابهة لنشاطك؟")} />
       </>
     ),
@@ -592,15 +628,18 @@ function industriesIndex(lang: Lang): Page {
       "Performance marketing for online stores, mobile apps, schools and education, and service businesses and clinics in Saudi Arabia.",
       "تسويق بالأداء للمتاجر الإلكترونية وتطبيقات الجوال والمدارس والتعليم وشركات الخدمات والعيادات في السعودية.",
     ),
+    type: "hub",
+    h1: L(lang, "Industries we serve", "القطاعات التي نخدمها"),
     crumbs,
-    body: (
+    faq: FAQ.slice(0, 4),
+    body: (v) => (
       <>
         <Band
           h1
           id="hero"
           kind="dot"
           sub={L(lang, "Each industry measures success differently: orders, paying users, enrollments or bookings. We start from yours.", "كل قطاع يقيس النجاح بطريقة مختلفة: طلبات، أو مستخدمون يدفعون، أو تسجيلات، أو حجوزات. ونحن نبدأ من مقياسك أنت.")}
-          title={L(lang, "Industries we serve", "القطاعات التي نخدمها")}
+          title={v.h1}
         >
           <h2 className="vh">{NAMES.industries[lang]}</h2>
           <IndustryGrid cols="g2 m2" extra lang={lang} />
@@ -624,7 +663,7 @@ function industriesIndex(lang: Lang): Page {
         <Band id="process" kind="dot" title={L(lang, "How we start with your industry", "كيف نبدأ مع قطاعك")}>
           <Steps items={INDUSTRY_START} lang={lang} />
         </Band>
-        <FaqForm items={FAQ.slice(0, 4)} lang={lang} title={L(lang, "Questions about industries", "أسئلة عن القطاعات")} />
+        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about industries", "أسئلة عن القطاعات")} />
         <Closing lang={lang} />
       </>
     ),
@@ -639,8 +678,11 @@ function industryPage(lang: Lang, slug: string): Page {
   return {
     title: i.meta.title[lang],
     description: i.meta.description[lang],
+    type: "industry",
+    h1: i.h1[lang],
     crumbs,
-    body: (
+    faq: INDUSTRY_FAQ[i.slug],
+    body: (v) => (
       <>
         <HeroSplit
           aside={
@@ -650,7 +692,7 @@ function industryPage(lang: Lang, slug: string): Page {
               <Problems items={i.needs} lang={lang} />
             </>
           }
-          h1={i.h1[lang]}
+          h1={v.h1}
           lead={i.lead[lang]}
           tag={i.name[lang]}
         >
@@ -694,7 +736,7 @@ function industryPage(lang: Lang, slug: string): Page {
             <Text lang={lang} x={first} />
           </div>
         </Band>
-        <FaqForm items={INDUSTRY_FAQ[i.slug]} lang={lang} />
+        <FaqForm items={v.faq} lang={lang} />
         <Closing lang={lang} />
       </>
     ),
@@ -731,15 +773,19 @@ function processPage(lang: Lang): Page {
       "From the first meeting to regular reports: how OGP plans, sets up tracking, launches campaigns, measures and scales your growth.",
       "من الاجتماع الأول حتى التقارير الدورية: كيف تخطط OGP وتُعد التتبع وتطلق الحملات وتقيس نموك وتوسّعه.",
     ),
+    type: "process",
+    h1: L(lang, "How we work, from the first call to the reports", "كيف نعمل، من الاتصال الأول حتى التقارير"),
     crumbs,
-    body: (
+    faq: FAQ.slice(0, 5),
+    steps: PROCESS_START,
+    body: (v) => (
       <>
         <Band
           h1
           id="hero"
           kind="dot"
           sub={L(lang, "A continuous workflow that cuts wasted spend and raises the return on your investment, with measurement before spending.", "دورة عمل مستمرة تقلل الهدر المالي وترفع كفاءة الاستثمار، والقياس فيها يسبق الإنفاق.")}
-          title={L(lang, "How we work, from the first call to the reports", "كيف نعمل، من الاتصال الأول حتى التقارير")}
+          title={v.h1}
         >
           <div className="rowc c">
             <AuditButton lang={lang} />
@@ -774,7 +820,7 @@ function processPage(lang: Lang): Page {
         <Band id="tools" title={L(lang, "Tools", "الأدوات")}>
           <Pills items={["GA4", "GTM", "Looker Studio", "Google Ads", "Meta", "Adjust", "Clarity"]} lang={lang} />
         </Band>
-        <FaqForm items={FAQ.slice(0, 5)} lang={lang} title={L(lang, "Questions about the methodology", "أسئلة عن المنهجية")} />
+        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about the methodology", "أسئلة عن المنهجية")} />
         <Closing lang={lang} />
       </>
     ),
@@ -797,8 +843,10 @@ function aboutPage(lang: Lang): Page {
       "Online Growth Partner (OGP) is a Riyadh performance marketing agency: Google Partner, certified Adjust partner, 50+ brands and SAR 7M+ in managed ad budgets.",
       "أونلاين جروث بارتنر (OGP) وكالة تسويق بالأداء في الرياض: شريك قوقل، شريك Adjust معتمد، أكثر من 50 علامة تجارية و7 ملايين ريال من الميزانيات المُدارة.",
     ),
+    type: "about",
+    h1: L(lang, "Online Growth Partner: we translate numbers into real growth", "أونلاين جروث بارتنر: نترجم الأرقام إلى نمو حقيقي"),
     crumbs,
-    body: (
+    body: (v) => (
       <>
         <Band
           h1
@@ -809,7 +857,7 @@ function aboutPage(lang: Lang): Page {
             "OGP is a digital performance agency in Riyadh specializing in growth engineering and data-driven marketing for businesses in Saudi Arabia and the Gulf.",
             "OGP وكالة أداء رقمي في الرياض، متخصصة في هندسة النمو والتسويق الموجه بالبيانات للشركات في السعودية والخليج.",
           )}
-          title={L(lang, "Online Growth Partner: we translate numbers into real growth", "أونلاين جروث بارتنر: نترجم الأرقام إلى نمو حقيقي")}
+          title={v.h1}
         >
           <div className="grid g2 m1">
             <div className="card rv">
@@ -878,6 +926,7 @@ function aboutPage(lang: Lang): Page {
           <More lang={lang} links={[{ href: "/work", label: L(lang, "See our clients’ results", "شاهد نتائج عملائنا") }]} />
         </Band>
         <AuditBand lang={lang} />
+        <FaqBand items={v.faq} kind="tint" lang={lang} />
         <Closing lang={lang} />
       </>
     ),
@@ -909,8 +958,10 @@ function engagementPage(lang: Lang): Page {
       "Three ways to work with OGP in Saudi Arabia: Launch, Growth and Partnership. See what each level includes and the ad spend it suits, then get your free audit.",
       "ثلاث طرق للعمل مع OGP في السعودية: الانطلاق والنمو والشراكة. اعرف ما يشمله كل مستوى والإنفاق الإعلاني الذي يناسبه، ثم اطلب تحليلك المجاني.",
     ),
+    type: "engagement",
+    h1: L(lang, "Three engagement levels, one way of measuring", "ثلاثة مستويات للعمل، وطريقة قياس واحدة"),
     crumbs,
-    body: (
+    body: (v) => (
       <>
         <Band
           h1
@@ -921,7 +972,7 @@ function engagementPage(lang: Lang): Page {
             "Pick the scope that fits your stage. We don't publish prices because they depend on the platforms, markets and work involved: after the free audit you get a written plan and price.",
             "اختر النطاق الذي يناسب مرحلتك. لا ننشر الأسعار لأنها تعتمد على المنصات والأسواق وحجم العمل: بعد التحليل المجاني تصلك خطة وتسعير مكتوبان.",
           )}
-          title={L(lang, "Three engagement levels, one way of measuring", "ثلاثة مستويات للعمل، وطريقة قياس واحدة")}
+          title={v.h1}
         >
           <div className="rowc c">
             <AuditButton lang={lang} />
@@ -1013,6 +1064,7 @@ function engagementPage(lang: Lang): Page {
           <More lang={lang} links={[{ href: "/faq", label: L(lang, "Questions about pricing, timing and contracts", "أسئلة عن التسعير والمدة والعقود") }]} />
         </Band>
         <AuditBand lang={lang} />
+        <FaqBand items={v.faq} kind="tint" lang={lang} />
         <Closing lang={lang} />
       </>
     ),
@@ -1028,19 +1080,22 @@ function faqPage(lang: Lang): Page {
       "Answers to common questions about OGP: how pricing works, how soon you see results, what reports include, contracts, minimum budget and measurement.",
       "إجابات عن الأسئلة الشائعة حول OGP: كيف يتم التسعير، متى تظهر النتائج، ماذا تتضمن التقارير، العقود، الحد الأدنى للميزانية، والقياس.",
     ),
+    type: "faq",
+    h1: L(lang, "Frequently asked questions", "الأسئلة الشائعة"),
     crumbs,
-    schema: [faqSchema(lang, FAQ)],
-    body: (
+    faq: FAQ,
+    faqSchema: true,
+    body: (v) => (
       <>
         <Band
           h1
           id="hero"
           kind="dot"
           sub={L(lang, "Price, timing, reports and contracts: the questions clients ask before they start.", "التسعير والمدة والتقارير والعقود: الأسئلة التي يطرحها العملاء قبل البدء.")}
-          title={L(lang, "Frequently asked questions", "الأسئلة الشائعة")}
+          title={v.h1}
         />
         <FaqForm
-          items={FAQ}
+          items={v.faq}
           lang={lang}
           links={[{ href: "/engagement", label: L(lang, "What each engagement level includes, and the minimum ad spend", "ماذا يشمل كل مستوى من مستويات العمل، والحد الأدنى للإنفاق الإعلاني") }]}
           title={L(lang, "Questions before you start", "أسئلة قبل البدء")}
@@ -1073,15 +1128,19 @@ function freeAuditPage(lang: Lang): Page {
       "Request a free audit of your ad accounts, tracking and growth opportunities. We reply within one business day, with no commitment.",
       "اطلب تحليلاً مجانياً لحساباتك الإعلانية والتتبع وفرص النمو. نرد خلال يوم عمل واحد، بدون أي التزام.",
     ),
+    type: "contact",
+    h1: L(lang, "A free audit of your ads and tracking", "تحليل مجاني لإعلاناتك والتتبع لديك"),
     crumbs,
-    body: (
+    faq: [FAQ[0], FAQ[4], FAQ[5]],
+    steps,
+    body: (v) => (
       <>
         <section aria-labelledby="h-hero" className="s dot" id="hero">
           <span className="shape" />
           <span className="shape" />
           <div className="wrap ffg even">
             <div className="pitch">
-              <h1 id="h-hero">{L(lang, "A free audit of your ads and tracking", "تحليل مجاني لإعلاناتك والتتبع لديك")}</h1>
+              <h1 id="h-hero">{v.h1}</h1>
               <p>{L(lang, "Find out where your ad budget is leaking and where your biggest growth opportunities are, before you spend another riyal.", "اعرف أين تتسرب ميزانيتك الإعلانية وأين تكمن أكبر فرص النمو، قبل أن تنفق ريالاً آخر.")}</p>
               <AuditPoints lang={lang} />
             </div>
@@ -1102,11 +1161,7 @@ function freeAuditPage(lang: Lang): Page {
         <Band id="need" kind="tint" title={L(lang, "What do we need from you?", "ما الذي نحتاجه منك؟")}>
           <InfoCards cols="g3 m1" items={AUDIT_NEEDS} lang={lang} />
         </Band>
-        <Band id="faq" title={L(lang, "Before you ask", "قبل أن تسأل")}>
-          <div className="narrow">
-            <Faq items={[FAQ[0], FAQ[4], FAQ[5]]} lang={lang} />
-          </div>
-        </Band>
+        <FaqBand items={v.faq} lang={lang} title={L(lang, "Before you ask", "قبل أن تسأل")} />
         <Closing lang={lang} />
       </>
     ),
@@ -1146,18 +1201,20 @@ function blogIndex(lang: Lang, cat?: string): Page {
           "Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia, written by the OGP team in Riyadh.",
           "مقالات عملية عن الإعلانات المدفوعة وتتبع التحويلات ومعدل التحويل وتحسين محركات البحث للشركات في السعودية، يكتبها فريق OGP في الرياض.",
         ),
+    type: c ? "category" : "blog",
+    h1: c ? c.name[lang] : L(lang, "Performance marketing, explained with numbers", "التسويق بالأداء، مشروحاً بالأرقام"),
     crumbs,
-    schema: [
+    schema: (v) => [
       {
         "@context": "https://schema.org",
         "@type": c ? "CollectionPage" : "Blog",
-        name: c ? c.name[lang] : L(lang, "OGP Blog", "مدونة OGP"),
+        name: c ? v.h1 : L(lang, "OGP Blog", "مدونة OGP"),
         url: abs(lang, c ? `/blog/category/${c.slug}` : "/blog"),
         inLanguage: lang,
         publisher: ORG,
       },
     ],
-    body: (
+    body: (v) => (
       <>
         <Band
           h1
@@ -1172,7 +1229,7 @@ function blogIndex(lang: Lang, cat?: string): Page {
                   "كيف تخطط ميزانيتك الإعلانية وتتتبع كل عملية بيع وتحوّل عدداً أكبر من الزوار إلى عملاء. مكتوبة للشركات في السعودية والخليج.",
                 )
           }
-          title={c ? c.name[lang] : L(lang, "Performance marketing, explained with numbers", "التسويق بالأداء، مشروحاً بالأرقام")}
+          title={v.h1}
         >
           <CatStrip active={c?.slug} lang={lang} />
         </Band>
@@ -1189,6 +1246,7 @@ function blogIndex(lang: Lang, cat?: string): Page {
           </div>
         </Band>
         <AuditBand lang={lang} />
+        <FaqBand items={v.faq} kind="tint" lang={lang} />
         <Closing lang={lang} />
       </>
     ),
@@ -1207,12 +1265,14 @@ function articlePage(lang: Lang, a: Article): Page {
   return {
     title: `${a.metaTitle[lang]} | OGP`,
     description: a.description[lang],
+    type: "article",
+    h1: a.title[lang],
     crumbs,
-    schema: [
+    schema: (v) => [
       {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
-        headline: a.title[lang],
+        headline: v.h1,
         description: a.description[lang],
         datePublished: a.date,
         dateModified: a.date,
@@ -1224,9 +1284,9 @@ function articlePage(lang: Lang, a: Article): Page {
         articleSection: c.name[lang],
       },
     ],
-    body: (
+    body: (v) => (
       <>
-        <Band h1 id="hero" kind="dot" sub={a.lead[lang]} title={a.title[lang]}>
+        <Band h1 id="hero" kind="dot" sub={a.lead[lang]} title={v.h1}>
           <div className="mid">
             <a className="tag" href={to(lang, `/blog/category/${c.slug}`)}>
               {c.name[lang]}
@@ -1254,6 +1314,7 @@ function articlePage(lang: Lang, a: Article): Page {
           </Band>
         )}
         <AuditBand lang={lang} />
+        <FaqBand items={v.faq} kind="tint" lang={lang} />
         <Closing lang={lang} />
       </>
     ),
@@ -1274,9 +1335,13 @@ function toolPage(lang: Lang, t: Tool): Page {
   return {
     title: L(lang, `How We Use ${name}: ${t.kind.en} | OGP`, `كيف نستخدم ${name}: ${t.kind.ar} | OGP`),
     description: t.lead[lang],
+    type: "tool",
+    h1: L(lang, `How we use ${name}`, `كيف نستخدم ${name}`),
     crumbs: [{ label: name }],
-    schema: [faqSchema(lang, t.faq)],
-    body: (
+    faq: t.faq,
+    faqSchema: true,
+    steps: TOOL_STEPS,
+    body: (v) => (
       <>
         <HeroSplit
           aside={
@@ -1290,7 +1355,7 @@ function toolPage(lang: Lang, t: Tool): Page {
               ))}
             </>
           }
-          h1={L(lang, `How we use ${name}`, `كيف نستخدم ${name}`)}
+          h1={v.h1}
           lead={t.lead[lang]}
           tag={t.kind[lang]}
         >
@@ -1311,7 +1376,7 @@ function toolPage(lang: Lang, t: Tool): Page {
         <Band id="tools" sub={L(lang, "Select any tool to see how we use it.", "اضغط على أي أداة لترى كيف نستخدمها.")} title={L(lang, "Other tools", "الأدوات الأخرى")}>
           <ToolsGrid lang={lang} skip={t.slug} />
         </Band>
-        <FaqForm items={t.faq} lang={lang} title={L(lang, "Questions about this tool", "أسئلة عن هذه الأداة")} />
+        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about this tool", "أسئلة عن هذه الأداة")} />
         <Closing lang={lang} />
       </>
     ),
@@ -1343,10 +1408,14 @@ function contactPage(lang: Lang): Page {
       "Reach OGP in Riyadh by WhatsApp, phone, email or the form. We reply within one business day, and the first audit is free with no commitment.",
       "تواصل مع OGP في الرياض عبر واتساب أو الهاتف أو البريد أو النموذج. نرد خلال يوم عمل واحد، والتحليل الأول مجاني بدون أي التزام.",
     ),
+    type: "contact",
+    h1: L(lang, "Contact us", "تواصل معنا"),
     crumbs: [{ label: L(lang, "Contact", "تواصل") }],
-    body: (
+    faq: FAQ.slice(0, 4),
+    steps: AFTER_REQUEST,
+    body: (v) => (
       <>
-        <Band h1 id="hero" kind="dot" title={L(lang, "Contact us", "تواصل معنا")}>
+        <Band h1 id="hero" kind="dot" title={v.h1}>
           <div className="ffg even">
             <div className="grid g2 m2">
               <Fact icon="wa" label={L(lang, "WhatsApp", "واتساب")}>
@@ -1384,11 +1453,7 @@ function contactPage(lang: Lang): Page {
         <Band id="ways" kind="dot" title={L(lang, "Other ways to contact us", "طرق أخرى للتواصل")}>
           <InfoCards cols="g3 m1" items={OTHER_WAYS} lang={lang} />
         </Band>
-        <Band id="faq" kind="tint" title={L(lang, "Before you contact us", "قبل أن تتواصل")}>
-          <div className="narrow">
-            <Faq items={FAQ.slice(0, 4)} lang={lang} />
-          </div>
-        </Band>
+        <FaqBand items={v.faq} kind="tint" lang={lang} title={L(lang, "Before you contact us", "قبل أن تتواصل")} />
         <Closing lang={lang} />
       </>
     ),
@@ -1441,28 +1506,70 @@ function resolve(lang: Lang, path: string, clients = ""): Page | null {
 
 export const pathFromSlug = (slug: string[] | undefined) => `/${(slug ?? []).join("/")}`;
 
-export function innerMetadata(lang: Lang, path: string): Metadata {
-  const p = resolve(lang, path);
-  if (!p) return {};
-  const m = META[path];
-  return pageMetadata({
+/** What the page shows when nothing is stored for it (see PageDefaults). */
+function defaultsOf(lang: Lang, key: string, p: Page): PageDefaults {
+  const m = META[key];
+  const first = p.schema?.({ h1: p.h1, faq: [] })[0] as { "@type": string } | undefined;
+  return {
+    key,
     lang,
+    type: p.type,
     title: m?.title?.[lang] ?? p.title,
     description: m?.description[lang] ?? p.description,
-    paths: { ar: to("ar", path), en: to("en", path) },
+    h1: p.h1,
+    breadcrumb: p.crumbs[p.crumbs.length - 1].label,
+    faq: faqIn(lang, p.faq ?? []),
+    faqSchema: Boolean(p.faqSchema),
+    schemaType: first?.["@type"] ?? null,
+    howTo: Boolean(p.steps),
+    updated: UPDATED.inner,
+  };
+}
+
+export function innerDefaults(lang: Lang, key: string): PageDefaults | null {
+  const p = resolve(lang, key);
+  return p && defaultsOf(lang, key, p);
+}
+
+export async function innerMetadata(lang: Lang, path: string): Promise<Metadata> {
+  const data = await getSiteData();
+  if (!resolve(lang, path)) return {};
+  const [ar, en] = (["ar", "en"] as const).map((l) => effective(innerDefaults(l, path)!, data));
+  const e = lang === "ar" ? ar : en;
+  return pageMetadata({
+    lang,
+    title: e.title,
+    description: e.description,
+    paths: { ar: ar.url, en: en.url },
+    canonical: e.canonical,
+    noindex: e.noindex,
+    languages: hreflang(ar, en),
   });
 }
 
 export async function InnerPage({ lang, path }: { lang: Lang; path: string }) {
-  const p = resolve(lang, path, path === "/work" ? (await siteText(lang)).clients_h2 : undefined);
+  // first: it also refreshes the live addresses that to() links to
+  const data = await getSiteData();
+  const p = resolve(lang, path, path === "/work" ? siteTextFrom(data.settings, lang).clients_h2 : undefined);
   if (!p) return null;
+  const e = effective(defaultsOf(lang, path, p), data);
+  const view = { h1: e.h1, faq: e.faqCustom ? toQA(e.faq) : (p.faq ?? []) };
+  // breadcrumb names typed in /admin/pages; the last crumb is this page
+  const label = (key: string, fallback: string) => data.translations[`${key}|${lang}`]?.breadcrumb ?? fallback;
+  const home = label("/", L(lang, "Home", "الرئيسية"));
+  const crumbs = p.crumbs.map((c) => ({ href: c.href, label: c.href ? label(c.href, c.label) : e.breadcrumb }));
+  const schema = [
+    breadcrumbSchema(lang, crumbs, path, home),
+    ...(mainSchema(e, p.steps) ?? p.schema?.(view) ?? []),
+    ...(e.faqSchema ? [faqSchema(lang, view.faq)] : []),
+  ];
   return (
     <Frame lang={lang} path={path}>
-      {[breadcrumbSchema(lang, p.crumbs, path), ...(p.schema ?? [])].map((s, n) => (
+      {schema.map((s, n) => (
         <JsonLd data={s} key={n} />
       ))}
-      <Crumbs items={p.crumbs} lang={lang} />
-      {p.body}
+      <Crumbs home={home} items={crumbs} lang={lang} />
+      {p.body(view)}
     </Frame>
   );
 }

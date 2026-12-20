@@ -2,6 +2,7 @@
 import { SITE_URL } from "./seo";
 import { homePath, type Lang } from "./localize";
 import type { QA } from "./site/content-types";
+import type { Effective, FaqItem } from "./pages/types";
 
 const ORG_ID = `${SITE_URL}/#organization`;
 
@@ -80,11 +81,45 @@ export function organizationSchema(lang: Lang) {
   };
 }
 
+/** Code questions in one language, as the editable pages store them. */
+export const faqIn = (lang: Lang, items: QA[]): FaqItem[] => items.map((f) => ({ q: f.q[lang], a: f.a[lang] }));
+
+/** Questions typed in /admin/pages (one language), in the shape the page components take. */
+export const toQA = (items: FaqItem[]): QA[] => items.map(({ q, a }) => ({ q: { ar: q, en: q }, a: { ar: a, en: a } }));
+
 export const faqSchema = (lang: Lang, items: QA[]) => ({
   "@context": "https://schema.org",
   "@type": "FAQPage",
   mainEntity: items.map((f) => ({ "@type": "Question", name: f.q[lang], acceptedAnswer: { "@type": "Answer", text: f.a[lang] } })),
 });
+
+type Step = { t: Record<Lang, string>; d: Record<Lang, string> };
+
+/**
+ * The main schema for a type chosen in /admin/pages, built from the values the page shows. null = keep what the
+ * code outputs: nothing was chosen, or HowTo on a page without steps. "none" = no main schema.
+ */
+export function mainSchema(e: Effective, steps?: Step[]): object[] | null {
+  const { lang, schemaType: type, h1: name, description } = e;
+  if (!type || (type === "HowTo" && !steps)) return null;
+  if (type === "none") return [];
+  const url = e.canonical.startsWith("/") ? `${SITE_URL}${e.canonical}` : e.canonical;
+  const org = { "@id": ORG_ID };
+  const article = type === "Article" || type === "BlogPosting";
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": type,
+    ...(article ? { headline: name } : { name }),
+    description,
+    url,
+    inLanguage: lang,
+    ...(type === "Service" ? { provider: org } : {}),
+    ...(article ? { mainEntityOfPage: url, author: org, publisher: org } : {}),
+    ...(type === "HowTo" ? { step: steps!.map((s, n) => ({ "@type": "HowToStep", position: n + 1, name: s.t[lang], text: s.d[lang] })) } : {}),
+    ...(/Page$/.test(type) ? { publisher: org } : {}),
+  };
+  return [schema];
+}
 
 export function JsonLd({ data }: { data: unknown }) {
   return (

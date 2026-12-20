@@ -47,21 +47,26 @@ export function pageMetadata(opts: {
   paths: Record<Lang, string>;
   ogImage?: string;
   keywords?: string[];
+  /** Default: this page's own path. */
+  canonical?: string;
+  noindex?: boolean;
+  /** hreflang links: the pair in `paths` when left out, none when null. */
+  languages?: Record<string, string> | null;
 }): Metadata {
   const { lang, title, description, paths } = opts;
+  const canonical = opts.canonical ?? paths[lang];
+  const languages = opts.languages === undefined ? { ar: paths.ar, en: paths.en, "x-default": paths.ar } : opts.languages;
   const image = opts.ogImage || OG_DEFAULT;
   return {
     metadataBase: new URL(SITE_URL),
     title,
     description,
     keywords: opts.keywords?.length ? opts.keywords : undefined,
-    alternates: {
-      canonical: paths[lang],
-      languages: { ar: paths.ar, en: paths.en, "x-default": paths.ar },
-    },
+    alternates: { canonical, languages: languages ?? undefined },
+    ...(opts.noindex ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
-      url: paths[lang],
+      url: canonical,
       siteName: "OGP — Online Growth Partner",
       title,
       description,
@@ -74,7 +79,7 @@ export function pageMetadata(opts: {
   };
 }
 
-export function buildMetadata(s: Settings, lang: Lang): Metadata {
+export function buildMetadata(s: Settings, lang: Lang, page?: Pick<Parameters<typeof pageMetadata>[0], "canonical" | "noindex" | "languages">): Metadata {
   const v = seoValues(s);
   const keywords = v.keywords[lang]
     .split(/[,،\n]/)
@@ -87,6 +92,7 @@ export function buildMetadata(s: Settings, lang: Lang): Metadata {
     paths: { ar: homePath("ar"), en: homePath("en") },
     ogImage: v.ogImage,
     keywords,
+    ...page,
   });
 }
 
@@ -100,6 +106,3 @@ export const PRIVACY_META: Record<Lang, { title: string; description: string }> 
     description: "How Online Growth Partner (OGP) collects, uses and protects the personal data sent through its website form, your rights, and how to contact us about them.",
   },
 };
-
-export const privacyMetadata = (lang: Lang) =>
-  pageMetadata({ lang, ...PRIVACY_META[lang], paths: { ar: privacyPath("ar"), en: privacyPath("en") } });

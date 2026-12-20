@@ -21,11 +21,17 @@ npm run build && npm start
 - `public/img/` — client logos and photos; `public/icons/`, `public/favicon.ico` — site icons
 - `public/llms.txt` — company summary for AI assistants
 
-When you edit a page or the privacy text, bump the dates in `app/sitemap.ts`.
+When you edit a page or the privacy text, bump the dates in `lib/pages/updated.ts` (the sitemap lastmod).
 
 ## Check
 `npm run build && node --test test/*.test.mjs` starts the build without a database and checks every public URL against
-`test/baseline.json` (titles, descriptions, canonical, hreflang, JSON-LD, form fields), the homepage sections, links and ids.
+`test/baseline.json` (titles, descriptions, canonical, hreflang, JSON-LD, form fields, hashes of the visible text and of the
+links), the homepage sections, links and ids, and the page rules in `lib/pages/rules.ts`.
+
+`test/e2e/admin.e2e.mjs` drives `/admin/pages` and `/admin/redirects` in headless Chromium against a local PGlite database
+(Omar's acceptance list: meta title, URL change with 301, noindex and sitemap, FAQ with schema, English edit leaving the
+Arabic page alone, conflicts, restore). After `npm run build`:
+`PLAYWRIGHT_CORE=<playwright-core dir> CHROMIUM=<chrome-headless-shell> node --test test/e2e/admin.e2e.mjs`.
 
 ## Deploy (Vercel)
 Import this repository in Vercel (Add New → Project). No settings needed — Next.js is detected automatically.
@@ -45,8 +51,15 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | `LEAD_TO_EMAIL` | Recipient, default `info@ogpdigital.com`. |
 | `LEAD_FROM_EMAIL` | Sender, e.g. `OGP Website <noreply@ogpdigital.com>` once the domain is verified in Resend. |
 
-Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/seo` (SEO tags and page headings).
-SEO tags and headings are stored in the database; an empty field means the default text from the code.
+Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
+description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, version history),
+`/admin/redirects` (301s), `/admin/seo` (homepage tags and headings).
+Everything is stored in the database as overrides: a value equal to the text in the code is not stored, so the code stays
+the default. A page keeps its key (its original path) when its URL changes: `proxy.ts` serves the new URL from that route
+and answers the old one with a 301 (redirect list cached for about a minute). Saving refreshes every page and the sitemap.
+
+Tables: `lib/pages/schema.ts` (the same SQL is in `db/migrations/`). They are created with `create table if not exists`
+on first use, so a deploy needs no manual step.
 
 Campaign links: `?utm_source=...&utm_medium=...&utm_campaign=...`. For Google Ads add
 `&campaignid={campaignid}&adgroupid={adgroupid}&keyword={keyword}` to the tracking template.

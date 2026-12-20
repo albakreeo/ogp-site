@@ -1,6 +1,7 @@
 // Server-only Postgres access. The database is Neon from the Vercel Marketplace
 // (free tier): connecting it to the project injects DATABASE_URL automatically.
 import { Pool } from "pg";
+import { PAGES_SCHEMA } from "./pages/schema";
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
@@ -63,10 +64,10 @@ function getPool(): Pool {
   return pool;
 }
 
-/** Returns the pool once the table exists (created on first use, idempotent). */
+/** Returns the pool once the tables exist (created on first use, idempotent). */
 export async function db(): Promise<Pool> {
   const p = getPool();
-  ready ??= p.query(SCHEMA).then(() => undefined).catch((err) => {
+  ready ??= p.query(SCHEMA + PAGES_SCHEMA).then(() => undefined).catch((err) => {
     ready = undefined;
     throw err;
   });

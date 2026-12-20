@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { plexArabic } from "@/lib/fonts";
 import "./admin.css";
 
 export const metadata: Metadata = {
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="adm" dir="ltr" lang="en">
+    <div className={`adm ${plexArabic.variable}`} dir="ltr" lang="en">
       <header className="adm-top">
         <div className="adm-wrap adm-bar">
           <a href="/admin" className="adm-brand">
@@ -17,6 +18,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <nav aria-label="Admin" className="adm-nav">
             <a href="/admin">Dashboard</a>
             <a href="/admin/leads">Leads</a>
+            <a href="/admin/pages">Pages</a>
+            <a href="/admin/redirects">Redirects</a>
             <a href="/admin/seo">SEO &amp; content</a>
             <a href="/admin/leads/export">Export CSV</a>
             <a href="/" target="_blank" rel="noopener">View site</a>

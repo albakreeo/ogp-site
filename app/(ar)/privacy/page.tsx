@@ -1,7 +1,8 @@
-import { PrivacyPage } from "@/lib/privacy-content";
-import { privacyMetadata } from "@/lib/seo";
+import { PrivacyPage, privacyMetadata } from "@/lib/privacy-content";
+import "@/app/site.css";
 
-export const metadata = privacyMetadata("ar");
+export const revalidate = 86400;
+export const generateMetadata = () => privacyMetadata("ar");
 
 export default function Page() {
   return <PrivacyPage lang="ar" />;
