@@ -238,6 +238,7 @@ test("values equal to the code default are not stored", () => {
     breadcrumb: null,
     faq: null,
     ...NO_OG,
+    content: null,
   });
   const s = toStored(input({ metaTitle: " New title ", path: "Services/Search/", h1: "", canonical: "https://www.ogpdigital.com/services/search", faq: [], focusKeyword: " seo riyadh " }), d);
   assert.equal(s.metaTitle, "New title");
@@ -397,4 +398,30 @@ test("the share image when a page has none: the post cover, the author photo, th
   assert.deepEqual(shareFor(e, site()), { title: "Share", description: undefined, image: { url: cover, alt: "غلاف" } });
   const own = effective(defaults({ key: "/blog/roas", type: "article" }), data([row({ key: "/blog/roas", ogImage: IMG, ogImageAlt: "Own" })]));
   assert.deepEqual(shareFor(own, site()).image, { url: IMG, alt: "Own" }, "the page's own image wins over the cover");
+});
+
+const FIELDS = [
+  { id: "deliver.title", kind: "text", def: "What exactly we do", long: false },
+  { id: "deliver.items", kind: "list", withText: true, def: [{ t: "Audit", d: "We check the account." }] },
+];
+
+test("page content: only edited fields are stored, checked against the page's fields, and shown in effect", () => {
+  const d = defaults({ fields: FIELDS });
+  const same = { "deliver.title": "What exactly we do", "deliver.items": [{ t: "Audit", d: "We check the account." }] };
+  assert.equal(toStored(input({ content: same }), d).content, null, "the code text is not stored");
+  assert.equal(toStored(input(), d).content, null, "no content posted: all defaults");
+  const s = toStored(input({ content: { ...same, "deliver.title": " What we do ", "gone.title": "x" } }), d);
+  assert.deepEqual(s.content, { "deliver.title": "What we do" });
+  assert.equal(toStored(input({ content: { "deliver.title": "Edited" } }), defaults()).content, null, "a page without fields stores none");
+  const errors = validateInput(input({ content: { "deliver.items": [{ t: "", d: "text" }] } }), d);
+  assert.match(errors.content, /card 1 needs a title/);
+  assert.deepEqual(validateInput(input({ content: same }), d), {});
+  assert.deepEqual(effective(d, data([row({ content: { "deliver.title": "What we do" } })])).content, { "deliver.title": "What we do" });
+  assert.deepEqual(effective(d, data()).content, {}, "nothing stored: every field the default");
+});
+
+test("restoring a version saved before page content existed puts every field back to the code default", () => {
+  const old = { path: null, metaTitle: "Old", metaDescription: null, h1: null, focusKeyword: null, noindex: false, canonical: null, inSitemap: true, breadcrumb: null, faq: null };
+  assert.equal(restoredValues(old).content, null);
+  assert.deepEqual(restoredValues({ ...old, content: { "deliver.title": "Edited" } }).content, { "deliver.title": "Edited" });
 });

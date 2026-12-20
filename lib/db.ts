@@ -1,7 +1,7 @@
 // Server-only Postgres access. The database is Neon from the Vercel Marketplace
 // (free tier): connecting it to the project injects DATABASE_URL automatically.
 import { Pool } from "pg";
-import { PAGES_OG_SCHEMA, PAGES_SCHEMA } from "./pages/schema";
+import { PAGES_CONTENT_SCHEMA, PAGES_OG_SCHEMA, PAGES_SCHEMA } from "./pages/schema";
 import { BLOG_SCHEMA } from "./blog/schema";
 import { VISITS_SCHEMA } from "./visits-schema";
 
@@ -79,7 +79,7 @@ async function createTables(p: Pool): Promise<void> {
   try {
     await c.query("begin");
     await c.query("select pg_advisory_xact_lock($1)", [SCHEMA_LOCK]);
-    await c.query(SCHEMA + PAGES_SCHEMA + PAGES_OG_SCHEMA + BLOG_SCHEMA + VISITS_SCHEMA);
+    await c.query(SCHEMA + PAGES_SCHEMA + PAGES_OG_SCHEMA + PAGES_CONTENT_SCHEMA + BLOG_SCHEMA + VISITS_SCHEMA);
     await c.query("commit");
   } catch (err) {
     await c.query("rollback").catch(() => undefined);

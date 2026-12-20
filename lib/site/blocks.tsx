@@ -3,11 +3,11 @@
 import { CASES, INDUSTRY_ICON, findIndustry, type Case, type Industry, type Service, type T } from "./data";
 import { SERVICE_EXTRA } from "./content/extras";
 import { TOOLS } from "./content/tools";
-import type { QA, Section } from "./content-types";
+import type { QA, Section, Shown, ShownSection } from "./content-types";
 import type { Lang } from "../localize";
 import type { IconName } from "./sprite";
 import { Art, type ArtName } from "./art";
-import { blobImg } from "../blog/render";
+import { PostBody, blobImg } from "../blog/render";
 import { CTA, Chip, Icon, L, LeadForm, Point, TEL, TEL_SHOWN, WhatsAppButton, to } from "./ui";
 
 export type BandKind = "dot" | "tint" | "navy";
@@ -317,7 +317,7 @@ export function Table({ lang, head, rows }: { lang: Lang; head: T[]; rows: (T | 
 
 /* ---------- long-form text ---------- */
 
-const headingId = (t: T) => `t-${t.en.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)}`;
+export const headingId = (t: T) => `t-${t.en.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)}`;
 
 export function Text({ lang, x }: { lang: Lang; x: Pick<Section, "p" | "list"> }) {
   return (
@@ -330,14 +330,28 @@ export function Text({ lang, x }: { lang: Lang; x: Pick<Section, "p" | "list"> }
   );
 }
 
+/**
+ * The text of a text card: the code's paragraphs and points, or the text edited in /admin/pages (in a .rt box that
+ * takes no space of its own: its paragraphs sit in the card's grid like the code's, and it styles lists and pictures).
+ */
+export function Body({ lang, x }: { lang: Lang; x: Shown<Pick<Section, "p" | "list">> }) {
+  return x.doc ? (
+    <div className="rt">
+      <PostBody doc={x.doc} lang={lang} toc={false} />
+    </div>
+  ) : (
+    <Text lang={lang} x={x} />
+  );
+}
+
 /** Text sections as cards, two in a row. */
-export function ProseCards({ lang, sections }: { lang: Lang; sections: Section[] }) {
+export function ProseCards({ lang, sections }: { lang: Lang; sections: ShownSection[] }) {
   return (
     <div className={sections.length > 1 ? "grid g2 fill" : "narrow"}>
       {sections.map((x) => (
-        <section aria-labelledby={headingId(x.h)} className="card prose rv" key={x.h.en}>
-          <h2 id={headingId(x.h)}>{x.h[lang]}</h2>
-          <Text lang={lang} x={x} />
+        <section aria-labelledby={x.id ?? headingId(x.h)} className="card prose rv" key={x.id ?? x.h.en}>
+          <h2 id={x.id ?? headingId(x.h)}>{x.h[lang]}</h2>
+          <Body lang={lang} x={x} />
         </section>
       ))}
     </div>

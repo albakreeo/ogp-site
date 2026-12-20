@@ -1,3 +1,4 @@
+import { currentValue, type ContentField, type ContentValue } from "@/lib/pages/content";
 import { fallbackShareImage } from "@/lib/pages/share";
 import type { Effective, FaqItem, PageDefaults, SiteData, TranslationInput } from "@/lib/pages/types";
 import type { ShareContext } from "./share-fields";
@@ -23,6 +24,8 @@ export type FormValues = {
   ogImageAlt: string;
   ogImageWidth: string;
   ogImageHeight: string;
+  /** Page content: what every field of the page shows now (edited, else the code default), by field id. */
+  content: Record<string, ContentValue>;
   /** Public URL of the page. */
   url: string;
 };
@@ -31,13 +34,16 @@ export type SaveState = {
   status: "idle" | "saved" | "error" | "conflict";
   message?: string;
   errors?: Partial<Record<keyof TranslationInput, string>>;
+  /** Page content errors by field id (the editor opens those sections). */
+  contentErrors?: Record<string, string>;
   redirect?: { from: string; to: string } | null;
   /** Values after the last successful save; kept through later errors so the form does not fall back. */
   saved?: FormValues;
   warnings?: string[];
 };
 
-export const formValues = (e: Effective): FormValues => ({
+/** `fields`: the page's content fields (PageDefaults.fields). */
+export const formValues = (e: Effective, fields: ContentField[] = []): FormValues => ({
   version: e.version,
   path: e.path,
   metaTitle: e.title,
@@ -55,6 +61,7 @@ export const formValues = (e: Effective): FormValues => ({
   ogImageAlt: e.ogImageAlt ?? "",
   ogImageWidth: e.ogImageWidth ? String(e.ogImageWidth) : "",
   ogImageHeight: e.ogImageHeight ? String(e.ogImageHeight) : "",
+  content: Object.fromEntries(fields.map((f) => [f.id, currentValue(f, e.content)])),
   url: e.url,
 });
 

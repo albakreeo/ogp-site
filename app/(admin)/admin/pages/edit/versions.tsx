@@ -12,6 +12,12 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
+/** "default page content" or "3 content fields edited". */
+const edited = (v: Version) => {
+  const n = Object.keys(v.values.content ?? {}).length;
+  return n ? `${n} content ${n === 1 ? "field" : "fields"} edited` : "default page content";
+};
+
 /** The state before each of the last saves of one language. */
 export function Versions({ versions, defaults }: { versions: Version[]; defaults: PageDefaults }) {
   const { key, lang } = defaults;
@@ -34,6 +40,7 @@ export function Versions({ versions, defaults }: { versions: Version[]; defaults
                     {v.values.noindex ? " · noindex" : ""}
                     {" · "}
                     {v.values.faq === null ? "default questions" : `${v.values.faq.length} ${v.values.faq.length === 1 ? "question" : "questions"}`}
+                    {defaults.fields?.length ? ` · ${edited(v)}` : ""}
                   </p>
                 </div>
                 <form action={restoreVersionAction}>

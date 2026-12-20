@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { Lang } from "@/lib/blog/types";
 import { savePostAction, type PostState } from "../actions";
-import { BodyEditor } from "../body-editor";
+import { BodyEditor, type PageLink } from "../body-editor";
 import { ImageField } from "../image-field";
 
 type Option = { value: string; label: string };
@@ -34,6 +34,7 @@ export function PostForm({
   authors,
   services,
   posts,
+  pages,
   uploadOn,
   startLang,
   lastSaved,
@@ -45,6 +46,8 @@ export function PostForm({
   services: Option[];
   /** The other posts, for "related posts". */
   posts: Option[];
+  /** The pages of the site by language, for the link panel of the body editor. */
+  pages: Record<Lang, PageLink[]>;
   uploadOn: boolean;
   startLang: Lang;
   /** Riyadh date of the last save (YYYY-MM-DD): the updated date while none is set by hand. */
@@ -157,7 +160,7 @@ export function PostForm({
             />
             <span id={`f-summary_${l}-hint`} className="muted small">Shown in a box at the top of the article, above the table of contents. Leave it empty for no box.</span>
           </div>
-          <BodyEditor lang={l} name={`body_${l}`} initial={initial.t[l].body} uploadOn={uploadOn} invalid={field === `body_${l}`} />
+          <BodyEditor lang={l} name={`body_${l}`} initial={initial.t[l].body} uploadOn={uploadOn} pages={pages[l]} invalid={field === `body_${l}`} />
           <div className="fld">
             <label htmlFor={`f-coverAlt_${l}`}>Cover image description (alt text)</label>
             <input id={`f-coverAlt_${l}`} name={`coverAlt_${l}`} defaultValue={initial.t[l].coverAlt} dir={l === "ar" ? "rtl" : "ltr"} lang={l} aria-invalid={bad(`coverAlt_${l}`)} />

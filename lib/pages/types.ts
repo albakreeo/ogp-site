@@ -1,6 +1,7 @@
 // Types shared by the public pages, the sitemap, the proxy and the /admin/pages editor.
 // Type-only module: rules.ts imports it and must stay runnable by `node --test` without a bundler.
 import type { BlogData } from "../blog/types";
+import type { ContentField, PageContent } from "./content";
 
 export type Lang = "ar" | "en";
 
@@ -49,6 +50,8 @@ export type PageDefaults = {
   howTo: boolean;
   /** YYYY-MM-DD the code content last changed: the sitemap lastmod while nothing is edited. */
   updated: string;
+  /** The section texts, card lists and text cards the admin can change, with their defaults (inner pages only). */
+  fields?: ContentField[];
 };
 
 /** A page_translations row with its questions. null = the code default. */
@@ -79,6 +82,8 @@ export type StoredTranslation = {
   /** Pixel size of the share image as read in the browser at upload; null = unknown (left out of the tags). */
   ogImageWidth: number | null;
   ogImageHeight: number | null;
+  /** Edited page content (see lib/pages/content.ts), only the fields that differ from the code; null = all defaults. */
+  content: PageContent | null;
   /** ISO time of the last save, null when never saved. */
   updatedAt: string | null;
   /** Exact updated_at as text, for the "someone saved after you opened it" check; "" when never saved. */
@@ -138,6 +143,8 @@ export type Effective = {
   ogImageAlt: string | null;
   ogImageWidth: number | null;
   ogImageHeight: number | null;
+  /** The edited page content; {} = every field shows the code default. */
+  content: PageContent;
   updatedAt: string | null;
   /** YYYY-MM-DD for the sitemap: the later of the code date and the last save. */
   lastmod: string;
@@ -174,6 +181,8 @@ export type TranslationInput = {
   ogImageAlt: string;
   ogImageWidth: string;
   ogImageHeight: string;
+  /** Page content as posted (JSON of field id -> value); checked against the page's fields. Missing = all defaults. */
+  content?: unknown;
 };
 
 /** What gets written for one language: null = the code default. */

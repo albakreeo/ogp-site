@@ -186,6 +186,13 @@ html[lang="en"] .hact .btn { padding-inline: 14px; min-height: 42px; }
 .prose { gap: 12px; }
 .card.prose h2 { font-size: 21px; }
 .prose p { line-height: 1.9; }
+/* text of a card edited in /admin/pages: H3, numbered lists, links and pictures besides the paragraphs and points */
+.rt { display: contents; }
+.rt h3 { font-size: 18px; }
+.rt ol { display: grid; gap: 6px; padding-inline-start: 24px; list-style: decimal; font-size: 16.5px; line-height: 1.8; }
+.rt a { text-decoration: underline; text-underline-offset: 3px; }
+.rt figure { margin: 0; }
+.rt figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
 
 /* ---------- page openings ---------- */
 .hgrid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }

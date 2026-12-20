@@ -65,3 +65,13 @@ alter table page_translations add column if not exists og_image_alt text;
 alter table page_translations add column if not exists og_image_width integer;
 alter table page_translations add column if not exists og_image_height integer;
 `;
+
+/**
+ * Page content (/admin/pages "Page content"): the section texts, card lists and text cards a page shows in one
+ * language, as JSON of field id -> value (lib/pages/content.ts), only the fields that differ from the code. Added
+ * later, so it is a new nullable column: existing rows keep their values and null means every field is the code
+ * default. Runs after PAGES_OG_SCHEMA; db/migrations/2026-12-23-page-content.sql is the same SQL.
+ */
+export const PAGES_CONTENT_SCHEMA = `
+alter table page_translations add column if not exists content jsonb;
+`;

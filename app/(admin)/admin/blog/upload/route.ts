@@ -25,7 +25,7 @@ function fromOtherSite(req: Request): boolean {
 /**
  * Client upload to Vercel Blob (see @vercel/blob/client `upload`): the admin's browser asks here for a short-lived
  * token for one picture, then sends the file straight to the store, so large photos never pass through this
- * function. The token only allows the picture types and size below, in the blog folders.
+ * function. The token only allows the picture types and size below, in the folders of upload-text.ts.
  * No upload-completed callback: Vercel's call would not carry the admin login, and the URL is saved with the form.
  */
 export async function POST(req: Request) {
