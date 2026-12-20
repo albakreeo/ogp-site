@@ -44,7 +44,7 @@ export async function privacyMetadata(lang: Lang) {
     canonical: e.canonical,
     noindex: e.noindex,
     languages: hreflang(ar, en),
-    share: shareFor(e),
+    share: shareFor(e, data),
   });
 }
 

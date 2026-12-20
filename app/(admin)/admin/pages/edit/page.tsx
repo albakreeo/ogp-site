@@ -10,7 +10,8 @@ import { SITE_URL } from "@/lib/seo";
 import { LANG_LABEL, TYPE_LABEL, editHref } from "../labels";
 import { EditorForm } from "./editor-form";
 import { SchemaCard } from "./schema-card";
-import { formValues } from "./values";
+import { uploadOn } from "../../blog/gate";
+import { formValues, shareContext } from "./values";
 import { Versions } from "./versions";
 
 export const dynamic = "force-dynamic";
@@ -103,6 +104,8 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
         defaultFaq={defaults.faq}
         origin={SITE_URL}
         warnings={warnings}
+        share={shareContext(defaults, data, SITE_URL)}
+        uploadOn={uploadOn()}
       />
 
       <Versions versions={versions} defaults={defaults} />

@@ -22,6 +22,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <a href="/admin/blog">Blog</a>
             <a href="/admin/redirects">Redirects</a>
             <a href="/admin/seo">SEO &amp; content</a>
+            <a href="/admin/files" title="robots.txt, llms.txt &amp; sitemap">SEO files</a>
             <a href="/admin/leads/export">Export CSV</a>
             <a href="/" target="_blank" rel="noopener">View site</a>
           </nav>

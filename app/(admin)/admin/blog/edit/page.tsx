@@ -8,7 +8,7 @@ import { loadSiteData } from "@/lib/pages/store";
 import { SERVICES } from "@/lib/site/data";
 import { SITE_URL } from "@/lib/seo";
 import { EditorForm } from "../../pages/edit/editor-form";
-import { formValues } from "../../pages/edit/values";
+import { formValues, shareContext } from "../../pages/edit/values";
 import { gate, uploadOn } from "../gate";
 import { STATE_LABEL, catName, editPostHref, postTitle, stateText } from "../labels";
 import { PostForm, type PostFormValues } from "./post-form";
@@ -105,7 +105,7 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
         <div className="card">
           <h2 id="seo-h">SEO and URL</h2>
           <p className="muted">
-            Search title and description, the page address (a new address adds a 301 from the old one), indexing and questions are edited like on any other page.
+            Search title and description, social sharing, the page address (a new address adds a 301 from the old one), indexing and questions are edited like on any other page.
           </p>
           <nav aria-label="SEO language" className="tabs">
             {(["ar", "en"] as const).map((l) => (
@@ -125,6 +125,8 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
             defaultFaq={seoNow.d.faq}
             origin={SITE_URL}
             warnings={pageWarnings(seoNow.e, allEffective(data).flatMap((p) => [p.ar, p.en]))}
+            share={shareContext(seoNow.d, data, SITE_URL)}
+            uploadOn={uploadOn()}
           />
         ) : (
           <p className="note warn">The search settings of this post are not available.</p>

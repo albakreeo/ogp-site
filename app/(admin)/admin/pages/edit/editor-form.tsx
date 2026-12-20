@@ -5,6 +5,7 @@ import { HINTS, LIMITS } from "@/lib/pages/rules";
 import type { FaqItem, Lang } from "@/lib/pages/types";
 import { saveTranslationAction } from "../actions";
 import { FaqEditor } from "./faq-editor";
+import { ShareFields, type ShareContext } from "./share-fields";
 import { TextField } from "./text-field";
 import type { FormValues, SaveState } from "./values";
 
@@ -16,6 +17,8 @@ export function EditorForm({
   defaultFaq,
   origin,
   warnings,
+  share,
+  uploadOn,
 }: {
   pageKey: string;
   lang: Lang;
@@ -24,6 +27,10 @@ export function EditorForm({
   /** "https://www.ogpdigital.com", for the canonical placeholder. */
   origin: string;
   warnings: string[];
+  /** For the share preview: domain, fallback image, the code's title and description. */
+  share: ShareContext;
+  /** A Vercel Blob store is connected, so the share image can be uploaded. */
+  uploadOn: boolean;
 }) {
   const [state, run, pending] = useActionState<SaveState, FormData>(saveTranslationAction, { status: "idle" });
   // Held in state: a page refresh must not swap the fields (or the version) under the editor's hands.
@@ -79,6 +86,8 @@ export function EditorForm({
           />
           <TextField name="focusKeyword" label="Focus keyword" defaultValue={values.focusKeyword} rtl={rtl} max={LIMITS.focusKeyword} error={errors.focusKeyword} hint="Internal note, not shown on the site." />
         </fieldset>
+
+        <ShareFields values={values} rtl={rtl} errors={errors} uploadOn={uploadOn} ctx={share} />
 
         <fieldset>
           <legend>Indexing</legend>

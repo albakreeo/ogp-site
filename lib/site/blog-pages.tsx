@@ -222,7 +222,8 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         headline: v.h1,
-        description: v.description,
+        // the lead shown under the title (the meta description is written for search results and is not on the page)
+        description: t.lead || v.description,
         datePublished: published,
         // the "Updated" date when it is later than the publish date
         dateModified: modified,
@@ -354,7 +355,6 @@ function find(key: string, data: SiteData, live: BlogPost[]): Hit | null {
   return author ? { kind: "author", author } : null;
 }
 
-/** Title, description, canonical and hreflang of a blog page (a post's cover or an author's photo is its Open Graph image). Empty for an unknown page. */
 /**
  * The page a blog route request stands for: normally its own path (the proxy rewrites a changed URL to the key).
  * Right after a URL change in /admin/pages the proxy may not know the new address yet (it re-reads its table once
@@ -366,6 +366,7 @@ function routeKey(lang: Lang, path: string, data: SiteData, live: BlogPost[]): s
   return moved ? moved.key : path;
 }
 
+/** Title, description, canonical, hreflang and sharing tags of a blog page. Empty for an unknown page. */
 export async function blogMetadata(lang: Lang, path: string): Promise<Metadata> {
   // an address that cannot be a blog page costs no database read (bots try many)
   if (!parseBlogKey(path)) return {};
@@ -375,14 +376,8 @@ export async function blogMetadata(lang: Lang, path: string): Promise<Metadata> 
   const hit = find(keyPath, data, live);
   if (!hit) return {};
   const pair = { ar: blogDefaults("ar", keyPath, data.blog)!, en: blogDefaults("en", keyPath, data.blog)! };
-  const d = pair[lang];
-  // without a share image of its own, a post shares its cover and an author page the author's photo
-  if (hit.kind === "post") {
-    const { cover, t } = hit.post;
-    return innerMetadataFor(lang, pair, data, { image: cover ? { url: cover, alt: t[lang].coverAlt || d.h1 } : null, article: postDates(hit.post) });
-  }
-  if (hit.kind === "author") return innerMetadataFor(lang, pair, data, { image: hit.author.photo ? { url: hit.author.photo, alt: hit.author.t[lang].name } : null });
-  return innerMetadataFor(lang, pair, data);
+  // a post is og:type article with its dates; without a share image of its own it shares its cover (fallbackShareImage)
+  return innerMetadataFor(lang, pair, data, hit.kind === "post" ? postDates(hit.post) : undefined);
 }
 
 /** The page of a blog key ("/blog", "/blog/category/seo", "/blog/<slug>", "/authors/<slug>"); 404 when it is not shown. */

@@ -15,23 +15,33 @@ npm run build && npm start
 - `app/body.html` — default homepage headings and texts that `/admin/seo` can override, in both languages
 - `app/(ar)`, `app/(en)`, `app/(admin)` — separate root layouts (`<html lang dir>` per language)
 - `lib/shell.tsx` — shared `<html>`: self-hosted fonts (`lib/fonts.ts`), GTM, JSON-LD (`lib/schema.tsx`)
-- `lib/seo.ts` — titles, descriptions, canonical, hreflang, Open Graph per language
+- `lib/seo.ts` — titles, descriptions, canonical, hreflang, Open Graph and Twitter tags per language (`lib/pages/share.ts`
+  picks the share image: the page's own, else the post cover, else the `/admin/seo` image on the homepage, else `/og-default.png`)
 - `app/global-not-found.tsx` — the 404 page; `app/sitemap.ts` — sitemap with lastmod and language alternates
 - `app/site.css` — all public styles; `public/site.js` — mobile menu, growth simulator, form, animations
 - `public/img/` — client logos and photos; `public/icons/`, `public/favicon.ico` — site icons
-- `public/llms.txt` — company summary for AI assistants
+- `app/robots.txt/route.ts`, `app/llms.txt/route.ts` — robots.txt and the company summary for AI assistants, edited in
+  `/admin/files` and stored in `site_settings` (`files.robots`, `files.llms`); the defaults are in `lib/files.ts`
 
 When you edit a page or the privacy text, bump the dates in `lib/pages/updated.ts` (the sitemap lastmod).
 
 ## Check
 `npm run build && node --test test/*.test.mjs` starts the build without a database and checks every public URL against
 `test/baseline.json` (titles, descriptions, canonical, hreflang, JSON-LD, form fields, hashes of the visible text and of the
-links), the homepage sections, links and ids, and the page rules in `lib/pages/rules.ts`.
+links), the homepage sections, links and ids, and the page rules in `lib/pages/rules.ts`. `test/share.test.mjs` checks the
+Open Graph and Twitter tags of every page, `test/files.test.mjs` robots.txt and llms.txt, and `test/jsonld.test.mjs` the
+JSON-LD of every article against what the article shows (`test/jsonld-check.mjs`: headline = H1, description = the lead,
+category, dates, byline, cover, breadcrumbs, FAQ).
 
 `test/e2e/admin.e2e.mjs` drives `/admin/pages` and `/admin/redirects` in headless Chromium against a local PGlite database
 (Omar's acceptance list: meta title, URL change with 301, noindex and sitemap, FAQ with schema, English edit leaving the
-Arabic page alone, conflicts, restore). After `npm run build`:
-`PLAYWRIGHT_CORE=<playwright-core dir> CHROMIUM=<chrome-headless-shell> node --test test/e2e/admin.e2e.mjs`.
+Arabic page alone, conflicts, restore, sharing fields, robots.txt, llms.txt and sitemap rules). After `npm run build`:
+`PLAYWRIGHT_CORE=<playwright-core dir> CHROMIUM=<chrome-headless-shell> node --test test/e2e/admin.e2e.mjs`
+(and `test/e2e/blog.e2e.mjs` for `/admin/blog`, with the same variables).
+
+Rich Results Test (https://search.google.com/test/rich-results) after a deploy that touches structured data: `/`, `/en`,
+`/faq`, `/en/faq`, `/services/seo`, `/en/services/seo`, `/blog`, `/en/blog`, `/blog/roas-vs-roi`, `/en/blog/roas-vs-roi`,
+`/blog/track-whatsapp-and-call-conversions`.
 `test/e2e/leads.e2e.mjs` (fetch only, no browser) checks the optional email field (stored, listed, searched, exported) and
 the visit counter on the same stack: `node --test test/e2e/leads.e2e.mjs`.
 
@@ -58,8 +68,9 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store (public access) is connected from the Storage tab. Turns on image upload in `/admin/blog`; without it the editor says upload is off and everything else works. |
 
 Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
-description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, version history),
-`/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/blog` (posts with drafts and scheduled
+description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, social sharing,
+version history), `/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/files` (robots.txt,
+llms.txt and which page types sitemap.xml leaves out), `/admin/blog` (posts with drafts and scheduled
 publishing, the Tiptap text editor with simple tables, key takeaways and an editable "Updated" date, covers and pictures
 uploaded to Vercel Blob with required alt text, authors and their pages at `/authors/<slug>`, categories).
 
@@ -79,6 +90,17 @@ address can keep answering for up to a minute after its page moves. Redirect sou
 addresses ending in `.html`, `.htm`, `.php`, `.asp` or `.aspx`; other paths with a dot are files and never reach the proxy.
 `lib/pages/keys.ts` lists every page key for the proxy; the build stops when it no longer matches the pages in the code.
 Saving refreshes every page and the sitemap.
+
+Social sharing (in `/admin/pages` and the post editor's SEO panel): share title, description and image with required alt
+text, per language. Empty fields use the meta title and description; no image uses the post cover, else (homepage) the
+share image of `/admin/seo`, else `/og-default.png` (1200 × 630). Images go to the Blob store's `og/` folder and their size is
+read in the browser. Posts get `og:type` article with `article:published_time` and `modified_time`, the dates the article shows.
+
+`/admin/files`: robots.txt is checked before saving (known directives only, rules after a User-agent line, at most
+10,000 characters), the site's Sitemap line is added back when removed, and "Disallow: /" for every robot needs a ticked
+confirmation. llms.txt must start with a "# " title, has no HTML and at most 30,000 characters. "Reset to default" goes back
+to the text in the code. Saving serves the new text at once. Sitemap rules leave whole page types out of sitemap.xml
+(`sitemap.exclude_types`); the pages stay indexable, and `/admin/pages` shows them as not in the sitemap.
 
 With `DATABASE_URL` set, the build reads the overrides and fails if the database cannot be reached (Vercel then keeps the
 previous deployment live; redeploy once the database answers). This is on purpose: a build with the code defaults would

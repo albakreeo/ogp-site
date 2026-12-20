@@ -1,4 +1,6 @@
-import type { Effective, FaqItem, TranslationInput } from "@/lib/pages/types";
+import { fallbackShareImage } from "@/lib/pages/share";
+import type { Effective, FaqItem, PageDefaults, SiteData, TranslationInput } from "@/lib/pages/types";
+import type { ShareContext } from "./share-fields";
 
 /** What the language form is filled with: the values in effect, and the version they were read at. */
 export type FormValues = {
@@ -54,4 +56,12 @@ export const formValues = (e: Effective): FormValues => ({
   ogImageWidth: e.ogImageWidth ? String(e.ogImageWidth) : "",
   ogImageHeight: e.ogImageHeight ? String(e.ogImageHeight) : "",
   url: e.url,
+});
+
+/** What the share preview of one language needs (see ShareFields). `origin` is the site's address. */
+export const shareContext = (d: PageDefaults, data: SiteData, origin: string): ShareContext => ({
+  domain: new URL(origin).host.replace(/^www\./, ""),
+  fallback: fallbackShareImage(d.key, d.lang, data),
+  defaultTitle: d.title,
+  defaultDescription: d.description,
 });

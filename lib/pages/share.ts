@@ -1,7 +1,7 @@
 // The picture a page shows when it is shared (og:image, twitter:image): the one set for the page in /admin/pages,
 // else the caller's fallbacks in order (a post's cover, the homepage's share image from /admin/seo), else the
 // default card. Pure: the metadata, the editor's share preview and `node --test` use it.
-import type { Effective, Lang } from "./types";
+import type { Effective, Lang, SiteData } from "./types";
 
 export type ShareImage = { url: string; alt: string; width?: number; height?: number };
 
@@ -27,7 +27,24 @@ export function shareImage(own: ShareImage | null, fallbacks: (ShareImage | null
   return own ?? fallbacks.find((f): f is ShareImage => Boolean(f?.url)) ?? defaultShareImage(lang);
 }
 
-/** What a page shares: its own title, text and image where set (null = the page title, the meta description, the fallbacks). */
-export function shareFor(e: Effective, fallbacks: (ShareImage | null | undefined)[] = []): { title?: string; description?: string; image: ShareImage } {
-  return { title: e.ogTitle ?? undefined, description: e.ogDescription ?? undefined, image: shareImage(ownShareImage(e), fallbacks, e.lang) };
+/** Where a page's share image comes from when none is set for it. */
+export type ShareSource = "cover" | "photo" | "site" | "default";
+
+/**
+ * The share image a page uses when none is set for it: a post's cover (with its alt text), an author's photo, the
+ * homepage's share image from /admin/seo (no alt text field there: the default card's), else the default card.
+ */
+export function fallbackShareImage(key: string, lang: Lang, data: Pick<SiteData, "blog" | "settings">): { image: ShareImage; source: ShareSource } {
+  const post = key.startsWith("/blog/") ? data.blog.posts.find((p) => `/blog/${p.slug}` === key) : undefined;
+  if (post?.cover) return { image: { url: post.cover, alt: post.t[lang].coverAlt || post.t[lang].title || post.slug }, source: "cover" };
+  const author = key.startsWith("/authors/") ? data.blog.authors.find((a) => `/authors/${a.slug}` === key) : undefined;
+  if (author?.photo) return { image: { url: author.photo, alt: author.t[lang].name || author.slug }, source: "photo" };
+  const site = key === "/" ? (data.settings["seo.og_image"] ?? "").trim() : "";
+  if (site) return { image: { url: site, alt: DEFAULT_SHARE_ALT[lang] }, source: "site" };
+  return { image: defaultShareImage(lang), source: "default" };
+}
+
+/** What a page shares: its own title, text and image where set, else the page title, the meta description and the fallback image. */
+export function shareFor(e: Effective, data: Pick<SiteData, "blog" | "settings">): { title?: string; description?: string; image: ShareImage } {
+  return { title: e.ogTitle ?? undefined, description: e.ogDescription ?? undefined, image: ownShareImage(e) ?? fallbackShareImage(e.key, e.lang, data).image };
 }
