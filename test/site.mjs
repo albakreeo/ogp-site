@@ -36,6 +36,22 @@ const attr = (tag, name) => {
   return m ? decode(m[1] ?? "") : undefined;
 };
 const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, "gi")) ?? [];
+const sha = (s) => createHash("sha1").update(s).digest("hex").slice(0, 12);
+
+/** The words a visitor reads, without scripts, styles, tags or the footer year (it changes every January). */
+export const visibleText = (html) =>
+  decode(
+    html
+      .replace(/<span class="yr">\d{4}<\/span>/g, "")
+      .replace(/<script\b.*?<\/script>/gs, " ")
+      .replace(/<style\b.*?<\/style>/gs, " ")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Every link target in document order, so a broken or moved internal link changes the snapshot. */
+export const linkTargets = (html) => [...html.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map((m) => decode(m[1]));
 
 /** What search engines, GTM and the lead API depend on. */
 export function readPage(html) {
@@ -55,6 +71,9 @@ export function readPage(html) {
     hreflang: Object.fromEntries(links.filter((t) => attr(t, "hrefLang")).map((t) => [attr(t, "hrefLang"), attr(t, "href")])),
     jsonLd: jsonLd.map((d) => `${d["@type"] ?? "graph"} ${createHash("sha1").update(JSON.stringify(d)).digest("hex").slice(0, 10)}`),
     h1: tags(html, "h1").length,
+    ...(meta("robots") ? { robots: meta("robots") } : {}),
+    text: `${sha(visibleText(html))} ${visibleText(html).length}`,
+    links: `${sha(linkTargets(html).join("\n"))} ${linkTargets(html).length}`,
     formFields: tags(form, "(?:input|select)").map((t) => `${attr(t, "name")}${attr(t, "required") === undefined ? "" : " required"}`),
     gtm: html.includes("GTM-W8QSFDCZ"),
   };
