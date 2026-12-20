@@ -4,11 +4,19 @@ import { revalidatePath } from "next/cache";
 import { homeDefaults } from "../home";
 import { privacyDefaults } from "../privacy-content";
 import { INNER_PATHS, innerDefaults } from "../site/pages";
+import { PAGE_KEY_LIST } from "./keys";
 import { effective, publicPath } from "./rules";
 import type { Effective, Lang, PageDefaults, PageType, SiteData } from "./types";
 
 /** Page keys in sitemap order: the homepage, the inner pages, the privacy policy. */
 export const PAGE_KEYS: string[] = ["/", ...INNER_PATHS, "/privacy"];
+
+// The proxy knows the pages from the short list in keys.ts; stop the build when it no longer matches the code.
+const missing = PAGE_KEYS.filter((k) => !PAGE_KEY_LIST.includes(k));
+const extra = PAGE_KEY_LIST.filter((k) => !PAGE_KEYS.includes(k));
+if (missing.length || extra.length) {
+  throw new Error(`lib/pages/keys.ts is out of date. Add: ${missing.join(", ") || "-"}. Remove: ${extra.join(", ") || "-"}.`);
+}
 
 export function pageDefaults(lang: Lang, key: string): PageDefaults | null {
   if (key === "/") return homeDefaults(lang);

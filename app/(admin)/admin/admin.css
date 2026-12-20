@@ -114,6 +114,11 @@ body:has(.adm) { margin:0; }
   .adm-nav { width:100%; overflow-x:auto; scrollbar-width:none; }
   .adm-nav a:first-child { padding-left:0; }
 }
+/* phones: seven items no longer fit one scrolling row without hiding some, so the menu wraps */
+@media (max-width:700px){
+  .adm-nav { flex-wrap:wrap; overflow-x:visible; column-gap:2px; row-gap:0; margin-left:-10px; }
+  .adm-nav a:first-child { padding-left:10px; }
+}
 
 /* --- shared by Pages and Redirects --- */
 .adm input, .adm select, .adm textarea { min-width:0; }

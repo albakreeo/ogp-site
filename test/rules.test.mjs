@@ -1,12 +1,16 @@
 // The page rules behind /admin/pages, the proxy and the sitemap: URL paths, redirects, defaults and hreflang.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
+import { PAGE_KEY_LIST } from "../lib/pages/keys.ts";
 import {
+  LEGACY_EXTENSIONS,
   cleanFaq,
   compileRoutes,
   decideRoute,
   effective,
   hreflang,
+  isKeyUrl,
   liveRoutes,
   normalizePath,
   pageWarnings,
@@ -250,4 +254,34 @@ test("warnings for a shared meta title or focus keyword", () => {
   assert.match(w.join("\n"), /meta title.*\/blog/);
   assert.match(w.join("\n"), /focus keyword.*\/blog/);
   assert.deepEqual(pageWarnings(c, [a, b, c]), []);
+});
+
+test("Arabic and percent-encoded addresses match the same redirect", () => {
+  const live = new Set(["/services", "/about"]);
+  const plan = planRedirect("/%D8%AE%D8%AF%D9%85%D8%A7%D8%AA%D9%86%D8%A7/", "/about", [], live);
+  assert.equal(plan.from, "/خدماتنا", "stored as people read it");
+  const c = compileRoutes({ live: { ar: {}, en: {} }, redirects: { [plan.from]: plan.to } });
+  // the proxy sees the encoded form
+  assert.deepEqual(decideRoute(new URL("https://x/خدماتنا").pathname, c), { kind: "redirect", to: "/about" });
+  assert.deepEqual(decideRoute("/%E0%A4%A", c), { kind: "pass" }, "a broken escape is left as it is");
+});
+
+test("only old-site file endings can be redirected, and the proxy matcher lets them in", () => {
+  const live = new Set(["/services"]);
+  assert.equal(planRedirect("/old-page.html", "/services", [], live).from, "/old-page.html");
+  assert.equal(planRedirect("/index.php", "/services", [], live).from, "/index.php");
+  assert.match(planRedirect("/brochure.pdf", "/services", [], live).error, /\.html/);
+  assert.match(planRedirect("/img/logo.png", "/services", [], live).error, /\.html/);
+  assert.ok(planRedirect("/v1.2/page", "/services", [], live).from, "a dot in a folder name is fine");
+  for (const ext of ["html", "htm", "php", "asp", "aspx", "HTML"]) assert.ok(LEGACY_EXTENSIONS.test(`/a.${ext}`), ext);
+  const matcher = fs.readFileSync(new URL("../proxy.ts", import.meta.url), "utf8").match(/matcher: \[([^\]]*)\]/)[1];
+  assert.ok(matcher.includes("\\\\.(?:html?|php|aspx?))"), "proxy.ts matcher and LEGACY_EXTENSIONS list the same endings");
+});
+
+test("page keys: the proxy's list matches the 49 pages, and their own routes are recognised", () => {
+  const baseline = JSON.parse(fs.readFileSync(new URL("./baseline.json", import.meta.url), "utf8"));
+  const arabic = Object.keys(baseline.pages).filter((p) => p !== "/en" && !p.startsWith("/en/"));
+  assert.deepEqual([...PAGE_KEY_LIST].sort(), arabic.sort());
+  for (const p of ["/", "/en", "/en/", "/services/seo", "/en/services/seo/", "/privacy"]) assert.ok(isKeyUrl(p, PAGE_KEY_LIST), p);
+  for (const p of ["/services/seo-riyadh", "/en/x", "/old-page.html", "/enx"]) assert.ok(!isKeyUrl(p, PAGE_KEY_LIST), p);
 });

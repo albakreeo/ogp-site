@@ -1,7 +1,12 @@
 // Local stack for the admin end-to-end check: PGlite as Postgres and `next start` (after `npm run build`) with a
 // throwaway admin login. Nothing leaves the machine; the database lives in memory and is gone after stop().
+// The server runs on a copy of .next in a temp folder: saves in the test regenerate pages, and Next writes those
+// into the build folder, so running on the real .next would leave test values in it for later checks.
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import { createServer } from "node:net";
+import os from "node:os";
+import path from "node:path";
 import pg from "pg";
 
 export const ADMIN = { username: "admin", password: "e2e-local-only" };
@@ -24,6 +29,16 @@ async function waitFor(check, what) {
   throw new Error(`${what} did not start`);
 }
 
+function buildCopy() {
+  const root = process.cwd();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ogp-e2e-"));
+  fs.cpSync(path.join(root, ".next"), path.join(dir, ".next"), { recursive: true, filter: (src) => !src.startsWith(path.join(root, ".next", "cache")) });
+  for (const f of ["next.config.mjs", "package.json"]) fs.copyFileSync(path.join(root, f), path.join(dir, f));
+  // app/body.html is read at run time from the working directory
+  for (const d of ["node_modules", "public", "app"]) fs.symlinkSync(path.join(root, d), path.join(dir, d));
+  return dir;
+}
+
 export async function startStack() {
   const pgPort = await freePort();
   const port = await freePort();
@@ -38,7 +53,8 @@ export async function startStack() {
     return true;
   }, "PGlite");
   const env = { ...process.env, DATABASE_URL: url, POSTGRES_URL: "", ADMIN_USER: ADMIN.username, ADMIN_PASSWORD: ADMIN.password, RESEND_API_KEY: "", ROUTE_CACHE_MS: "500" };
-  const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { env, stdio: process.env.E2E_LOG ? "inherit" : "ignore" });
+  const dir = buildCopy();
+  const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { cwd: dir, env, stdio: process.env.E2E_LOG ? "inherit" : "ignore" });
   const base = `http://localhost:${port}`;
   await waitFor(async () => (await fetch(`${base}/robots.txt`)).ok, "next start");
   return {
@@ -48,6 +64,10 @@ export async function startStack() {
       app.kill();
       await client.end().catch(() => {});
       db.kill();
+      await new Promise((r) => setTimeout(r, 300));
+      // drop the links first, so removing the copy can never reach the real folders
+      for (const d of ["node_modules", "public", "app"]) fs.unlinkSync(path.join(dir, d));
+      fs.rmSync(dir, { recursive: true, force: true });
     },
   };
 }

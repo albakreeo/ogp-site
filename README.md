@@ -56,7 +56,18 @@ description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcru
 `/admin/redirects` (301s), `/admin/seo` (homepage tags and headings).
 Everything is stored in the database as overrides: a value equal to the text in the code is not stored, so the code stays
 the default. A page keeps its key (its original path) when its URL changes: `proxy.ts` serves the new URL from that route
-and answers the old one with a 301 (redirect list cached for about a minute). Saving refreshes every page and the sitemap.
+and answers the old one with a 301. The proxy keeps the URL and redirect list in memory for a minute, and reads it again at
+once when an address comes in that it does not know (a URL changed moments ago), at most every 5 seconds; so an old page
+address can keep answering for up to a minute after its page moves. Redirect sources can be Arabic paths and old-site
+addresses ending in `.html`, `.htm`, `.php`, `.asp` or `.aspx`; other paths with a dot are files and never reach the proxy.
+`lib/pages/keys.ts` lists every page key for the proxy; the build stops when it no longer matches the pages in the code.
+Saving refreshes every page and the sitemap.
+
+With `DATABASE_URL` set, the build reads the overrides and fails if the database cannot be reached (Vercel then keeps the
+previous deployment live; redeploy once the database answers). This is on purpose: a build with the code defaults would
+publish pages without the SEO team's titles, URLs and noindex settings for up to a day. If the database fails while the
+site runs, each page keeps its last good version. A server instance that starts during a database outage does not know
+the changed URLs until the database answers again: those URLs return 404 and the old addresses show the page meanwhile.
 
 Tables: `lib/pages/schema.ts` (the same SQL is in `db/migrations/`). They are created with `create table if not exists`
 on first use, so a deploy needs no manual step.
