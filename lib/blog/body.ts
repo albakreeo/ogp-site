@@ -62,8 +62,8 @@ const hasText = (inline: TiptapNode[]) => inline.some((n) => n.type === "text" &
 type Ctx = { image: number; errors: string[] };
 
 /**
- * Block content. `inside` is true in lists and quotes: there headings become paragraphs, and images and rules go,
- * so the renderer only ever meets those at the top level.
+ * Block content. `inside` is true in lists and quotes: there headings become paragraphs, rules go and images are
+ * refused, so the renderer only ever meets those at the top level.
  */
 function blocks(nodes: unknown, depth: number, inside: boolean, ctx: Ctx): TiptapNode[] {
   if (!Array.isArray(nodes) || depth > MAX_DEPTH) return [];
@@ -123,8 +123,12 @@ function blocks(nodes: unknown, depth: number, inside: boolean, ctx: Ctx): Tipta
         break;
       case "image": {
         flush();
-        if (inside) break;
         ctx.image += 1;
+        // the site shows pictures between blocks only: refused rather than dropped, so a save never loses one unseen
+        if (inside) {
+          ctx.errors.push(`Image ${ctx.image} is inside a list or a quote: move it to a line of its own between paragraphs.`);
+          break;
+        }
         const a = isObj(n.attrs) ? n.attrs : {};
         const src = typeof a.src === "string" ? a.src : "";
         if (!BLOB_IMAGE.test(src)) {

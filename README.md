@@ -1,6 +1,6 @@
 # OGP — Online Growth Partner (site)
 
-Bilingual (AR/EN) one-page marketing site. Next.js (App Router), no extra dependencies.
+Bilingual (AR/EN) marketing site. Next.js (App Router); Tiptap and @vercel/blob for the blog admin only.
 
 ## Run locally
 ```bash
@@ -50,10 +50,20 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | `RESEND_API_KEY` | Sends the notification email (optional if the database is connected). |
 | `LEAD_TO_EMAIL` | Recipient, default `info@ogpdigital.com`. |
 | `LEAD_FROM_EMAIL` | Sender, e.g. `OGP Website <noreply@ogpdigital.com>` once the domain is verified in Resend. |
+| `BLOB_READ_WRITE_TOKEN` | Set automatically when a Vercel Blob store (public access) is connected from the Storage tab. Turns on image upload in `/admin/blog`; without it the editor says upload is off and everything else works. |
 
 Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
 description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, version history),
-`/admin/redirects` (301s), `/admin/seo` (homepage tags and headings).
+`/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/blog` (posts with drafts and scheduled
+publishing, the Tiptap text editor, covers and pictures uploaded to Vercel Blob with required alt text, authors and their
+pages at `/authors/<slug>`, categories).
+
+The blog lives in the database (`lib/blog/schema.ts`). On first use the articles in `lib/site/content/` are imported once
+with the same URLs, dates and texts (`lib/blog/import.ts`); after that only `/admin/blog` changes them, and without a
+database the site shows the articles from the code. Blog pages refresh every 10 minutes, so a scheduled post goes live
+within about 10 minutes of its time with no cron. Post bodies are Tiptap JSON kept to a whitelist (`lib/blog/body.ts`) on
+save and when shown. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
+admin login) hands out a 10-minute permit for one PNG, JPEG, WebP or AVIF of at most 8 MB in the blog folders.
 Everything is stored in the database as overrides: a value equal to the text in the code is not stored, so the code stays
 the default. A page keeps its key (its original path) when its URL changes: `proxy.ts` serves the new URL from that route
 and answers the old one with a 301. The proxy keeps the URL and redirect list in memory for a minute, and reads it again at
