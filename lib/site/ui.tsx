@@ -263,6 +263,10 @@ export function LeadForm({ lang, title }: { lang: Lang; title?: string }) {
         {L(lang, "Phone or WhatsApp", "الجوال أو واتساب")}
         <input autoComplete="tel" dir="ltr" id="f-phone" name="phone" placeholder="05XXXXXXXX" required type="tel" />
       </label>
+      <label htmlFor="f-email">
+        {L(lang, "Email (optional)", "البريد الإلكتروني (اختياري)")}
+        <input autoComplete="email" dir="ltr" id="f-email" maxLength={200} name="email" placeholder="name@example.com" type="email" />
+      </label>
       <label htmlFor="f-site">
         {L(lang, "Website or store link", "رابط الموقع أو المتجر")}
         <input autoComplete="url" dir="ltr" id="f-site" name="site" placeholder="https://" type="url" />

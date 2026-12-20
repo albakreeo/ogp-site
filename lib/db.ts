@@ -3,6 +3,7 @@
 import { Pool } from "pg";
 import { PAGES_SCHEMA } from "./pages/schema";
 import { BLOG_SCHEMA } from "./blog/schema";
+import { VISITS_SCHEMA } from "./visits-schema";
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
@@ -40,6 +41,7 @@ create table if not exists leads (
   consent_at timestamptz
 );
 alter table leads add column if not exists consent_at timestamptz;
+alter table leads add column if not exists email text;
 create index if not exists leads_created_idx on leads (created_at desc);
 create index if not exists leads_status_idx on leads (status);
 create table if not exists site_settings (
@@ -77,7 +79,7 @@ async function createTables(p: Pool): Promise<void> {
   try {
     await c.query("begin");
     await c.query("select pg_advisory_xact_lock($1)", [SCHEMA_LOCK]);
-    await c.query(SCHEMA + PAGES_SCHEMA + BLOG_SCHEMA);
+    await c.query(SCHEMA + PAGES_SCHEMA + BLOG_SCHEMA + VISITS_SCHEMA);
     await c.query("commit");
   } catch (err) {
     await c.query("rollback").catch(() => undefined);

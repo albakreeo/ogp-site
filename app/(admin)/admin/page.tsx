@@ -1,6 +1,9 @@
 import { headers } from "next/headers";
 import { isAdminAuthorized } from "@/lib/admin-auth";
+import { isNotifyConfigured } from "@/lib/lead-notify";
 import { isDbConfigured, listLeads, LEAD_STATUSES, type LeadWithChannel } from "@/lib/leads-store";
+import { formatRate, riyadhDay, visitStats } from "@/lib/visits";
+import { visitsSummary } from "@/lib/visits-store";
 
 export const dynamic = "force-dynamic";
 
@@ -45,11 +48,14 @@ function Delta({ now, prev }: { now: number; prev: number }) {
   return <i className={pct > 0 ? "up" : "down"}>{pct > 0 ? "+" : ""}{pct}%</i>;
 }
 
-function DailyChart({ counts }: { counts: { day: string; n: number }[] }) {
+const dayLabel = (day: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
+function DailyChart({ counts, label }: { counts: { day: string; n: number }[]; label: string }) {
   const max = Math.max(1, ...counts.map((c) => c.n));
   const W = 600, H = 150, pad = 18, bw = (W - pad) / counts.length;
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Leads per day, last 30 days" preserveAspectRatio="none">
+    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
       {counts.map((c, i) => {
         const h = c.n ? Math.max(3, (c.n / max) * (H - pad - 14)) : 1;
         return (
@@ -91,6 +97,15 @@ export default async function Dashboard() {
     );
   }
 
+  // the visit counter loads on its own: if it fails, the lead numbers still show
+  let visits: Awaited<ReturnType<typeof visitsSummary>> | null = null;
+  let visitsError = "";
+  try {
+    visits = await visitsSummary(riyadhDay());
+  } catch (err) {
+    visitsError = err instanceof Error ? err.message : "Unknown error.";
+  }
+
   const now = Date.now();
   const at = (l: LeadWithChannel) => new Date(l.created_at).getTime();
   const last7 = leads.filter((l) => at(l) >= now - 7 * DAY).length;
@@ -109,6 +124,10 @@ export default async function Dashboard() {
     const day = dayKey(new Date(now - (29 - i) * DAY));
     return { day, n: perDay.get(day) ?? 0 };
   });
+
+  const today = riyadhDay(new Date(now));
+  const v = visits && visitStats(visits.days, leads.map((l) => riyadhDay(new Date(l.created_at))), today, visits.firstDay);
+  const notify = isNotifyConfigured();
 
   return (
     <div className="stack">
@@ -130,8 +149,35 @@ export default async function Dashboard() {
 
       <div className="card">
         <h2>Leads per day, last 30 days</h2>
-        <DailyChart counts={days} />
+        <DailyChart counts={days} label="Leads per day, last 30 days" />
       </div>
+
+      <section aria-labelledby="visits" className="stack">
+        <div>
+          <h2 className="sec" id="visits">Visits</h2>
+          <p className="muted">
+            {visits?.firstDay ? `Counting since ${dayLabel(visits.firstDay)}.` : "No visits counted yet: counting starts with the first page view."}{" "}
+            Without cookies; a visitor counts once per day, bots and the admin are left out.
+          </p>
+        </div>
+        {v ? (
+          <>
+            <div className="kpis">
+              <div className="card kpi"><b>{v.today.visitors}</b><span>Visitors today · {v.today.views} page views</span></div>
+              <div className="card kpi"><b>{v.d7.visitors}</b><span>Visitors, last 7 days · {v.d7.views} page views</span></div>
+              <div className="card kpi"><b>{v.d28.visitors}</b><span>Visitors, last 28 days · {v.d28.views} page views</span></div>
+              <div className="card kpi"><b>{v.d7.leadsPerDay.toFixed(1)}</b><span>Leads per day, 7-day average ({v.d28.leadsPerDay.toFixed(1)} over 28 days)</span></div>
+              <div className="card kpi"><b>{formatRate(v.d7.conversion)}</b><span>Conversion, 7 days: leads ÷ visitors ({formatRate(v.d28.conversion)} over 28 days)</span></div>
+            </div>
+            <div className="card">
+              <h2>Visitors per day, last 28 days</h2>
+              <DailyChart counts={v.chart} label="Visitors per day, last 28 days" />
+            </div>
+          </>
+        ) : (
+          <div className="card"><p className="muted">Could not load visits: {visitsError} Reload the page.</p></div>
+        )}
+      </section>
 
       <div className="grid2">
         <div className="card"><h2>Channels</h2><Bars data={tally(leads.map((l) => l.channel), 8)} /></div>
@@ -148,8 +194,10 @@ export default async function Dashboard() {
       </div>
 
       <p className="muted small">
-        Website visits are not counted here, only form submissions. To see traffic and conversion rate, connect Google
-        Analytics or Tag Manager.
+        Email notifications: <b className={notify ? "ok" : "err"}>{notify ? "on" : "off"}</b>
+        {notify
+          ? " — every new lead is also emailed to the team."
+          : " — set RESEND_API_KEY and LEAD_FROM_EMAIL (a sender on a domain verified in Resend) in Vercel to get an email for every new lead."}
       </p>
     </div>
   );
