@@ -6,6 +6,7 @@ import { effective, hreflang } from "./pages/rules";
 import type { PageDefaults, SiteData } from "./pages/types";
 import { UPDATED } from "./pages/updated";
 import { FAQ } from "./site/data";
+import { homePosts } from "./site/blog-pages";
 import { HomeSections } from "./site/home-sections";
 import { Frame, L } from "./site/ui";
 import { siteTextFrom } from "./text";
@@ -49,7 +50,7 @@ export async function HomePage({ lang }: { lang: Lang }) {
       {schema.map((s, n) => (
         <JsonLd data={s} key={n} />
       ))}
-      <HomeSections faq={faq} lang={lang} text={siteTextFrom(data.settings, lang)} />
+      <HomeSections faq={faq} lang={lang} posts={homePosts(lang, data)} text={siteTextFrom(data.settings, lang)} />
     </Frame>
   );
 }

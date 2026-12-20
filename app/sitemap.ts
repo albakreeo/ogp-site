@@ -4,7 +4,8 @@ import { getSiteData } from "@/lib/pages/data";
 import { allEffective } from "@/lib/pages/registry";
 import { hreflang } from "@/lib/pages/rules";
 
-export const revalidate = 86400;
+// ten minutes, like the blog: a scheduled post joins the sitemap soon after its time
+export const revalidate = 600;
 
 const absolute = (links: Record<string, string>) => Object.fromEntries(Object.entries(links).map(([lang, url]) => [lang, `${SITE_URL}${url}`]));
 

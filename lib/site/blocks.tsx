@@ -3,11 +3,11 @@
 import { CASES, INDUSTRY_ICON, findIndustry, type Case, type Industry, type Service, type T } from "./data";
 import { SERVICE_EXTRA } from "./content/extras";
 import { TOOLS } from "./content/tools";
-import { findCategory, readMinutes } from "./content/blog";
-import type { Article, QA, Section } from "./content-types";
+import type { QA, Section } from "./content-types";
 import type { Lang } from "../localize";
 import type { IconName } from "./sprite";
 import { Art, type ArtName } from "./art";
+import { blobImg } from "../blog/render";
 import { CTA, Chip, Icon, L, LeadForm, Point, TEL, TEL_SHOWN, WhatsAppButton, to } from "./ui";
 
 export type BandKind = "dot" | "tint" | "navy";
@@ -190,27 +190,63 @@ const ARTS: ArtName[] = ["chart", "phone", "store", "target"];
 const fmtDate = (lang: Lang, iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export const PostMeta = ({ lang, a }: { lang: Lang; a: Article }) => (
+/** What a post card and the line under an article's title show, in one language (see postCard in blog-pages.tsx). */
+export type PostCard = {
+  /** Page key of the post ("/blog/roas-vs-roi"). */
+  key: string;
+  title: string;
+  description: string;
+  /** Category name, "" when the post has none. */
+  category: string;
+  /** YYYY-MM-DD, Riyadh date of the publish time. */
+  date: string;
+  minutes: number;
+  /** Cover image URL on Vercel Blob, or null: the card then shows one of the design's illustrations. */
+  cover: string | null;
+  coverAlt: string;
+  /** Without `href` the name is plain text (inside a card the whole card is already a link). */
+  author?: { name: string; href?: string };
+  /** YYYY-MM-DD of the last change when it is later than the publish date. */
+  updated?: string;
+};
+
+export const PostMeta = ({ lang, post }: { lang: Lang; post: Pick<PostCard, "date" | "minutes" | "author" | "updated"> }) => (
   <p className="meta">
-    <time dateTime={a.date}>{fmtDate(lang, a.date)}</time> · {L(lang, `${readMinutes(a, "en")} min read`, `${readMinutes(a, "ar")} دقائق قراءة`)}
+    <time dateTime={post.date}>{fmtDate(lang, post.date)}</time> · {L(lang, `${post.minutes} min read`, `${post.minutes} دقائق قراءة`)}
+    {post.author && (
+      <>
+        {" "}
+        · {L(lang, "By", "بقلم")} {post.author.href ? <a href={post.author.href}>{post.author.name}</a> : post.author.name}
+      </>
+    )}
+    {post.updated && (
+      <>
+        {" "}
+        · {L(lang, "Updated", "آخر تحديث")} <time dateTime={post.updated}>{fmtDate(lang, post.updated)}</time>
+      </>
+    )}
   </p>
 );
 
 /** Article cards. `brief` (homepage) shows only the picture and the title. */
-export function PostGrid({ lang, items, brief }: { lang: Lang; items: Article[]; brief?: boolean }) {
+export function PostGrid({ lang, items, brief }: { lang: Lang; items: PostCard[]; brief?: boolean }) {
   return (
     <div className="grid g3 m1">
       {items.map((a, n) => (
-        <article className="card rv" key={a.slug}>
-          <Art name={ARTS[n % ARTS.length]} />
-          {!brief && <span className="tag">{findCategory(a.category)!.name[lang]}</span>}
+        <article className="card rv" key={a.key}>
+          {a.cover ? (
+            <img alt={a.coverAlt} className="pcover" height={260} width={400} {...blobImg(a.cover, "(max-width: 900px) 50vw, 400px", [640, 828, 1200], 640)} />
+          ) : (
+            <Art name={ARTS[n % ARTS.length]} />
+          )}
+          {!brief && a.category && <span className="tag">{a.category}</span>}
           <h3>
-            <a className="stretch" href={to(lang, `/blog/${a.slug}`)}>
-              {a.title[lang]}
+            <a className="stretch" href={to(lang, a.key)}>
+              {a.title}
             </a>
           </h3>
-          {!brief && <p>{a.description[lang]}</p>}
-          {!brief && <PostMeta a={a} lang={lang} />}
+          {!brief && <p>{a.description}</p>}
+          {!brief && <PostMeta lang={lang} post={{ ...a, author: a.author && { name: a.author.name }, updated: undefined }} />}
           <Arrow label={L(lang, "Read", "اقرأ")} />
         </article>
       ))}

@@ -53,12 +53,20 @@ const decoded = (p: string) => {
  */
 export const LEGACY_EXTENSIONS = /\.(?:html?|php|aspx?)$/i;
 
-/** Whether a public path is a page's own route (its key) in either language. */
+/** Whether a public path is a page's own route (its key, or a blog or author route) in either language. */
 export function isKeyUrl(pathname: string, keys: readonly string[]): boolean {
   const p = stripSlash(decoded(pathname));
   const key = p === "/en" ? "/" : p.startsWith("/en/") ? p.slice(3) : p;
-  return keys.includes(key);
+  return keys.includes(key) || BLOG_ROUTE.test(key);
 }
+
+/**
+ * Blog posts, categories and author pages live in the database, so the proxy cannot list them: addresses shaped
+ * like their routes (a slug: lower-case Latin letters, digits, hyphens) count as known and the page itself answers
+ * 404 for a slug that does not exist. Without this, every visit to a post would make the proxy re-read its route
+ * table. Other addresses under /blog (Arabic, .html, deeper paths) can only be redirects, so they still do.
+ */
+const BLOG_ROUTE = /^\/(?:blog\/(?:category\/)?|authors\/)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** What an editor typed for a URL path, made canonical: lower case, one leading slash, no trailing slash. */
 export function normalizePath(input: string): string {

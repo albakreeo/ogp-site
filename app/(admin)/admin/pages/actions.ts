@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin-auth";
-import { PAGE_KEYS, allEffective, pageDefaults, revalidatePublic } from "@/lib/pages/registry";
+import { allEffective, pageDefaults, pageKeys, revalidatePublic } from "@/lib/pages/registry";
 import { SCHEMA_TYPES, effective, pageWarnings, toStored, validateInput } from "@/lib/pages/rules";
 import { loadSiteData, restoreVersion, saveTranslation, setSchemaType, type SaveResult } from "@/lib/pages/store";
 import type { FaqItem, Lang, SchemaChoice, TranslationInput } from "@/lib/pages/types";
@@ -33,7 +33,15 @@ export async function saveTranslationAction(prev: SaveState, fd: FormData): Prom
   const keep = { saved: prev.saved, warnings: prev.warnings };
   const key = str(fd, "key");
   const lang = langOf(fd);
-  const d = pageDefaults(lang, key);
+  let before;
+  try {
+    before = await loadSiteData();
+  } catch (err) {
+    console.error("reading the pages failed", err);
+    return { ...keep, status: "error", message: "Not saved: the database did not answer. Try again." };
+  }
+  // blog posts, categories and authors come from the database; drafts can be edited too
+  const d = pageDefaults(lang, key, before.blog);
   if (!d) return { ...keep, status: "error", message: "This page does not exist." };
 
   const input: TranslationInput = {
@@ -54,7 +62,7 @@ export async function saveTranslationAction(prev: SaveState, fd: FormData): Prom
 
   let res: SaveResult;
   try {
-    res = await saveTranslation({ key, lang, values: toStored(input, d), version: str(fd, "version"), force: str(fd, "force") === "1", allKeys: PAGE_KEYS });
+    res = await saveTranslation({ key, lang, values: toStored(input, d), version: str(fd, "version"), force: str(fd, "force") === "1", allKeys: pageKeys(before, true) });
   } catch (err) {
     console.error("saving a page failed", err);
     return { ...keep, status: "error", message: "Not saved: the database did not answer. Try again." };
@@ -74,7 +82,7 @@ export async function saveTranslationAction(prev: SaveState, fd: FormData): Prom
     status: "saved",
     redirect: res.redirect,
     saved: { ...formValues(e), version: res.version },
-    warnings: pageWarnings(e, allEffective(data).flatMap((p) => [p.ar, p.en])),
+    warnings: pageWarnings(e, allEffective(data, true).flatMap((p) => [p.ar, p.en])),
   };
 }
 
@@ -85,7 +93,7 @@ export async function setSchemaTypeAction(_prev: SchemaState, fd: FormData): Pro
   assertAdmin((await headers()).get("authorization"));
   const key = str(fd, "key");
   const choice = str(fd, "schemaType") as SchemaChoice;
-  const d = key === "/" ? null : pageDefaults("ar", key);
+  const d = key === "/" ? null : pageDefaults("ar", key, (await loadSiteData()).blog);
   if (!d || !SCHEMA_TYPES.includes(choice) || (choice === "HowTo" && !d.howTo)) return { error: "This schema type cannot be used here." };
   try {
     await setSchemaType(key, d.type, choice);
@@ -106,7 +114,7 @@ export async function restoreVersionAction(fd: FormData): Promise<void> {
   let lang = langOf(fd);
   const outcome: Record<string, string> = {};
   try {
-    const res = Number.isSafeInteger(id) && id > 0 ? await restoreVersion(id, PAGE_KEYS) : null;
+    const res = Number.isSafeInteger(id) && id > 0 ? await restoreVersion(id, pageKeys(await loadSiteData(), true)) : null;
     if (!res) outcome.error = "This version no longer exists.";
     else {
       key = res.key ?? key;

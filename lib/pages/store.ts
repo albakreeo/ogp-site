@@ -2,6 +2,10 @@
 // redirect bookkeeping and the Redirects screen. Server only.
 import type { PoolClient } from "pg";
 import { db, isDbConfigured } from "../db";
+import { codeBlog, codeSeo } from "../blog/code";
+import { ensureBlogImported } from "../blog/import";
+import { loadBlog } from "../blog/store";
+import { UPDATED } from "./updated";
 import { planMove, planRedirect, publicPath } from "./rules";
 import type { FaqItem, Lang, PageType, SchemaChoice, SiteData, StoredTranslation, StoredValues, TranslationInput } from "./types";
 
@@ -82,21 +86,45 @@ function withHome(t: Record<string, StoredTranslation>, settings: Record<string,
   }
 }
 
-const EMPTY: SiteData = { translations: {}, schemaTypes: {}, settings: {}, settingsUpdatedAt: null };
+/** When the blog import stores its SEO values (the date the inner pages were last changed in the code). */
+const IMPORTED_AT = `${UPDATED.inner}T00:00:00.000Z`;
+
+let codeData: SiteData | undefined;
 
 /**
- * Everything the public pages read, in four small queries. Without a database the code defaults apply.
+ * No database: the code defaults, the blog articles from the code, and the SEO values the blog import would
+ * store for them (their titles and descriptions differ from what a post's own fields give), so the pages look
+ * the same with and without a database.
+ */
+function codeSiteData(): SiteData {
+  codeData ??= {
+    translations: Object.fromEntries(
+      codeSeo().map((r) => [`${r.key}|${r.lang}`, { ...emptyTranslation(r.key, r.lang), metaTitle: r.metaTitle, metaDescription: r.metaDescription, updatedAt: IMPORTED_AT }]),
+    ),
+    schemaTypes: {},
+    settings: {},
+    settingsUpdatedAt: null,
+    blog: codeBlog(),
+  };
+  return codeData;
+}
+
+/**
+ * Everything the public pages read, in a few small queries. Without a database the code defaults apply.
+ * The first read moves the blog articles from the code into the database (once; see lib/blog/import.ts).
  * A database error is thrown on purpose: during a refresh Next.js then keeps serving the last good page
  * instead of quietly showing the defaults.
  */
 export async function loadSiteData(): Promise<SiteData> {
-  if (!isDbConfigured) return EMPTY;
+  if (!isDbConfigured) return codeSiteData();
   const pool = await db();
-  const [rows, faqs, pages, settings] = await Promise.all([
+  await ensureBlogImported(pool);
+  const [rows, faqs, pages, settings, blog] = await Promise.all([
     pool.query<Row>(ROW_SQL),
     pool.query<{ page_key: string; lang: Lang; question: string; answer: string }>("select page_key, lang, question, answer from faqs order by page_key, lang, position"),
     pool.query<{ key: string; schema_type: string }>("select key, schema_type from pages where schema_type is not null"),
     pool.query<{ key: string; value: string; updated_at: Date }>("select key, value, updated_at from site_settings"),
+    loadBlog(pool),
   ]);
   const byPage = new Map<string, FaqItem[]>();
   for (const f of faqs.rows) {
@@ -107,12 +135,14 @@ export async function loadSiteData(): Promise<SiteData> {
   for (const r of rows.rows) translations[`${r.page_key}|${r.lang}`] = fromRow(r, byPage.get(`${r.page_key}|${r.lang}`));
   const s = Object.fromEntries(settings.rows.map((r) => [r.key, r.value]));
   withHome(translations, s);
-  const latest = settings.rows.reduce<Date | null>((m, r) => (!m || r.updated_at > m ? r.updated_at : m), null);
+  // the blog's own bookkeeping ("blog.imported") is no edit of the homepage
+  const latest = settings.rows.filter((r) => !r.key.startsWith("blog.")).reduce<Date | null>((m, r) => (!m || r.updated_at > m ? r.updated_at : m), null);
   return {
     translations,
     schemaTypes: Object.fromEntries(pages.rows.map((p) => [p.key, p.schema_type])),
     settings: s,
     settingsUpdatedAt: latest ? latest.toISOString() : null,
+    blog,
   };
 }
 
@@ -196,7 +226,13 @@ export async function saveTranslation(a: { key: string; lang: Lang; values: Stor
       if (oldUrl !== newUrl) {
         const others = await c.query<{ page_key: string; path: string | null }>("select page_key, path from page_translations where lang = $1 and page_key <> $2", [lang, key]);
         const stored = new Map(others.rows.map((r) => [r.page_key, r.path]));
-        const owner = a.allKeys.find((k) => k !== key && publicPath(lang, k === "/" ? "/" : (stored.get(k) ?? k)) === newUrl);
+        // blog posts, categories and authors are read again here: one created since the caller listed the keys
+        // (it takes the same lock) must not lose its address
+        const blog = await c.query<{ k: string }>(
+          "select '/blog/' || slug as k from posts union all select '/blog/category/' || slug from blog_categories union all select '/authors/' || slug from authors",
+        );
+        const keys = [...new Set([...a.allKeys, ...blog.rows.map((r) => r.k)])];
+        const owner = keys.find((k) => k !== key && publicPath(lang, k === "/" ? "/" : (stored.get(k) ?? k)) === newUrl);
         if (owner) throw new Refused({ ok: false, error: `${newUrl} is already the address of another page (${owner}).`, field: "path" });
         const existing = await c.query<{ from_path: string; to_path: string }>("select from_path, to_path from redirects");
         const plan = planMove(existing.rows.map((r) => ({ from: r.from_path, to: r.to_path })), oldUrl, newUrl);

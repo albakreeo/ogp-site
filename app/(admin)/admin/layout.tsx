@@ -19,6 +19,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <a href="/admin">Dashboard</a>
             <a href="/admin/leads">Leads</a>
             <a href="/admin/pages">Pages</a>
+            <a href="/admin/blog">Blog</a>
             <a href="/admin/redirects">Redirects</a>
             <a href="/admin/seo">SEO &amp; content</a>
             <a href="/admin/leads/export">Export CSV</a>

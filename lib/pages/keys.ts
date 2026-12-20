@@ -1,6 +1,7 @@
 // Every page key (its path in the code), as a plain list the proxy can import without the page content.
 // lib/pages/registry.ts checks it against the pages in the code when the site builds, so a page added there
-// and not here stops the build.
+// and not here stops the build. Blog posts, categories and authors are kept in the database and are not listed
+// here (the proxy knows their routes by shape, see isKeyUrl in rules.ts).
 export const PAGE_KEY_LIST: readonly string[] = [
   "/",
   "/services",
@@ -40,15 +41,5 @@ export const PAGE_KEY_LIST: readonly string[] = [
   "/tools/zid",
   "/tools/woocommerce",
   "/blog",
-  "/blog/category/paid-advertising",
-  "/blog/category/conversion-tracking",
-  "/blog/category/conversion-rate",
-  "/blog/category/seo",
-  "/blog/how-to-calculate-ad-budget",
-  "/blog/roas-vs-roi",
-  "/blog/track-whatsapp-and-call-conversions",
-  "/blog/ga4-tracking-checklist-for-online-stores",
-  "/blog/landing-page-conversion-fixes",
-  "/blog/arabic-seo-saudi-arabia",
   "/privacy",
 ];
