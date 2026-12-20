@@ -32,7 +32,10 @@ async function waitFor(check, what) {
 function buildCopy() {
   const root = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ogp-e2e-"));
-  fs.cpSync(path.join(root, ".next"), path.join(dir, ".next"), { recursive: true, filter: (src) => !src.startsWith(path.join(root, ".next", "cache")) });
+  // without .next/server/route-cache: pages rendered on demand by an earlier run (the no-database tests) would be
+  // served instead of rendering against this stack's database
+  const skip = [path.join(root, ".next", "cache"), path.join(root, ".next", "server", "route-cache")];
+  fs.cpSync(path.join(root, ".next"), path.join(dir, ".next"), { recursive: true, filter: (src) => !skip.some((s) => src.startsWith(s)) });
   for (const f of ["next.config.mjs", "package.json"]) fs.copyFileSync(path.join(root, f), path.join(dir, f));
   // app/body.html is read at run time from the working directory
   for (const d of ["node_modules", "public", "app"]) fs.symlinkSync(path.join(root, d), path.join(dir, d));
@@ -52,7 +55,19 @@ export async function startStack() {
     client = c;
     return true;
   }, "PGlite");
-  const env = { ...process.env, DATABASE_URL: url, POSTGRES_URL: "", ADMIN_USER: ADMIN.username, ADMIN_PASSWORD: ADMIN.password, RESEND_API_KEY: "", ROUTE_CACHE_MS: "500" };
+  // ROUTE_CACHE_MS and BLOG_REVALIDATE_S shorten the proxy's route table and the pages' refresh time for the test;
+  // no Blob token, so image upload is off
+  const env = {
+    ...process.env,
+    DATABASE_URL: url,
+    POSTGRES_URL: "",
+    ADMIN_USER: ADMIN.username,
+    ADMIN_PASSWORD: ADMIN.password,
+    RESEND_API_KEY: "",
+    ROUTE_CACHE_MS: "500",
+    BLOG_REVALIDATE_S: "2",
+    BLOB_READ_WRITE_TOKEN: "",
+  };
   const dir = buildCopy();
   const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { cwd: dir, env, stdio: process.env.E2E_LOG ? "inherit" : "ignore" });
   const base = `http://localhost:${port}`;

@@ -3,12 +3,11 @@
 import type { ContentKey } from "../content";
 import type { Lang } from "../localize";
 import { INDUSTRIES, SERVICES, findCase, type CaseSlug, type ServiceSlug, type T } from "./data";
-import { ARTICLES } from "./content/blog";
 import type { QA } from "./content-types";
 import { TOOLS } from "./content/tools";
 import type { IconName } from "./sprite";
 import { Art } from "./art";
-import { Actions, AuditButton, Band, CaseGrid, CtaBand, FaqForm, IndustryCard, InfoCards, More, PostGrid, ServiceCard, Steps, ToolsGrid, shortName, type Info } from "./blocks";
+import { Actions, AuditButton, Band, CaseGrid, CtaBand, FaqForm, IndustryCard, InfoCards, More, PostGrid, ServiceCard, Steps, ToolsGrid, shortName, type Info, type PostCard } from "./blocks";
 import { Chip, Icon, L, Point, to } from "./ui";
 
 const HERO_POINTS: T[] = [
@@ -169,7 +168,8 @@ function Simulator({ lang, title }: { lang: Lang; title: string }) {
   );
 }
 
-export function HomeSections({ lang, text, faq }: { lang: Lang; text: Record<ContentKey, string>; faq: QA[] }) {
+/** `posts` are the newest live blog posts, three at most (see postCards in blog-pages.tsx). */
+export function HomeSections({ lang, text, faq, posts }: { lang: Lang; text: Record<ContentKey, string>; faq: QA[]; posts: PostCard[] }) {
   return (
     <>
       <Hero h1={text.hero_h1} lang={lang} sub={text.hero_sub} />
@@ -227,9 +227,11 @@ export function HomeSections({ lang, text, faq }: { lang: Lang; text: Record<Con
           { href: "/engagement", label: L(lang, "Engagement levels", "مستويات العمل") },
         ]}
       />
-      <Band id="latest" title={L(lang, "From the blog", "من المدونة")}>
-        <PostGrid brief items={ARTICLES.slice(0, 3)} lang={lang} />
-      </Band>
+      {posts.length > 0 && (
+        <Band id="latest" title={L(lang, "From the blog", "من المدونة")}>
+          <PostGrid brief items={posts} lang={lang} />
+        </Band>
+      )}
       <CtaBand lang={lang} sub={text.contact_lead} title={text.contact_h2} />
     </>
   );

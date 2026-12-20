@@ -15,6 +15,7 @@ export const TYPE_LABEL: Record<PageType, string> = {
   blog: "Blog",
   category: "Blog category",
   article: "Article",
+  author: "Author",
   legal: "Legal",
 };
 

@@ -1,4 +1,6 @@
 // Blog articles, newest first, with lookups by slug and category.
+// With a database these are copied into it once (lib/blog/import.ts) and edited in /admin/blog from then on:
+// a change made here afterwards shows only on a site without a database, never on the live one.
 import type { Article } from "../content-types";
 import { ARTICLES_1 } from "./articles-1";
 import { ARTICLES_2 } from "./articles-2";

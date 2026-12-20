@@ -25,6 +25,8 @@ const nextConfig = {
     deviceSizes,
     qualities: [75],
     localPatterns: [{ pathname: "/img/**" }],
+    // blog covers, pictures in posts and author photos, uploaded from /admin/blog to a public Vercel Blob store
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com", pathname: "/**" }],
     minimumCacheTTL: 2678400,
   },
   async headers() {

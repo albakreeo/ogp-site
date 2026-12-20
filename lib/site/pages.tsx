@@ -1,5 +1,6 @@
 // Inner pages: /services, /services/[slug], /work, /work/[slug], /industries, /industries/[slug],
-// /process, /engagement, /about, /faq, /free-audit, /tools/[slug], /contact and the blog, each in Arabic (/…) and English (/en/…).
+// /process, /engagement, /about, /faq, /free-audit, /tools/[slug] and /contact, each in Arabic (/…) and English (/en/…).
+// The blog pages are in blog-pages.tsx; they render through InnerView below like every other inner page.
 import type { Metadata } from "next";
 import { CASES, FAQ, INDUSTRIES, INDUSTRY_ICON, SERVICES, SERVICE_STEPS, findCase, findIndustry, findService, type Case, type IndustrySlug, type Service, type ServiceSlug, type T } from "./data";
 import { CTA, Chip, Crumbs, Frame, Icon, L, LeadForm, MAPS, Point, TEL, TEL_SHOWN, WA, WhatsAppButton, photo, to } from "./ui";
@@ -21,8 +22,6 @@ import {
   More,
   Pills,
   PointCards,
-  PostGrid,
-  PostMeta,
   ProseCards,
   ResultPair,
   ServiceCard,
@@ -40,7 +39,7 @@ import { pageMetadata, SITE_URL } from "../seo";
 import { siteTextFrom } from "../text";
 import { getSiteData } from "../pages/data";
 import { effective, hreflang } from "../pages/rules";
-import type { PageDefaults, PageType } from "../pages/types";
+import type { PageDefaults, PageType, SiteData } from "../pages/types";
 import { UPDATED } from "../pages/updated";
 import type { Lang } from "../localize";
 import { META } from "./meta";
@@ -50,15 +49,14 @@ import { SERVICE_DEPTH } from "./content/services";
 import { INDUSTRY_FAQ, SEASONS, SERVICE_EXTRA } from "./content/extras";
 import { TOOLS, findTool, type Tool } from "./content/tools";
 import { CASE_DEPTH, INDUSTRY_DEPTH } from "./content/cases-industries";
-import { ARTICLES, BLOG_CATEGORIES, findArticle, findCategory, inCategory } from "./content/blog";
-import type { Article, QA } from "./content-types";
+import type { QA } from "./content-types";
 
-const abs = (lang: Lang, path: string) => `${SITE_URL}${to(lang, path) === "/" ? "/" : to(lang, path)}`;
-const ORG = { "@id": `${SITE_URL}/#organization` };
+export const abs = (lang: Lang, path: string) => `${SITE_URL}${to(lang, path) === "/" ? "/" : to(lang, path)}`;
+export const ORG = { "@id": `${SITE_URL}/#organization` };
 
 /** What the page shows that /admin/pages can change. */
-type View = { h1: string; faq: QA[] };
-type Page = {
+export type View = { h1: string; /** the meta description in effect */ description: string; faq: QA[] };
+export type Page = {
   type: PageType;
   title: string;
   description: string;
@@ -142,7 +140,7 @@ const IndustryGrid = ({ lang, cols = "g4 m2", extra }: { lang: Lang; cols?: stri
   </div>
 );
 
-const Closing = ({ lang, title }: { lang: Lang; title?: string }) => (
+export const Closing = ({ lang, title }: { lang: Lang; title?: string }) => (
   <CtaBand
     lang={lang}
     sub={L(lang, "We start with a free audit of your accounts and tracking, then suggest a clear plan with numbers.", "نبدأ بتحليل مجاني لحساباتك وقياسك، ثم نقترح خطة واضحة بالأرقام.")}
@@ -286,7 +284,7 @@ const AUDIT_NEEDS: Info[] = [
   { icon: "target", t: { en: "The goal", ar: "الهدف" }, d: { en: "And the approximate budget", ar: "والميزانية التقريبية" } },
 ];
 
-const breadcrumbSchema = (lang: Lang, crumbs: Page["crumbs"], path: string, home: string) => ({
+export const breadcrumbSchema = (lang: Lang, crumbs: Page["crumbs"], path: string, home: string) => ({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [{ href: "/", label: home }, ...crumbs].map((c, i, all) => ({
@@ -1168,159 +1166,6 @@ function freeAuditPage(lang: Lang): Page {
   };
 }
 
-/* ---------- blog ---------- */
-
-const BLOG: T = { en: "Blog", ar: "المدونة" };
-function CatStrip({ lang, active }: { lang: Lang; active?: string }) {
-  return (
-    <nav aria-label={L(lang, "Blog categories", "تصنيفات المدونة")} className="pills">
-      <a aria-current={active ? undefined : "page"} href={to(lang, "/blog")}>
-        {L(lang, "All articles", "كل المقالات")}
-      </a>
-      {BLOG_CATEGORIES.map((c) => (
-        <a aria-current={active === c.slug ? "page" : undefined} href={to(lang, `/blog/category/${c.slug}`)} key={c.slug}>
-          {c.name[lang]} ({inCategory(c.slug).length})
-        </a>
-      ))}
-    </nav>
-  );
-}
-
-function blogIndex(lang: Lang, cat?: string): Page {
-  const c = cat ? findCategory(cat)! : undefined;
-  const crumbs = c ? [{ href: "/blog", label: BLOG[lang] }, { label: c.name[lang] }] : [{ label: BLOG[lang] }];
-  const list = c ? inCategory(c.slug) : ARTICLES;
-  return {
-    title: c
-      ? `${c.name[lang]} | ${L(lang, "OGP Blog", "مدونة OGP")}`
-      : L(lang, "Performance Marketing Blog for Saudi Businesses | OGP", "مدونة التسويق بالأداء للشركات السعودية | OGP"),
-    description: c
-      ? c.description[lang]
-      : L(
-          lang,
-          "Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia, written by the OGP team in Riyadh.",
-          "مقالات عملية عن الإعلانات المدفوعة وتتبع التحويلات ومعدل التحويل وتحسين محركات البحث للشركات في السعودية، يكتبها فريق OGP في الرياض.",
-        ),
-    type: c ? "category" : "blog",
-    h1: c ? c.name[lang] : L(lang, "Performance marketing, explained with numbers", "التسويق بالأداء، مشروحاً بالأرقام"),
-    crumbs,
-    schema: (v) => [
-      {
-        "@context": "https://schema.org",
-        "@type": c ? "CollectionPage" : "Blog",
-        name: c ? v.h1 : L(lang, "OGP Blog", "مدونة OGP"),
-        url: abs(lang, c ? `/blog/category/${c.slug}` : "/blog"),
-        inLanguage: lang,
-        publisher: ORG,
-      },
-    ],
-    body: (v) => (
-      <>
-        <Band
-          h1
-          id="hero"
-          kind="dot"
-          sub={
-            c
-              ? c.description[lang]
-              : L(
-                  lang,
-                  "How to plan ad budgets, track every sale and turn more visitors into customers. Written for businesses in Saudi Arabia and the Gulf.",
-                  "كيف تخطط ميزانيتك الإعلانية وتتتبع كل عملية بيع وتحوّل عدداً أكبر من الزوار إلى عملاء. مكتوبة للشركات في السعودية والخليج.",
-                )
-          }
-          title={v.h1}
-        >
-          <CatStrip active={c?.slug} lang={lang} />
-        </Band>
-        <Band id="latest" title={c ? L(lang, "Articles", "المقالات") : L(lang, "Latest articles", "أحدث المقالات")}>
-          <PostGrid items={list} lang={lang} />
-          {c && <More lang={lang} links={[{ href: `/services/${c.service}`, label: findService(c.service)!.h1[lang] }]} />}
-        </Band>
-        <Band id="suggest" kind="dot" title={L(lang, "Suggest a topic", "اقترح موضوعا")}>
-          <div className="card mid narrow rv">
-            <p>{L(lang, "Tell us what you want to read and we will write about it.", "أخبرنا بما تريد قراءته وسنكتب عنه.")}</p>
-            <div className="rowc c">
-              <WhatsAppButton label={L(lang, "Suggest via WhatsApp", "اقترح عبر واتساب")} lang={lang} />
-            </div>
-          </div>
-        </Band>
-        <AuditBand lang={lang} />
-        <FaqBand items={v.faq} kind="tint" lang={lang} />
-        <Closing lang={lang} />
-      </>
-    ),
-  };
-}
-
-function articlePage(lang: Lang, a: Article): Page {
-  const c = findCategory(a.category)!;
-  const crumbs = [
-    { href: "/blog", label: BLOG[lang] },
-    { href: `/blog/category/${c.slug}`, label: c.name[lang] },
-    { label: a.title[lang] },
-  ];
-  const path = `/blog/${a.slug}`;
-  const more = inCategory(c.slug).filter((x) => x.slug !== a.slug).concat(ARTICLES.filter((x) => x.category !== c.slug)).slice(0, 3);
-  return {
-    title: `${a.metaTitle[lang]} | OGP`,
-    description: a.description[lang],
-    type: "article",
-    h1: a.title[lang],
-    crumbs,
-    schema: (v) => [
-      {
-        "@context": "https://schema.org",
-        "@type": "BlogPosting",
-        headline: v.h1,
-        description: a.description[lang],
-        datePublished: a.date,
-        dateModified: a.date,
-        inLanguage: lang,
-        url: abs(lang, path),
-        mainEntityOfPage: abs(lang, path),
-        author: ORG,
-        publisher: ORG,
-        articleSection: c.name[lang],
-      },
-    ],
-    body: (v) => (
-      <>
-        <Band h1 id="hero" kind="dot" sub={a.lead[lang]} title={v.h1}>
-          <div className="mid">
-            <a className="tag" href={to(lang, `/blog/category/${c.slug}`)}>
-              {c.name[lang]}
-            </a>
-            <PostMeta a={a} lang={lang} />
-          </div>
-        </Band>
-        <Band id="article">
-          <article className="card prose article">
-            {a.sections.map((x) => (
-              <section key={x.h.en}>
-                <h2>{x.h[lang]}</h2>
-                <Text lang={lang} x={x} />
-              </section>
-            ))}
-            <p>{a.closing.text[lang]}</p>
-            <p>
-              <a href={to(lang, `/services/${a.closing.service}`)}>{a.closing.anchor[lang]}</a>
-            </p>
-          </article>
-        </Band>
-        {more.length > 0 && (
-          <Band id="latest" kind="dot" title={L(lang, "Keep reading", "اقرأ أيضاً")}>
-            <PostGrid items={more} lang={lang} />
-          </Band>
-        )}
-        <AuditBand lang={lang} />
-        <FaqBand items={v.faq} kind="tint" lang={lang} />
-        <Closing lang={lang} />
-      </>
-    ),
-  };
-}
-
 /* ---------- tools and contact ---------- */
 
 const TOOL_STEPS: { t: T; d: T }[] = [
@@ -1462,6 +1307,7 @@ function contactPage(lang: Lang): Page {
 
 /* ---------- routing ---------- */
 
+/** The pages written in code. The blog and author pages come from the database (blog-pages.tsx). */
 export const INNER_PATHS: string[] = [
   "/services",
   ...SERVICES.map((s) => `/services/${s.slug}`),
@@ -1476,19 +1322,11 @@ export const INNER_PATHS: string[] = [
   "/free-audit",
   "/contact",
   ...TOOLS.map((t) => `/tools/${t.slug}`),
-  "/blog",
-  ...BLOG_CATEGORIES.map((c) => `/blog/category/${c.slug}`),
-  ...ARTICLES.map((a) => `/blog/${a.slug}`),
 ];
 
 /** `clients` is the admin-editable heading above the client logos on /work. */
 function resolve(lang: Lang, path: string, clients = ""): Page | null {
-  const [a, b, extra, more] = path.split("/").filter(Boolean);
-  if (a === "blog") {
-    if (!b) return blogIndex(lang);
-    if (b === "category") return extra && !more && findCategory(extra) ? blogIndex(lang, extra) : null;
-    return !extra && findArticle(b) ? articlePage(lang, findArticle(b)!) : null;
-  }
+  const [a, b, extra] = path.split("/").filter(Boolean);
   if (extra) return null;
   if (a === "services") return b ? (findService(b) ? servicePage(lang, findService(b)!) : null) : servicesIndex(lang);
   if (a === "work") return b ? (findCase(b) ? casePage(lang, findCase(b)!) : null) : workIndex(lang, clients);
@@ -1509,7 +1347,7 @@ export const pathFromSlug = (slug: string[] | undefined) => `/${(slug ?? []).joi
 /** What the page shows when nothing is stored for it (see PageDefaults). */
 function defaultsOf(lang: Lang, key: string, p: Page): PageDefaults {
   const m = META[key];
-  const first = p.schema?.({ h1: p.h1, faq: [] })[0] as { "@type": string } | undefined;
+  const first = p.schema?.({ h1: p.h1, description: p.description, faq: [] })[0] as { "@type": string } | undefined;
   return {
     key,
     lang,
@@ -1531,29 +1369,32 @@ export function innerDefaults(lang: Lang, key: string): PageDefaults | null {
   return p && defaultsOf(lang, key, p);
 }
 
-export async function innerMetadata(lang: Lang, path: string): Promise<Metadata> {
-  const data = await getSiteData();
-  if (!resolve(lang, path)) return {};
-  const [ar, en] = (["ar", "en"] as const).map((l) => effective(innerDefaults(l, path)!, data));
+/** Title, description, canonical and hreflang of a page from its code defaults in both languages (`ogImage` is a cover). */
+export function innerMetadataFor(lang: Lang, pair: Record<Lang, PageDefaults>, data: SiteData, ogImage?: string): Metadata {
+  const [ar, en] = [effective(pair.ar, data), effective(pair.en, data)];
   const e = lang === "ar" ? ar : en;
   return pageMetadata({
     lang,
     title: e.title,
     description: e.description,
     paths: { ar: ar.url, en: en.url },
+    ogImage,
     canonical: e.canonical,
     noindex: e.noindex,
     languages: hreflang(ar, en),
   });
 }
 
-export async function InnerPage({ lang, path }: { lang: Lang; path: string }) {
-  // first: it also refreshes the live addresses that to() links to
+export async function innerMetadata(lang: Lang, path: string): Promise<Metadata> {
   const data = await getSiteData();
-  const p = resolve(lang, path, path === "/work" ? siteTextFrom(data.settings, lang).clients_h2 : undefined);
-  if (!p) return null;
-  const e = effective(defaultsOf(lang, path, p), data);
-  const view = { h1: e.h1, faq: e.faqCustom ? toQA(e.faq) : (p.faq ?? []) };
+  if (!resolve(lang, path)) return {};
+  return innerMetadataFor(lang, { ar: innerDefaults("ar", path)!, en: innerDefaults("en", path)! }, data);
+}
+
+/** An inner page with the effective values of its key: JSON-LD, breadcrumbs, then the page's own sections. */
+export function InnerView({ lang, path, page: p, defaults, data }: { lang: Lang; path: string; page: Page; defaults: PageDefaults; data: SiteData }) {
+  const e = effective(defaults, data);
+  const view: View = { h1: e.h1, description: e.description, faq: e.faqCustom ? toQA(e.faq) : (p.faq ?? []) };
   // breadcrumb names typed in /admin/pages; the last crumb is this page
   const label = (key: string, fallback: string) => data.translations[`${key}|${lang}`]?.breadcrumb ?? fallback;
   const home = label("/", L(lang, "Home", "الرئيسية"));
@@ -1572,6 +1413,14 @@ export async function InnerPage({ lang, path }: { lang: Lang; path: string }) {
       {p.body(view)}
     </Frame>
   );
+}
+
+export async function InnerPage({ lang, path }: { lang: Lang; path: string }) {
+  // first: it also refreshes the live addresses that to() links to
+  const data = await getSiteData();
+  const p = resolve(lang, path, path === "/work" ? siteTextFrom(data.settings, lang).clients_h2 : undefined);
+  if (!p) return null;
+  return <InnerView data={data} defaults={defaultsOf(lang, path, p)} lang={lang} page={p} path={path} />;
 }
 
 export const exists = (path: string) => INNER_PATHS.includes(path);

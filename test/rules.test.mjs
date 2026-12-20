@@ -278,10 +278,17 @@ test("only old-site file endings can be redirected, and the proxy matcher lets t
   assert.ok(matcher.includes("\\\\.(?:html?|php|aspx?))"), "proxy.ts matcher and LEGACY_EXTENSIONS list the same endings");
 });
 
-test("page keys: the proxy's list matches the 49 pages, and their own routes are recognised", () => {
+test("page keys: the proxy's list matches the pages in the code, and their own routes are recognised", () => {
   const baseline = JSON.parse(fs.readFileSync(new URL("./baseline.json", import.meta.url), "utf8"));
   const arabic = Object.keys(baseline.pages).filter((p) => p !== "/en" && !p.startsWith("/en/"));
-  assert.deepEqual([...PAGE_KEY_LIST].sort(), arabic.sort());
-  for (const p of ["/", "/en", "/en/", "/services/seo", "/en/services/seo/", "/privacy"]) assert.ok(isKeyUrl(p, PAGE_KEY_LIST), p);
-  for (const p of ["/services/seo-riyadh", "/en/x", "/old-page.html", "/enx"]) assert.ok(!isKeyUrl(p, PAGE_KEY_LIST), p);
+  // blog categories and articles live in the database (or come from the code without one): not in the static list
+  const fromBlog = arabic.filter((p) => p.startsWith("/blog/"));
+  assert.equal(fromBlog.length, 10);
+  assert.deepEqual([...PAGE_KEY_LIST].sort(), arabic.filter((p) => !fromBlog.includes(p)).sort());
+  for (const p of ["/", "/en", "/en/", "/services/seo", "/en/services/seo/", "/privacy", "/blog", "/en/blog"]) assert.ok(isKeyUrl(p, PAGE_KEY_LIST), p);
+  for (const p of ["/services/seo-riyadh", "/en/x", "/old-page.html", "/enx", "/blogx", "/authors", "/en/authorsx"]) assert.ok(!isKeyUrl(p, PAGE_KEY_LIST), p);
+});
+
+test("blog posts, categories and author pages are known routes for the proxy", () => {
+  for (const p of ["/blog/roas-vs-roi", "/blog/category/seo", "/en/blog/new-post/", "/authors/omar", "/en/authors/omar"]) assert.ok(isKeyUrl(p, PAGE_KEY_LIST), p);
 });
