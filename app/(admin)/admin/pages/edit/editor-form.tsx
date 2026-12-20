@@ -1,9 +1,12 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import type { ContentField } from "@/lib/pages/content";
 import { HINTS, LIMITS } from "@/lib/pages/rules";
 import type { FaqItem, Lang } from "@/lib/pages/types";
 import { saveTranslationAction } from "../actions";
+import type { PageLink } from "../../blog/body-editor";
+import { ContentEditor } from "./content-editor";
 import { FaqEditor } from "./faq-editor";
 import { ShareFields, type ShareContext } from "./share-fields";
 import { TextField } from "./text-field";
@@ -19,6 +22,8 @@ export function EditorForm({
   warnings,
   share,
   uploadOn,
+  fields = [],
+  pages = [],
 }: {
   pageKey: string;
   lang: Lang;
@@ -31,12 +36,17 @@ export function EditorForm({
   share: ShareContext;
   /** A Vercel Blob store is connected, so the share image can be uploaded. */
   uploadOn: boolean;
+  /** The page's content fields (none for a blog post: its text is edited in the post editor). */
+  fields?: ContentField[];
+  /** The pages of the site in this language, for the link picker of the text cards. */
+  pages?: PageLink[];
 }) {
   const [state, run, pending] = useActionState<SaveState, FormData>(saveTranslationAction, { status: "idle" });
   // Held in state: a page refresh must not swap the fields (or the version) under the editor's hands.
   const [loaded] = useState(initial);
   const values = state.saved ?? loaded;
   const errors = state.status === "error" ? (state.errors ?? {}) : {};
+  const contentErrors = state.status === "error" ? (state.contentErrors ?? {}) : {};
   const rtl = lang === "ar";
   const home = pageKey === "/";
   const shownWarnings = state.warnings ?? warnings;
@@ -112,6 +122,8 @@ export function EditorForm({
           <legend>Navigation</legend>
           <TextField name="breadcrumb" label="Breadcrumb name" defaultValue={values.breadcrumb} rtl={rtl} max={LIMITS.breadcrumb} error={errors.breadcrumb} />
         </fieldset>
+
+        <ContentEditor fields={fields} initial={values.content} lang={lang} uploadOn={uploadOn} pages={pages} errors={contentErrors} />
 
         <FaqEditor initial={values.faq} defaults={defaultFaq} rtl={rtl} error={errors.faq} />
       </div>

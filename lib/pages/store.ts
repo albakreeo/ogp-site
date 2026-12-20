@@ -7,6 +7,7 @@ import { ensureBlogImported } from "../blog/import";
 import { loadBlog } from "../blog/store";
 import { UPDATED } from "./updated";
 import { planMove, planRedirect, publicPath, restoredValues } from "./rules";
+import type { PageContent } from "./content";
 import type { FaqItem, Lang, PageType, SchemaChoice, SiteData, StoredTranslation, StoredValues, TranslationInput } from "./types";
 
 const LANGS: Lang[] = ["ar", "en"];
@@ -40,12 +41,13 @@ type Row = {
   og_image_alt: string | null;
   og_image_width: number | null;
   og_image_height: number | null;
+  content: PageContent | null;
   updated_at: Date;
   version: string;
 };
 
 const ROW_SQL = `select page_key, lang, path, meta_title, meta_description, h1, focus_keyword, noindex, canonical, in_sitemap,
-  breadcrumb, faq_custom, og_title, og_description, og_image, og_image_alt, og_image_width, og_image_height,
+  breadcrumb, faq_custom, og_title, og_description, og_image, og_image_alt, og_image_width, og_image_height, content,
   updated_at, updated_at::text as version from page_translations`;
 
 export const emptyTranslation = (key: string, lang: Lang): StoredTranslation => ({
@@ -67,6 +69,7 @@ export const emptyTranslation = (key: string, lang: Lang): StoredTranslation => 
   ogImageAlt: null,
   ogImageWidth: null,
   ogImageHeight: null,
+  content: null,
   updatedAt: null,
   version: "",
 });
@@ -91,6 +94,7 @@ function fromRow(r: Row, faqs: FaqItem[] | undefined): StoredTranslation {
     ogImageAlt: r.og_image_alt,
     ogImageWidth: r.og_image_width,
     ogImageHeight: r.og_image_height,
+    content: r.content && typeof r.content === "object" && !Array.isArray(r.content) && Object.keys(r.content).length ? r.content : null,
     updatedAt: r.updated_at.toISOString(),
     version: r.version,
   };
@@ -197,6 +201,7 @@ const valuesOf = (t: StoredTranslation): StoredValues => ({
   ogImageAlt: t.ogImageAlt,
   ogImageWidth: t.ogImageWidth,
   ogImageHeight: t.ogImageHeight,
+  content: t.content,
 });
 
 export type SaveResult =
@@ -278,13 +283,13 @@ export async function saveTranslation(a: { key: string; lang: Lang; values: Stor
       const home = key === "/";
       const { rows } = await c.query<{ version: string }>(
         `insert into page_translations (page_key, lang, path, meta_title, meta_description, h1, focus_keyword, noindex, canonical, in_sitemap, breadcrumb, faq_custom,
-           og_title, og_description, og_image, og_image_alt, og_image_width, og_image_height, updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now())
+           og_title, og_description, og_image, og_image_alt, og_image_width, og_image_height, content, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, now())
          on conflict (page_key, lang) do update set path = excluded.path, meta_title = excluded.meta_title, meta_description = excluded.meta_description,
            h1 = excluded.h1, focus_keyword = excluded.focus_keyword, noindex = excluded.noindex, canonical = excluded.canonical,
            in_sitemap = excluded.in_sitemap, breadcrumb = excluded.breadcrumb, faq_custom = excluded.faq_custom,
            og_title = excluded.og_title, og_description = excluded.og_description, og_image = excluded.og_image, og_image_alt = excluded.og_image_alt,
-           og_image_width = excluded.og_image_width, og_image_height = excluded.og_image_height, updated_at = now()
+           og_image_width = excluded.og_image_width, og_image_height = excluded.og_image_height, content = excluded.content, updated_at = now()
          returning updated_at::text as version`,
         [
           key,
@@ -305,6 +310,7 @@ export async function saveTranslation(a: { key: string; lang: Lang; values: Stor
           values.ogImage ? values.ogImageAlt : null,
           values.ogImage ? values.ogImageWidth : null,
           values.ogImage ? values.ogImageHeight : null,
+          values.content && Object.keys(values.content).length ? JSON.stringify(values.content) : null,
         ],
       );
       await c.query("delete from faqs where page_key = $1 and lang = $2", [key, lang]);
@@ -353,7 +359,7 @@ export async function restoreVersion(id: number, allKeys: string[]): Promise<Sav
   const { rows } = await pool.query<{ page_key: string; lang: Lang; data: Partial<StoredValues> }>("select page_key, lang, data from page_versions where id = $1", [id]);
   if (!rows[0]) return { ok: false, error: "This version no longer exists." };
   const r = rows[0];
-  // a version saved before the sharing fields existed puts them back empty (the fallbacks)
+  // a version saved before the sharing fields or the page content existed puts them back to the fallbacks and defaults
   const res = await saveTranslation({ key: r.page_key, lang: r.lang, values: restoredValues(r.data), version: "", force: true, allKeys });
   return { ...res, key: r.page_key, lang: r.lang };
 }

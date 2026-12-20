@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BLOB_IMAGE, TABLE_LIMITS, safeHref } from "@/lib/blog/body";
 import type { Lang } from "@/lib/blog/types";
 import { uploadImage } from "./upload-client";
-import { IMAGE_ACCEPT, UPLOAD_OFF } from "./upload-text";
+import { IMAGE_ACCEPT, UPLOAD_OFF, type UploadFolder } from "./upload-text";
 
 const LANG_NAME: Record<Lang, string> = { ar: "Arabic", en: "English" };
 
@@ -33,6 +33,9 @@ const BlobImage = Image.extend({
 }).configure({ inline: false, allowBase64: false });
 
 type Panel = "link" | "image" | null;
+
+/** A page of this site the link panel offers: its key (what the link stores) and the name shown in the list. */
+export type PageLink = { key: string; label: string };
 
 /** The cursor is in a list or a quote, where the site shows no pictures, tables or dividers. */
 const inBlockOnly = (e: Editor) => e.isActive("bulletList") || e.isActive("orderedList") || e.isActive("blockquote");
@@ -63,6 +66,8 @@ function tableAt(e: Editor): { rows: number; cols: number; header: boolean } | n
  * cells, an optional header row, no merged cells). It fills the hidden input
  * `name` with the Tiptap JSON, which is what the form posts; until the text is changed the input keeps the body
  * exactly as it was loaded.
+ * variant "page" is the text card of a page section: H3 only (the card's own heading is the H2), no quotes,
+ * dividers or tables. Without `name` there is no hidden input: the caller takes the text from `onChange`.
  */
 export function BodyEditor({
   lang,
@@ -70,14 +75,28 @@ export function BodyEditor({
   initial,
   uploadOn,
   invalid,
+  variant = "post",
+  label = "Article text",
+  folder = "blog/posts",
+  onChange,
+  pages,
 }: {
   lang: Lang;
-  name: string;
+  /** The hidden input that carries the body in a form; none when left out. */
+  name?: string;
   /** The body as a Tiptap JSON string. */
   initial: string;
   /** Images can be uploaded (a Blob store is connected). */
   uploadOn: boolean;
   invalid?: boolean;
+  variant?: "post" | "page";
+  label?: string;
+  /** Where uploaded pictures go in the store. */
+  folder?: UploadFolder;
+  /** Called with the document on every change. */
+  onChange?: (doc: object) => void;
+  /** Pages of this site the link panel lets one pick (the link stores the page's key). */
+  pages?: PageLink[];
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [panel, setPanel] = useState<Panel>(null);
@@ -87,16 +106,24 @@ export function BodyEditor({
   // Filled once, and React holds no value for it: with value or defaultValue every re-render (a save, an error)
   // would put the body as it was loaded back into a hidden input, over what the editor has put there since.
   useEffect(() => {
-    if (input.current) input.current.value = initial;
+    if (name && input.current) input.current.value = initial;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const page = variant === "page";
+  // the latest onChange without making the editor depend on it
+  const changed = useRef(onChange);
+  useEffect(() => {
+    changed.current = onChange;
+  });
 
   const editor = useEditor({
     // rendered in the browser only: the server has no editor to match
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
-        heading: { levels: [2, 3] },
+        heading: { levels: page ? [3] : [2, 3] },
+        ...(page ? { blockquote: false, horizontalRule: false } : {}),
         // not shown on the site, so not offered
         code: false,
         codeBlock: false,
@@ -114,10 +141,7 @@ export function BodyEditor({
       }),
       BlobImage,
       // no column resizing: the site sizes the columns itself
-      Table.configure({ resizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell,
+      ...(page ? [] : [Table.configure({ resizable: false }), TableRow, TableHeader, TableCell]),
     ],
     content: parse(initial),
     editorProps: {
@@ -127,29 +151,31 @@ export function BodyEditor({
         lang,
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": `Article text (${LANG_NAME[lang]})`,
+        "aria-label": `${label} (${LANG_NAME[lang]})`,
       },
     },
     onUpdate: ({ editor: e }) => {
-      if (input.current) input.current.value = JSON.stringify(e.getJSON());
+      const doc = e.getJSON();
+      if (input.current) input.current.value = JSON.stringify(doc);
+      changed.current?.(doc);
     },
   });
 
   return (
-    <div className="fld body-editor" id={`wrap-${name}`} tabIndex={-1} aria-invalid={invalid ? true : undefined}>
-      <span className="lbl">Article text</span>
+    <div className="fld body-editor" id={name ? `wrap-${name}` : undefined} tabIndex={-1} aria-invalid={invalid ? true : undefined}>
+      <span className="lbl">{label}</span>
       {/* what the editor puts here is what gets saved */}
-      <input type="hidden" name={name} ref={input} />
+      {name && <input type="hidden" name={name} ref={input} />}
       <div className="rte">
         <div className="rte-top">
           {editor ? (
-            <Toolbar editor={editor} lang={lang} panel={panel} setPanel={setPanel} uploadOn={uploadOn} setNotice={setNotice} />
+            <Toolbar editor={editor} lang={lang} variant={variant} panel={panel} setPanel={setPanel} uploadOn={uploadOn} setNotice={setNotice} />
           ) : (
             <div className="rte-bar" aria-hidden="true" />
           )}
         </div>
-        {editor && panel === "link" && <LinkPanel editor={editor} close={() => setPanel(null)} />}
-        {editor && panel === "image" && <ImagePanel editor={editor} lang={lang} close={() => setPanel(null)} />}
+        {editor && panel === "link" && <LinkPanel editor={editor} pages={pages} close={() => setPanel(null)} />}
+        {editor && panel === "image" && <ImagePanel editor={editor} lang={lang} folder={folder} close={() => setPanel(null)} />}
         {editor && <AltPanel editor={editor} lang={lang} />}
         {notice && (
           <p className="rte-note err" role="alert">
@@ -158,7 +184,7 @@ export function BodyEditor({
         )}
         {editor ? <EditorContent editor={editor} /> : <div className="rich" dir={dir} aria-busy="true" />}
       </div>
-      {editor && <Count editor={editor} />}
+      {editor && !page && <Count editor={editor} />}
       {!uploadOn && <p className="muted small">{UPLOAD_OFF}</p>}
     </div>
   );
@@ -167,6 +193,7 @@ export function BodyEditor({
 function Toolbar({
   editor,
   lang,
+  variant,
   panel,
   setPanel,
   uploadOn,
@@ -174,11 +201,13 @@ function Toolbar({
 }: {
   editor: Editor;
   lang: Lang;
+  variant: "post" | "page";
   panel: Panel;
   setPanel: (p: Panel) => void;
   uploadOn: boolean;
   setNotice: (s: string) => void;
 }) {
+  const page = variant === "page";
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -191,8 +220,9 @@ function Toolbar({
       quote: e.isActive("blockquote"),
       link: e.isActive("link"),
       image: e.isActive("image"),
-      table: tableAt(e),
-      canSplit: e.can().splitCell(),
+      table: page ? null : tableAt(e),
+      // the table commands exist only where the table extensions are loaded
+      canSplit: page ? false : e.can().splitCell(),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -223,7 +253,7 @@ function Toolbar({
     <>
       <div className="rte-bar" role="toolbar" aria-label={`Text formatting (${LANG_NAME[lang]})`}>
         <span className="grp">
-          {btn("H2", "Heading (H2)", s.h2, block(() => run((c) => c.toggleHeading({ level: 2 }))))}
+          {!page && btn("H2", "Heading (H2)", s.h2, block(() => run((c) => c.toggleHeading({ level: 2 }))))}
           {btn("H3", "Subheading (H3)", s.h3, block(() => run((c) => c.toggleHeading({ level: 3 }))))}
           {btn("¶", "Plain paragraph", null, () => run((c) => c.setParagraph()))}
         </span>
@@ -239,8 +269,8 @@ function Toolbar({
         <span className="grp">
           {btn("• List", "Bulleted list", s.bullet, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBulletList()))))}
           {btn("1. List", "Numbered list", s.ordered, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleOrderedList()))))}
-          {btn("Quote", "Quote", s.quote, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBlockquote()))))}
-          {btn("Divider", "Divider (also ends the section above it)", null, block(() => {
+          {!page && btn("Quote", "Quote", s.quote, block(() => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBlockquote()))))}
+          {!page && btn("Divider", "Divider (also ends the section above it)", null, block(() => {
             if (s.bullet || s.ordered || s.quote) setNotice("Put the cursor in a plain paragraph (not in a list or a quote) to add a divider.");
             else run((c) => c.setHorizontalRule());
           }))}
@@ -252,7 +282,7 @@ function Toolbar({
             if (s.bullet || s.ordered || s.quote) setNotice(NOT_HERE);
             else setPanel(panel === "image" ? null : "image");
           }), !uploadOn)}
-          {btn("Table", "Insert a table", null, () => {
+          {!page && btn("Table", "Insert a table", null, () => {
             if (t) setNotice("The cursor is already in a table.");
             else if (s.bullet || s.ordered || s.quote) setNotice(TABLE_NOT_HERE);
             else run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }));
@@ -286,7 +316,7 @@ function Toolbar({
   );
 }
 
-function LinkPanel({ editor, close }: { editor: Editor; close: () => void }) {
+function LinkPanel({ editor, pages, close }: { editor: Editor; pages?: PageLink[]; close: () => void }) {
   const id = useId();
   const [href, setHref] = useState(() => String(editor.getAttributes("link").href ?? ""));
   const [error, setError] = useState("");
@@ -303,6 +333,24 @@ function LinkPanel({ editor, close }: { editor: Editor; close: () => void }) {
   };
   return (
     <div className="rte-panel" role="group" aria-label="Link">
+      {pages && (
+        <>
+          <select
+            aria-label="Link to a page on this site"
+            value={pages.some((p) => p.key === href) ? href : ""}
+            onChange={(e) => {
+              setHref(e.target.value);
+              setError("");
+            }}
+          >
+            <option value="">Choose a page…</option>
+            {pages.map((p) => (
+              <option key={p.key} value={p.key}>{p.label}</option>
+            ))}
+          </select>
+          <span className="muted small">Links to a page of this site follow it when its URL changes.</span>
+        </>
+      )}
       <label htmlFor={id}>Link address</label>
       <input
         id={id}
@@ -332,7 +380,7 @@ function LinkPanel({ editor, close }: { editor: Editor; close: () => void }) {
   );
 }
 
-function ImagePanel({ editor, lang, close }: { editor: Editor; lang: Lang; close: () => void }) {
+function ImagePanel({ editor, lang, folder, close }: { editor: Editor; lang: Lang; folder: UploadFolder; close: () => void }) {
   const id = useId();
   const [file, setFile] = useState<File | null>(null);
   const [alt, setAlt] = useState("");
@@ -349,7 +397,7 @@ function ImagePanel({ editor, lang, close }: { editor: Editor; lang: Lang; close
     setError("");
     setProgress(0);
     try {
-      const img = await uploadImage(file, "blog/posts", setProgress);
+      const img = await uploadImage(file, folder, setProgress);
       if (inBlockOnly(editor)) throw new Error(NOT_HERE);
       editor.chain().focus().setImage({ src: img.url, alt: alt.trim(), width: img.width, height: img.height }).run();
       close();

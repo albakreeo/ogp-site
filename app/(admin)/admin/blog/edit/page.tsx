@@ -10,6 +10,7 @@ import { SITE_URL } from "@/lib/seo";
 import { EditorForm } from "../../pages/edit/editor-form";
 import { formValues, shareContext } from "../../pages/edit/values";
 import { gate, uploadOn } from "../gate";
+import { pageLinks } from "../page-links";
 import { STATE_LABEL, catName, editPostHref, postTitle, stateText } from "../labels";
 import { PostForm, type PostFormValues } from "./post-form";
 
@@ -95,6 +96,7 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
         authors={blog.authors.map((a) => ({ value: String(a.id), label: a.t.en.name.trim() || a.t.ar.name.trim() || a.slug }))}
         services={SERVICES.map((s) => ({ value: s.slug, label: s.h1.en }))}
         posts={blog.posts.filter((p) => p.id !== post.id).map((p) => ({ value: String(p.id), label: postTitle(p) }))}
+        pages={pageLinks(data)}
         uploadOn={uploadOn()}
         startLang={lang}
         lastSaved={riyadhDate(post.updatedAt)}

@@ -11,6 +11,7 @@ import {
   AuditPoints,
   Band,
   Big,
+  Body,
   CaseCard,
   CaseGrid,
   CtaBand,
@@ -27,8 +28,8 @@ import {
   ServiceCard,
   Steps,
   Table,
-  Text,
   ToolsGrid,
+  headingId,
   type Info,
 } from "./blocks";
 import { Stats } from "./home-sections";
@@ -50,13 +51,37 @@ import { SERVICE_DEPTH } from "./content/services";
 import { INDUSTRY_FAQ, SEASONS, SERVICE_EXTRA } from "./content/extras";
 import { TOOLS, findTool, type Tool } from "./content/tools";
 import { CASE_DEPTH, INDUSTRY_DEPTH } from "./content/cases-industries";
-import type { QA } from "./content-types";
+import type { QA, Shown } from "./content-types";
+import { isLongText, sectionDoc, shownList, shownProse, shownText, type ContentField, type PageContent } from "../pages/content";
 
 export const abs = (lang: Lang, path: string) => `${SITE_URL}${to(lang, path) === "/" ? "/" : to(lang, path)}`;
 export const ORG = { "@id": `${SITE_URL}/#organization` };
 
-/** What the page shows that /admin/pages can change. */
-export type View = { h1: string; /** the meta description in effect */ description: string; faq: QA[] };
+/**
+ * What the page shows that /admin/pages can change. Besides the H1, the description and the questions, every
+ * section text a template wraps in an accessor is a "page content" field (lib/pages/content.ts): `id` is
+ * "<section>.<part>" (the band's id, then title, sub, lead, items, ...), `def` the code's text in this language.
+ * An unedited field returns `def` itself, so the page renders exactly as the code always did.
+ */
+export type View = {
+  h1: string;
+  /** the meta description in effect */
+  description: string;
+  faq: QA[];
+  /** A heading or a line of text. */
+  text: (id: string, def: string) => string;
+  /**
+   * The cards of a grid. Edited cards carry the edited words in both language slots and keep everything else
+   * (the icon) from the code card at the same place, cycling when there are more cards than in the code.
+   */
+  list: <I extends { t: T; d?: T }>(id: string, def: I[]) => I[];
+  /** Cards of one line each (PointCards). */
+  points: (id: string, def: T[]) => T[];
+  /** A text card: its heading (when it has one) and its paragraphs and points, or the edited rich text. */
+  prose: <S extends { h?: T; p: T[]; list?: T[] }>(id: string, def: S) => Shown<S>;
+  /** Several text cards of one band: each is a prose field "<section>.<its English heading as a slug>". */
+  proses: <S extends { h: T; p: T[]; list?: T[] }>(section: string, defs: S[]) => Shown<S>[];
+};
 export type Page = {
   type: PageType;
   title: string;
@@ -71,6 +96,8 @@ export type Page = {
   faqSchema?: boolean;
   /** The main visible step list, which HowTo schema can be built from. */
   steps?: { t: T; d: T }[];
+  /** The page content field that shows `steps` (when they can be edited), so HowTo follows the steps as shown. */
+  stepsField?: string;
   /** The main JSON-LD objects, without BreadcrumbList and FAQPage. */
   schema?: (v: View) => object[];
   body: (v: View) => React.ReactNode;
@@ -81,6 +108,55 @@ const NAMES = {
   work: { en: "Our work", ar: "أعمالنا" },
   industries: { en: "Industries", ar: "القطاعات" },
 } satisfies Record<string, T>;
+
+const both = (s: string): T => ({ en: s, ar: s });
+
+/**
+ * The View of a page in one language over its stored content (`{}` = the code everywhere). With `collect`, every
+ * field the page asks for is added to it with its default, which is how the editor learns a page's fields.
+ */
+export function contentView(lang: Lang, base: Pick<View, "h1" | "description" | "faq">, content: PageContent, collect?: ContentField[]): View {
+  const seen = new Map<string, string>();
+  // the same field may be read twice (a card's heading, then its text); two different fields under one id stop the build
+  const note = (f: ContentField) => {
+    if (!collect) return;
+    const was = seen.get(f.id);
+    if (was !== undefined && was !== JSON.stringify(f)) throw new Error(`The page content field "${f.id}" is used for two different texts on one page.`);
+    // read again further down (the tool hero shows the first deliverables): the field goes where it is read last
+    if (was !== undefined) collect.splice(collect.findIndex((x) => x.id === f.id), 1);
+    seen.set(f.id, JSON.stringify(f));
+    collect.push(f);
+  };
+  const prose = <S extends { h?: T; p: T[]; list?: T[] }>(id: string, def: S): Shown<S> => {
+    const heading = Boolean(def.h);
+    note({ id, kind: "prose", heading, def: { h: def.h?.[lang] ?? "", body: sectionDoc(def.p.map((x) => x[lang]), def.list?.map((x) => x[lang])) } });
+    const v = shownProse(content[id], heading);
+    if (!v) return def;
+    return { ...def, ...(def.h ? { h: both(v.h), id: headingId(def.h) } : {}), doc: v.body };
+  };
+  return {
+    ...base,
+    text: (id, def) => {
+      note({ id, kind: "text", def, long: isLongText(id) });
+      return shownText(content[id]) ?? def;
+    },
+    list: (id, def) => {
+      if (!def.length) return def;
+      const withText = def.some((x) => x.d);
+      note({ id, kind: "list", withText, def: def.map((x) => ({ t: x.t[lang], d: x.d?.[lang] ?? "" })) });
+      const v = shownList(content[id], withText);
+      return v ? (v.map((e, n) => ({ ...def[n % def.length], t: both(e.t), d: e.d ? both(e.d) : undefined })) as typeof def) : def;
+    },
+    points: (id, def) => {
+      if (!def.length) return def;
+      note({ id, kind: "list", withText: false, def: def.map((x) => ({ t: x[lang], d: "" })) });
+      const v = shownList(content[id], false);
+      return v ? v.map((e) => both(e.t)) : def;
+    },
+    prose,
+    proses: (section, defs) => defs.map((d) => prose(`${section}.${headingId(d.h).slice(2)}`, d)),
+  };
+}
 
 /* ---------- building blocks ---------- */
 
@@ -318,10 +394,13 @@ function servicesIndex(lang: Lang): Page {
           h1
           id="hero"
           kind="dot"
-          sub={L(
-            lang,
-            "Each service has its own page explaining the problem it solves, how we work and the related results. Paid ads and tracking are our core.",
-            "لكل خدمة صفحة تشرح المشكلة التي تحلها وطريقة عملنا والنتائج المرتبطة بها. الإعلانات المدفوعة والتتبع هما جوهر عملنا.",
+          sub={v.text(
+            "hero.sub",
+            L(
+              lang,
+              "Each service has its own page explaining the problem it solves, how we work and the related results. Paid ads and tracking are our core.",
+              "لكل خدمة صفحة تشرح المشكلة التي تحلها وطريقة عملنا والنتائج المرتبطة بها. الإعلانات المدفوعة والتتبع هما جوهر عملنا.",
+            ),
           )}
           title={v.h1}
         >
@@ -332,7 +411,7 @@ function servicesIndex(lang: Lang): Page {
             ))}
           </div>
         </Band>
-        <Band id="choose" kind="tint" title={L(lang, "Which service fits your goal?", "أي خدمة تناسب هدفك؟")}>
+        <Band id="choose" kind="tint" title={v.text("choose.title", L(lang, "Which service fits your goal?", "أي خدمة تناسب هدفك؟"))}>
           <Table
             head={[{ en: "Your goal", ar: "هدفك" }, { en: "We start with", ar: "نبدأ بـ" }, { en: "Then", ar: "ثم" }]}
             lang={lang}
@@ -345,22 +424,22 @@ function servicesIndex(lang: Lang): Page {
             ]}
           />
         </Band>
-        <Band id="process" title={L(lang, "How we work", "كيف نعمل")}>
+        <Band id="process" title={v.text("process.title", L(lang, "How we work", "كيف نعمل"))}>
           <Steps items={SERVICE_STEPS} lang={lang} />
         </Band>
-        <Band id="get" kind="dot" title={L(lang, "What you get in every service", "ما تحصل عليه في كل خدمة")}>
-          <InfoCards items={RECEIVE} lang={lang} />
+        <Band id="get" kind="dot" title={v.text("get.title", L(lang, "What you get in every service", "ما تحصل عليه في كل خدمة"))}>
+          <InfoCards items={v.list("get.items", RECEIVE)} lang={lang} />
         </Band>
-        <Band id="platforms" title={L(lang, "Platforms we work on", "المنصات التي نعمل عليها")}>
+        <Band id="platforms" title={v.text("platforms.title", L(lang, "Platforms we work on", "المنصات التي نعمل عليها"))}>
           <Pills items={PLATFORMS} lang={lang} />
         </Band>
         <Band id="about-services" kind="tint">
-          <ProseCards lang={lang} sections={SERVICES_HUB.intro} />
+          <ProseCards lang={lang} sections={v.proses("about-services", SERVICES_HUB.intro)} />
         </Band>
-        <Band id="industries" title={L(lang, "Industries we serve", "القطاعات التي نخدمها")}>
+        <Band id="industries" title={v.text("industries.title", L(lang, "Industries we serve", "القطاعات التي نخدمها"))}>
           <IndustryGrid lang={lang} />
         </Band>
-        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about services", "أسئلة عن الخدمات")} />
+        <FaqForm items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Questions about services", "أسئلة عن الخدمات"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -404,18 +483,18 @@ function servicePage(lang: Lang, s: Service): Page {
           aside={
             <>
               <Art name={SERVICE_ART[s.slug]} />
-              <h2>{L(lang, "Are you facing this?", "هل تواجه هذا؟")}</h2>
-              <Problems items={s.problems} lang={lang} />
+              <h2>{v.text("hero.aside", L(lang, "Are you facing this?", "هل تواجه هذا؟"))}</h2>
+              <Problems items={v.list("hero.problems", s.problems)} lang={lang} />
             </>
           }
           h1={v.h1}
-          lead={s.lead[lang]}
+          lead={v.text("hero.lead", s.lead[lang])}
           tag={s.name[lang]}
         >
           <Actions lang={lang} />
           {s.proof && <span className="tag">{s.proof[lang]}</span>}
         </HeroSplit>
-        <Band id="who" sub={L(lang, "We offer it to businesses with similar needs", "نقدمها لأنشطة تتشابه في احتياجها")} title={L(lang, "Who this service is for", "لمن هذه الخدمة")}>
+        <Band id="who" sub={v.text("who.sub", L(lang, "We offer it to businesses with similar needs", "نقدمها لأنشطة تتشابه في احتياجها"))} title={v.text("who.title", L(lang, "Who this service is for", "لمن هذه الخدمة"))}>
           <ul className={`grid g${s.industries.length} m2`}>
             {s.industries.map((i) => (
               <li className="card rv" key={i}>
@@ -428,40 +507,40 @@ function servicePage(lang: Lang, s: Service): Page {
             ))}
           </ul>
         </Band>
-        <Band id="deliver" kind="tint" sub={L(lang, "Clear deliverables you receive and review", "مخرجات واضحة تستلمها وتراجعها")} title={L(lang, "What exactly we do", "ماذا نقدم بالتحديد")}>
-          <InfoCards cols="g4 m1" items={depth.deliver.map((d, n) => ({ icon: DELIVER_ICONS[n % DELIVER_ICONS.length], ...d }))} lang={lang} />
+        <Band id="deliver" kind="tint" sub={v.text("deliver.sub", L(lang, "Clear deliverables you receive and review", "مخرجات واضحة تستلمها وتراجعها"))} title={v.text("deliver.title", L(lang, "What exactly we do", "ماذا نقدم بالتحديد"))}>
+          <InfoCards cols="g4 m1" items={v.list("deliver.items", depth.deliver.map((d, n) => ({ icon: DELIVER_ICONS[n % DELIVER_ICONS.length], ...d })))} lang={lang} />
         </Band>
-        <Band id="process" sub={L(lang, "Four stages with defined deliverables in each", "أربع مراحل بمخرجات محددة في كل مرحلة")} title={L(lang, "How we work", "كيف نعمل")}>
+        <Band id="process" sub={v.text("process.sub", L(lang, "Four stages with defined deliverables in each", "أربع مراحل بمخرجات محددة في كل مرحلة"))} title={v.text("process.title", L(lang, "How we work", "كيف نعمل"))}>
           <Steps items={SERVICE_STEPS} lang={lang} />
           <More lang={lang} links={[{ href: "/process", label: L(lang, "Our methodology in detail", "منهجيتنا بالتفصيل") }]} />
         </Band>
-        <Band id="kpis" kind="dot" sub={L(lang, "The decision numbers we show in every report", "أرقام القرار التي نعرضها في كل تقرير")} title={L(lang, "Indicators we measure for you", "مؤشرات نقيسها لك")}>
-          <InfoCards items={extra.kpis} lang={lang} />
+        <Band id="kpis" kind="dot" sub={v.text("kpis.sub", L(lang, "The decision numbers we show in every report", "أرقام القرار التي نعرضها في كل تقرير"))} title={v.text("kpis.title", L(lang, "Indicators we measure for you", "مؤشرات نقيسها لك"))}>
+          <InfoCards items={v.list("kpis.items", extra.kpis)} lang={lang} />
         </Band>
         <Band id="platforms" kind="tint">
-          <ProseCards lang={lang} sections={text} />
+          <ProseCards lang={lang} sections={v.proses("platforms", text)} />
         </Band>
-        <Band id="tools" title={L(lang, "Tools and platforms we work with", "الأدوات والمنصات التي نعمل بها")}>
+        <Band id="tools" title={v.text("tools.title", L(lang, "Tools and platforms we work with", "الأدوات والمنصات التي نعمل بها"))}>
           <Pills items={extra.tools} lang={lang} />
         </Band>
         {mistakes ? (
-          <Band id="mistakes" sub={mistakes.p[0][lang]} title={mistakes.h[lang]}>
-            <PointCards cols="g2" icon="alert" items={mistakes.list!} lang={lang} />
+          <Band id="mistakes" sub={v.text("mistakes.sub", mistakes.p[0][lang])} title={v.text("mistakes.title", mistakes.h[lang])}>
+            <PointCards cols="g2" icon="alert" items={v.points("mistakes.items", mistakes.list!)} lang={lang} />
           </Band>
         ) : (
-          <Band id="mistakes" sub={L(lang, "We study them in the first audit and fix them", "ندرسها في التدقيق الأول ونصلحها")} title={L(lang, "Common mistakes we avoid", "أخطاء شائعة نتجنبها")}>
-            <PointCards cols="g2" icon="alert" items={extra.mistakes} lang={lang} />
+          <Band id="mistakes" sub={v.text("mistakes.sub", L(lang, "We study them in the first audit and fix them", "ندرسها في التدقيق الأول ونصلحها"))} title={v.text("mistakes.title", L(lang, "Common mistakes we avoid", "أخطاء شائعة نتجنبها"))}>
+            <PointCards cols="g2" icon="alert" items={v.points("mistakes.items", extra.mistakes)} lang={lang} />
           </Band>
         )}
-        <Band id="compare" kind="dot" title={L(lang, "With us or with the usual approach?", "معنا أم مع الطريقة المعتادة؟")}>
+        <Band id="compare" kind="dot" title={v.text("compare.title", L(lang, "With us or with the usual approach?", "معنا أم مع الطريقة المعتادة؟"))}>
           <Table head={COMPARE_HEAD} lang={lang} rows={COMPARE} />
         </Band>
-        <Band id="pricing" sub={L(lang, "We provide a written scope of work after the free audit", "نقدم نطاق عمل مكتوبا بعد التحليل المجاني")} title={L(lang, "What affects pricing?", "ما الذي يؤثر على التسعير؟")}>
-          <InfoCards cols="g4 m2" items={extra.pricing.map((t, n) => ({ icon: PRICING_ICONS[n], t }))} lang={lang} />
+        <Band id="pricing" sub={v.text("pricing.sub", L(lang, "We provide a written scope of work after the free audit", "نقدم نطاق عمل مكتوبا بعد التحليل المجاني"))} title={v.text("pricing.title", L(lang, "What affects pricing?", "ما الذي يؤثر على التسعير؟"))}>
+          <InfoCards cols="g4 m2" items={v.list("pricing.items", extra.pricing.map((t, n) => ({ icon: PRICING_ICONS[n], t })))} lang={lang} />
           <More lang={lang} links={[{ href: "/engagement", label: L(lang, "What each engagement level includes", "ماذا يشمل كل مستوى من مستويات العمل") }]} />
         </Band>
         {c && (
-          <Band id="result" kind="navy" title={L(lang, "Related result", "نتيجة مرتبطة")}>
+          <Band id="result" kind="navy" title={v.text("result.title", L(lang, "Related result", "نتيجة مرتبطة"))}>
             <ResultPair c={c} lang={lang}>
               <span className="tag">{findIndustry(c.industry)!.name[lang]}</span>
               <h3>{c.client[lang]}</h3>
@@ -472,8 +551,8 @@ function servicePage(lang: Lang, s: Service): Page {
             </ResultPair>
           </Band>
         )}
-        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about this service", "أسئلة عن هذه الخدمة")} />
-        <Band id="related" title={L(lang, "Works well with", "خدمات مكمّلة")}>
+        <FaqForm items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Questions about this service", "أسئلة عن هذه الخدمة"))} />
+        <Band id="related" title={v.text("related.title", L(lang, "Works well with", "خدمات مكمّلة"))}>
           <ServiceGrid lang={lang} slugs={s.related} />
         </Band>
         <Closing lang={lang} />
@@ -501,15 +580,15 @@ function workIndex(lang: Lang, clients: string): Page {
           h1
           id="hero"
           kind="dot"
-          sub={L(lang, "Every number below is measured against real sales, orders or enrollments. Each one has its own case study.", "كل رقم هنا مقاس بالمبيعات أو الطلبات أو التسجيلات الفعلية، ولكل منها دراسة حالة خاصة.")}
+          sub={v.text("hero.sub", L(lang, "Every number below is measured against real sales, orders or enrollments. Each one has its own case study.", "كل رقم هنا مقاس بالمبيعات أو الطلبات أو التسجيلات الفعلية، ولكل منها دراسة حالة خاصة."))}
           title={v.h1}
         >
           <h2 className="vh">{L(lang, "Case studies", "دراسات الحالة")}</h2>
           <CaseGrid cols="g2 m2" lang={lang} />
         </Band>
-        <Band id="method" kind="tint" title={L(lang, "How we measure a result", "كيف نقيس النتيجة")}>
+        <Band id="method" kind="tint" title={v.text("method.title", L(lang, "How we measure a result", "كيف نقيس النتيجة"))}>
           <div className="card prose narrow rv">
-            <Text lang={lang} x={{ p: WORK_METHOD }} />
+            <Body lang={lang} x={v.prose("method.text", { p: WORK_METHOD })} />
           </div>
         </Band>
         <Band id="clients" title={clients}>
@@ -521,16 +600,16 @@ function workIndex(lang: Lang, clients: string): Page {
             ))}
           </ul>
         </Band>
-        <Band id="build" kind="dot" title={L(lang, "How we build the result", "كيف نبني النتيجة")}>
-          <Steps items={BUILD_RESULT} lang={lang} />
+        <Band id="build" kind="dot" title={v.text("build.title", L(lang, "How we build the result", "كيف نبني النتيجة"))}>
+          <Steps items={v.list("build.items", BUILD_RESULT)} lang={lang} />
         </Band>
-        <Band id="story" title={L(lang, "What we show in every story", "ماذا نعرض في كل قصة")}>
-          <InfoCards cols="g3 m1" items={STORY_PARTS} lang={lang} />
+        <Band id="story" title={v.text("story.title", L(lang, "What we show in every story", "ماذا نعرض في كل قصة"))}>
+          <InfoCards cols="g3 m1" items={v.list("story.items", STORY_PARTS)} lang={lang} />
         </Band>
-        <Band id="industries" kind="tint" title={NAMES.industries[lang]}>
+        <Band id="industries" kind="tint" title={v.text("industries.title", NAMES.industries[lang])}>
           <IndustryGrid lang={lang} />
         </Band>
-        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about our work", "أسئلة عن أعمالنا")} />
+        <FaqForm items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Questions about our work", "أسئلة عن أعمالنا"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -558,12 +637,12 @@ function casePage(lang: Lang, c: Case): Page {
             </>
           }
           h1={v.h1}
-          lead={c.goal[lang]}
+          lead={v.text("hero.lead", c.goal[lang])}
           tag={L(lang, "Case study", "دراسة حالة")}
         >
           <Actions lang={lang} />
         </HeroSplit>
-        <Band id="client" title={L(lang, "About the client", "عن العميل")}>
+        <Band id="client" title={v.text("client.title", L(lang, "About the client", "عن العميل"))}>
           <div className="grid g4 m2">
             <Fact icon="store" label={L(lang, "Client", "العميل")}>
               {c.client[lang]}
@@ -584,30 +663,30 @@ function casePage(lang: Lang, c: Case): Page {
             </Fact>
           </div>
         </Band>
-        <Band id="goal" kind="tint" sub={c.goal[lang]} title={L(lang, "The goal", "الهدف")}>
-          <ProseCards lang={lang} sections={sections.slice(0, 2)} />
+        <Band id="goal" kind="tint" sub={v.text("goal.sub", c.goal[lang])} title={v.text("goal.title", L(lang, "The goal", "الهدف"))}>
+          <ProseCards lang={lang} sections={v.proses("goal", sections.slice(0, 2))} />
         </Band>
-        <Band id="did" kind="dot" title={L(lang, "What we did", "ماذا فعلنا")}>
-          <Steps cols="g3 m1" items={c.did.map((t) => ({ t }))} lang={lang} />
+        <Band id="did" kind="dot" title={v.text("did.title", L(lang, "What we did", "ماذا فعلنا"))}>
+          <Steps cols="g3 m1" items={v.list("did.items", c.did.map((t) => ({ t })))} lang={lang} />
           <div className="gap" />
-          <ProseCards lang={lang} sections={sections.slice(2, 3)} />
+          <ProseCards lang={lang} sections={v.proses("did", sections.slice(2, 3))} />
         </Band>
-        <Band id="services" title={L(lang, "Services used", "الخدمات المستخدمة")}>
+        <Band id="services" title={v.text("services.title", L(lang, "Services used", "الخدمات المستخدمة"))}>
           <ServiceGrid lang={lang} slugs={c.services} />
         </Band>
-        <Band id="result" kind="navy" title={L(lang, "The result and how it was measured", "النتيجة وطريقة قياسها")}>
+        <Band id="result" kind="navy" title={v.text("result.title", L(lang, "The result and how it was measured", "النتيجة وطريقة قياسها"))}>
           <ResultPair c={c} lang={lang}>
             <div className="ch">
               <Chip name="check" />
-              <h3>{L(lang, "How it was measured", "طريقة القياس")}</h3>
+              <h3>{v.text("result.measured-title", L(lang, "How it was measured", "طريقة القياس"))}</h3>
             </div>
-            <p>{c.measured[lang]}</p>
+            <p>{v.text("result.measured", c.measured[lang])}</p>
           </ResultPair>
           <div className="gap" />
-          <ProseCards lang={lang} sections={sections.slice(3, 4)} />
+          <ProseCards lang={lang} sections={v.proses("result", sections.slice(3, 4))} />
         </Band>
         <Band id="more" kind="dot">
-          <ProseCards lang={lang} sections={sections.slice(4)} />
+          <ProseCards lang={lang} sections={v.proses("more", sections.slice(4))} />
           <More lang={lang} links={[{ href: "/work", label: L(lang, "All case studies", "كل دراسات الحالة") }]} />
         </Band>
         <AuditBand lang={lang} />
@@ -637,16 +716,16 @@ function industriesIndex(lang: Lang): Page {
           h1
           id="hero"
           kind="dot"
-          sub={L(lang, "Each industry measures success differently: orders, paying users, enrollments or bookings. We start from yours.", "كل قطاع يقيس النجاح بطريقة مختلفة: طلبات، أو مستخدمون يدفعون، أو تسجيلات، أو حجوزات. ونحن نبدأ من مقياسك أنت.")}
+          sub={v.text("hero.sub", L(lang, "Each industry measures success differently: orders, paying users, enrollments or bookings. We start from yours.", "كل قطاع يقيس النجاح بطريقة مختلفة: طلبات، أو مستخدمون يدفعون، أو تسجيلات، أو حجوزات. ونحن نبدأ من مقياسك أنت."))}
           title={v.h1}
         >
           <h2 className="vh">{NAMES.industries[lang]}</h2>
           <IndustryGrid cols="g2 m2" extra lang={lang} />
         </Band>
-        <Band id="why" kind="tint" title={L(lang, "Why industry specialization?", "لماذا التخصص القطاعي؟")}>
-          <InfoCards cols="g4 m2" items={WHY_INDUSTRY} lang={lang} />
+        <Band id="why" kind="tint" title={v.text("why.title", L(lang, "Why industry specialization?", "لماذا التخصص القطاعي؟"))}>
+          <InfoCards cols="g4 m2" items={v.list("why.items", WHY_INDUSTRY)} lang={lang} />
         </Band>
-        <Band id="services" title={L(lang, "Most requested services by industry", "الخدمات الأكثر طلبا حسب القطاع")}>
+        <Band id="services" title={v.text("services.title", L(lang, "Most requested services by industry", "الخدمات الأكثر طلبا حسب القطاع"))}>
           <Table
             head={[{ en: "Industry", ar: "القطاع" }, { en: "Services", ar: "الخدمات" }]}
             lang={lang}
@@ -654,15 +733,15 @@ function industriesIndex(lang: Lang): Page {
           />
         </Band>
         <Band id="about-industries" kind="dot">
-          <ProseCards lang={lang} sections={INDUSTRIES_HUB.intro} />
+          <ProseCards lang={lang} sections={v.proses("about-industries", INDUSTRIES_HUB.intro)} />
         </Band>
-        <Band id="results" title={L(lang, "Results by industry", "نتائج من القطاعات")}>
+        <Band id="results" title={v.text("results.title", L(lang, "Results by industry", "نتائج من القطاعات"))}>
           <CaseGrid lang={lang} />
         </Band>
-        <Band id="process" kind="dot" title={L(lang, "How we start with your industry", "كيف نبدأ مع قطاعك")}>
-          <Steps items={INDUSTRY_START} lang={lang} />
+        <Band id="process" kind="dot" title={v.text("process.title", L(lang, "How we start with your industry", "كيف نبدأ مع قطاعك"))}>
+          <Steps items={v.list("process.items", INDUSTRY_START)} lang={lang} />
         </Band>
-        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about industries", "أسئلة عن القطاعات")} />
+        <FaqForm items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Questions about industries", "أسئلة عن القطاعات"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -687,28 +766,28 @@ function industryPage(lang: Lang, slug: string): Page {
           aside={
             <>
               <Art name={INDUSTRY_ART[i.slug]} />
-              <h2>{L(lang, "What matters in this industry", "ما الذي يهم في هذا القطاع")}</h2>
-              <Problems items={i.needs} lang={lang} />
+              <h2>{v.text("hero.aside", L(lang, "What matters in this industry", "ما الذي يهم في هذا القطاع"))}</h2>
+              <Problems items={v.list("hero.problems", i.needs)} lang={lang} />
             </>
           }
           h1={v.h1}
-          lead={i.lead[lang]}
+          lead={v.text("hero.lead", i.lead[lang])}
           tag={i.name[lang]}
         >
           <Actions lang={lang} />
         </HeroSplit>
-        <Band id="journey" kind="tint" sub={L(lang, "We design campaigns around decision stages", "نصمم الحملات على مراحل القرار")} title={L(lang, "Customer journey in this industry", "رحلة العميل في هذا القطاع")}>
-          <Steps items={JOURNEY} lang={lang} />
+        <Band id="journey" kind="tint" sub={v.text("journey.sub", L(lang, "We design campaigns around decision stages", "نصمم الحملات على مراحل القرار"))} title={v.text("journey.title", L(lang, "Customer journey in this industry", "رحلة العميل في هذا القطاع"))}>
+          <Steps items={v.list("journey.items", JOURNEY)} lang={lang} />
         </Band>
-        <Band id="services" title={L(lang, "The services that make the difference", "الخدمات التي تصنع الفرق")}>
+        <Band id="services" title={v.text("services.title", L(lang, "The services that make the difference", "الخدمات التي تصنع الفرق"))}>
           <ServiceGrid lang={lang} slugs={i.services} />
         </Band>
         <Band id="measure" kind="dot">
-          <ProseCards lang={lang} sections={[problems, measure]} />
+          <ProseCards lang={lang} sections={v.proses("measure", [problems, measure])} />
         </Band>
-        <Band id="seasons" kind="tint" sub={L(lang, "We plan early so we don't start after competitors", "نخطط مبكرا حتى لا نبدأ والمنافسون سبقونا")} title={L(lang, "Seasons calendar", "تقويم المواسم")}>
+        <Band id="seasons" kind="tint" sub={v.text("seasons.sub", L(lang, "We plan early so we don't start after competitors", "نخطط مبكرا حتى لا نبدأ والمنافسون سبقونا"))} title={v.text("seasons.title", L(lang, "Seasons calendar", "تقويم المواسم"))}>
           <div className="grid g3 m2">
-            {SEASONS.map((x) => (
+            {v.list("seasons.items", SEASONS).map((x) => (
               <div className="card rv" key={x.t.en}>
                 <h3>{x.t[lang]}</h3>
                 <p>{x.d[lang]}</p>
@@ -716,23 +795,23 @@ function industryPage(lang: Lang, slug: string): Page {
             ))}
           </div>
         </Band>
-        <Band id="mistakes" sub={mistakes.p[0][lang]} title={mistakes.h[lang]}>
-          <PointCards cols={mistakes.list!.length === 3 ? "g3 m1" : "g2"} icon="alert" items={mistakes.list!} lang={lang} />
+        <Band id="mistakes" sub={v.text("mistakes.sub", mistakes.p[0][lang])} title={v.text("mistakes.title", mistakes.h[lang])}>
+          <PointCards cols={mistakes.list!.length === 3 ? "g3 m1" : "g2"} icon="alert" items={v.points("mistakes.items", mistakes.list!)} lang={lang} />
         </Band>
-        <Band id="results" kind="navy" title={L(lang, "Results in this industry", "نتائج في هذا القطاع")}>
+        <Band id="results" kind="navy" title={v.text("results.title", L(lang, "Results in this industry", "نتائج في هذا القطاع"))}>
           <div className="grid g2 pair">
             {cases.map((c) => (
               <CaseCard c={c} key={c.slug} lang={lang} />
             ))}
             <div className="card rv">
-              <h3>{example.h[lang]}</h3>
-              <Text lang={lang} x={example} />
+              <h3>{v.prose("results.example", example).h[lang]}</h3>
+              <Body lang={lang} x={v.prose("results.example", example)} />
             </div>
           </div>
         </Band>
-        <Band id="first-call" title={first.h[lang]}>
+        <Band id="first-call" title={v.prose("first-call.text", first).h[lang]}>
           <div className="card prose narrow rv">
-            <Text lang={lang} x={first} />
+            <Body lang={lang} x={v.prose("first-call.text", first)} />
           </div>
         </Band>
         <FaqForm items={v.faq} lang={lang} />
@@ -777,13 +856,14 @@ function processPage(lang: Lang): Page {
     crumbs,
     faq: FAQ.slice(0, 5),
     steps: PROCESS_START,
+    stepsField: "start.items",
     body: (v) => (
       <>
         <Band
           h1
           id="hero"
           kind="dot"
-          sub={L(lang, "A continuous workflow that cuts wasted spend and raises the return on your investment, with measurement before spending.", "دورة عمل مستمرة تقلل الهدر المالي وترفع كفاءة الاستثمار، والقياس فيها يسبق الإنفاق.")}
+          sub={v.text("hero.sub", L(lang, "A continuous workflow that cuts wasted spend and raises the return on your investment, with measurement before spending.", "دورة عمل مستمرة تقلل الهدر المالي وترفع كفاءة الاستثمار، والقياس فيها يسبق الإنفاق."))}
           title={v.h1}
         >
           <div className="rowc c">
@@ -791,23 +871,23 @@ function processPage(lang: Lang): Page {
             <WhatsAppButton lang={lang} />
           </div>
         </Band>
-        <Band id="start" title={L(lang, "How we start", "كيف نبدأ")}>
-          <Steps items={PROCESS_START} lang={lang} />
+        <Band id="start" title={v.text("start.title", L(lang, "How we start", "كيف نبدأ"))}>
+          <Steps items={v.list("start.items", PROCESS_START)} lang={lang} />
         </Band>
-        <Band id="cycle" kind="tint" sub={L(lang, "Once we start, the work runs in a cycle that repeats every period.", "بعد البدء، يسير العمل في دورة تتكرر كل فترة.")} title={L(lang, "The performance growth cycle", "دورة نمو الأداء")}>
-          <Steps cols="g5 m2" items={PROCESS_CYCLE} lang={lang} />
+        <Band id="cycle" kind="tint" sub={v.text("cycle.sub", L(lang, "Once we start, the work runs in a cycle that repeats every period.", "بعد البدء، يسير العمل في دورة تتكرر كل فترة."))} title={v.text("cycle.title", L(lang, "The performance growth cycle", "دورة نمو الأداء"))}>
+          <Steps cols="g5 m2" items={v.list("cycle.items", PROCESS_CYCLE)} lang={lang} />
         </Band>
-        <Band id="you" title={L(lang, "What you do at each stage", "ما تفعله في كل مرحلة")}>
-          <InfoCards cols="g4 m2" items={CLIENT_ROLE} lang={lang} />
+        <Band id="you" title={v.text("you.title", L(lang, "What you do at each stage", "ما تفعله في كل مرحلة"))}>
+          <InfoCards cols="g4 m2" items={v.list("you.items", CLIENT_ROLE)} lang={lang} />
         </Band>
-        <Band id="get" kind="dot" title={L(lang, "What do you receive?", "ما الذي تستلمه؟")}>
-          <InfoCards items={RECEIVE} lang={lang} />
+        <Band id="get" kind="dot" title={v.text("get.title", L(lang, "What do you receive?", "ما الذي تستلمه؟"))}>
+          <InfoCards items={v.list("get.items", RECEIVE)} lang={lang} />
         </Band>
         <Band id="details">
-          <ProseCards lang={lang} sections={PROCESS_SECTIONS} />
+          <ProseCards lang={lang} sections={v.proses("details", PROCESS_SECTIONS)} />
         </Band>
-        <Band id="reports" kind="tint" title={L(lang, "What every report shows", "ماذا يتضمن كل تقرير")}>
-          <PointCards cols="g5 m2" items={REPORT_HAS} lang={lang} />
+        <Band id="reports" kind="tint" title={v.text("reports.title", L(lang, "What every report shows", "ماذا يتضمن كل تقرير"))}>
+          <PointCards cols="g5 m2" items={v.points("reports.items", REPORT_HAS)} lang={lang} />
           <More
             lang={lang}
             links={[
@@ -816,10 +896,10 @@ function processPage(lang: Lang): Page {
             ]}
           />
         </Band>
-        <Band id="tools" title={L(lang, "Tools", "الأدوات")}>
+        <Band id="tools" title={v.text("tools.title", L(lang, "Tools", "الأدوات"))}>
           <Pills items={["GA4", "GTM", "Looker Studio", "Google Ads", "Meta", "Adjust", "Clarity"]} lang={lang} />
         </Band>
-        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about the methodology", "أسئلة عن المنهجية")} />
+        <FaqForm items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Questions about the methodology", "أسئلة عن المنهجية"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -832,6 +912,16 @@ const WHY: Info[] = [
   { icon: "pin", t: { en: "Saudi market knowledge", ar: "فهم دقيق للسوق المحلي" }, d: { en: "Local consumer behavior, so your budget reaches the right audience.", ar: "معرفة متجذرة بالسوق السعودي لتوجيه ميزانيتك للجمهور الصحيح." } },
   { icon: "shield", t: { en: "Full transparency", ar: "الشفافية التامة" }, d: { en: "Clear, continuous visibility into operations, spend and results.", ar: "رؤية واضحة ومستمرة للعمليات والميزانيات والنتائج." } },
 ];
+
+const STORY = {
+  h: { en: "Our story", ar: "قصتنا" },
+  p: [{ en: "More than eight years of experience with brands in over twenty industries, with a focus on what can be measured.", ar: "خبرة تزيد على ثمانية أعوام مع علامات في أكثر من عشرين قطاعا، ونركز على ما يمكن قياسه." }],
+};
+const WHERE: T[] = [
+  { en: "Office: Riyadh, Saudi Arabia", ar: "المكتب: الرياض، المملكة العربية السعودية" },
+  { en: "Market: Saudi Arabia and the Gulf", ar: "السوق: السعودية والخليج" },
+];
+const WHERE_ICONS: IconName[] = ["pin", "globe"];
 
 function aboutPage(lang: Lang): Page {
   const crumbs = [{ label: L(lang, "About us", "من نحن") }];
@@ -851,30 +941,30 @@ function aboutPage(lang: Lang): Page {
           h1
           id="hero"
           kind="dot"
-          sub={L(
-            lang,
-            "OGP is a digital performance agency in Riyadh specializing in growth engineering and data-driven marketing for businesses in Saudi Arabia and the Gulf.",
-            "OGP وكالة أداء رقمي في الرياض، متخصصة في هندسة النمو والتسويق الموجه بالبيانات للشركات في السعودية والخليج.",
+          sub={v.text(
+            "hero.sub",
+            L(
+              lang,
+              "OGP is a digital performance agency in Riyadh specializing in growth engineering and data-driven marketing for businesses in Saudi Arabia and the Gulf.",
+              "OGP وكالة أداء رقمي في الرياض، متخصصة في هندسة النمو والتسويق الموجه بالبيانات للشركات في السعودية والخليج.",
+            ),
           )}
           title={v.h1}
         >
           <div className="grid g2 m1">
             <div className="card rv">
               <Art name="chart" />
-              <h2>{L(lang, "Our story", "قصتنا")}</h2>
-              <p>
-                {L(
-                  lang,
-                  "More than eight years of experience with brands in over twenty industries, with a focus on what can be measured.",
-                  "خبرة تزيد على ثمانية أعوام مع علامات في أكثر من عشرين قطاعا، ونركز على ما يمكن قياسه.",
-                )}
-              </p>
+              <h2>{v.prose("hero.story", STORY).h[lang]}</h2>
+              <Body lang={lang} x={v.prose("hero.story", STORY)} />
             </div>
             <div className="card rv">
               <Art name="target" />
-              <h2>{L(lang, "Where we work", "أين نعمل")}</h2>
-              <Point icon="pin">{L(lang, "Office: Riyadh, Saudi Arabia", "المكتب: الرياض، المملكة العربية السعودية")}</Point>
-              <Point icon="globe">{L(lang, "Market: Saudi Arabia and the Gulf", "السوق: السعودية والخليج")}</Point>
+              <h2>{v.text("hero.where-title", L(lang, "Where we work", "أين نعمل"))}</h2>
+              {v.points("hero.where", WHERE).map((t, n) => (
+                <Point icon={WHERE_ICONS[n % WHERE_ICONS.length]} key={t.en}>
+                  {t[lang]}
+                </Point>
+              ))}
             </div>
           </div>
         </Band>
@@ -883,31 +973,34 @@ function aboutPage(lang: Lang): Page {
           <div className="card founder rv">
             <img alt={L(lang, "Omar Waheeb Al-Bakree, Co-Founder & CEO", "عمر وهيب البكري، شريك مؤسس ورئيس تنفيذي")} height={420} width={280} {...photo("/img/70d46fca50.jpg", 320)} />
             <div>
-              <span className="tag">{L(lang, "Co-Founder & CEO", "شريك مؤسس ورئيس تنفيذي")}</span>
+              <span className="tag">{v.text("founder.role", L(lang, "Co-Founder & CEO", "شريك مؤسس ورئيس تنفيذي"))}</span>
               <blockquote>
-                {L(
-                  lang,
-                  "At OGP, we believe our clients’ success is our success. That is why we work alongside them to build success stories that show in the numbers, and we take pride in contributing to the lasting growth of their businesses.",
-                  "نؤمن في OGP أن نجاح عملائنا هو نجاحنا. لذلك نعمل معهم على بناء قصص نجاح تتجلى في الأرقام، ونسهم بكل اعتزاز في نمو أعمالهم واستمراره.",
+                {v.text(
+                  "founder.quote",
+                  L(
+                    lang,
+                    "At OGP, we believe our clients’ success is our success. That is why we work alongside them to build success stories that show in the numbers, and we take pride in contributing to the lasting growth of their businesses.",
+                    "نؤمن في OGP أن نجاح عملائنا هو نجاحنا. لذلك نعمل معهم على بناء قصص نجاح تتجلى في الأرقام، ونسهم بكل اعتزاز في نمو أعمالهم واستمراره.",
+                  ),
                 )}
               </blockquote>
-              <h2>{L(lang, "Omar Waheeb Al-Bakree", "عمر وهيب البكري")}</h2>
+              <h2>{v.text("founder.name", L(lang, "Omar Waheeb Al-Bakree", "عمر وهيب البكري"))}</h2>
             </div>
           </div>
         </Band>
-        <Band id="values" kind="tint" title={L(lang, "Our values", "قيمنا")}>
-          <InfoCards cols="g3 m1" items={VALUES} lang={lang} />
+        <Band id="values" kind="tint" title={v.text("values.title", L(lang, "Our values", "قيمنا"))}>
+          <InfoCards cols="g3 m1" items={v.list("values.items", VALUES)} lang={lang} />
         </Band>
-        <Band id="why" kind="dot" title={L(lang, "What we stand for", "ما الذي يميزنا")}>
-          <InfoCards cols="g4 m1" items={WHY} lang={lang} />
+        <Band id="why" kind="dot" title={v.text("why.title", L(lang, "What we stand for", "ما الذي يميزنا"))}>
+          <InfoCards cols="g4 m1" items={v.list("why.items", WHY)} lang={lang} />
         </Band>
-        <Band id="team" kind="tint" title={L(lang, "How we work with your team", "كيف نعمل مع فريقك")}>
-          <Steps items={WITH_TEAM} lang={lang} />
+        <Band id="team" kind="tint" title={v.text("team.title", L(lang, "How we work with your team", "كيف نعمل مع فريقك"))}>
+          <Steps items={v.list("team.items", WITH_TEAM)} lang={lang} />
         </Band>
         <Band id="details">
-          <ProseCards lang={lang} sections={ABOUT_SECTIONS} />
+          <ProseCards lang={lang} sections={v.proses("details", ABOUT_SECTIONS)} />
         </Band>
-        <Band id="partners" kind="dot" title={L(lang, "Partnerships and company details", "الشراكات وبيانات الشركة")}>
+        <Band id="partners" kind="dot" title={v.text("partners.title", L(lang, "Partnerships and company details", "الشراكات وبيانات الشركة"))}>
           <div className="grid g4 m2">
             <Fact icon="star" label={L(lang, "Partnerships", "الشراكات")}>
               {L(lang, "Google Partner (Google Ads) · Adjust Certified Solutions Partner", "شريك قوقل المعتمد (إعلانات قوقل) · شريك حلول Adjust المعتمد")}
@@ -947,6 +1040,19 @@ const Tick = ({ v, lang }: { v: boolean | T; lang: Lang }) =>
     </>
   );
 
+const CHOOSE = {
+  p: [
+    {
+      en: "Every level starts with the same two things: a free audit of your accounts, site and tracking, and conversion tracking set up before any money is spent. The difference is how many channels we run and how much of the path from ad to sale we take on.",
+      ar: "يبدأ كل مستوى بالأمرين نفسيهما: تحليل مجاني لحساباتك وموقعك والتتبع، وإعداد تتبع التحويلات قبل إنفاق أي مبلغ. والفرق هو عدد القنوات التي نديرها، وحجم ما نتولاه من الطريق بين الإعلان وعملية البيع.",
+    },
+    {
+      en: "In the audit we tell you which level fits your budget and goals, and whether your current ad spend is enough to reach them. You can move to another level later as results come in.",
+      ar: "في التحليل نخبرك أي مستوى يناسب ميزانيتك وأهدافك، وهل إنفاقك الإعلاني الحالي كافٍ لتحقيقها. ويمكنك الانتقال إلى مستوى آخر لاحقاً مع ظهور النتائج.",
+    },
+  ],
+};
+
 function engagementPage(lang: Lang): Page {
   const crumbs = [{ label: L(lang, "Engagement levels", "مستويات العمل") }];
   const spend = (i: number) => MIN_SPEND[i]?.[lang] ?? L(lang, "Set in the free audit", "يُحدد في التحليل المجاني");
@@ -966,10 +1072,13 @@ function engagementPage(lang: Lang): Page {
           h1
           id="hero"
           kind="dot"
-          sub={L(
-            lang,
-            "Pick the scope that fits your stage. We don't publish prices because they depend on the platforms, markets and work involved: after the free audit you get a written plan and price.",
-            "اختر النطاق الذي يناسب مرحلتك. لا ننشر الأسعار لأنها تعتمد على المنصات والأسواق وحجم العمل: بعد التحليل المجاني تصلك خطة وتسعير مكتوبان.",
+          sub={v.text(
+            "hero.sub",
+            L(
+              lang,
+              "Pick the scope that fits your stage. We don't publish prices because they depend on the platforms, markets and work involved: after the free audit you get a written plan and price.",
+              "اختر النطاق الذي يناسب مرحلتك. لا ننشر الأسعار لأنها تعتمد على المنصات والأسواق وحجم العمل: بعد التحليل المجاني تصلك خطة وتسعير مكتوبان.",
+            ),
           )}
           title={v.h1}
         >
@@ -978,7 +1087,7 @@ function engagementPage(lang: Lang): Page {
             <WhatsAppButton lang={lang} />
           </div>
         </Band>
-        <Band id="levels" title={L(lang, "What each level includes", "ماذا يشمل كل مستوى")}>
+        <Band id="levels" title={v.text("levels.title", L(lang, "What each level includes", "ماذا يشمل كل مستوى"))}>
           <div className="tblw eng-table">
             <table className="tbl eng">
               <thead>
@@ -1043,22 +1152,9 @@ function engagementPage(lang: Lang): Page {
             ))}
           </div>
         </Band>
-        <Band id="choose" kind="dot" title={L(lang, "How the level is chosen", "كيف يُختار المستوى")}>
+        <Band id="choose" kind="dot" title={v.text("choose.title", L(lang, "How the level is chosen", "كيف يُختار المستوى"))}>
           <div className="card prose narrow rv">
-            <p>
-              {L(
-                lang,
-                "Every level starts with the same two things: a free audit of your accounts, site and tracking, and conversion tracking set up before any money is spent. The difference is how many channels we run and how much of the path from ad to sale we take on.",
-                "يبدأ كل مستوى بالأمرين نفسيهما: تحليل مجاني لحساباتك وموقعك والتتبع، وإعداد تتبع التحويلات قبل إنفاق أي مبلغ. والفرق هو عدد القنوات التي نديرها، وحجم ما نتولاه من الطريق بين الإعلان وعملية البيع.",
-              )}
-            </p>
-            <p>
-              {L(
-                lang,
-                "In the audit we tell you which level fits your budget and goals, and whether your current ad spend is enough to reach them. You can move to another level later as results come in.",
-                "في التحليل نخبرك أي مستوى يناسب ميزانيتك وأهدافك، وهل إنفاقك الإعلاني الحالي كافٍ لتحقيقها. ويمكنك الانتقال إلى مستوى آخر لاحقاً مع ظهور النتائج.",
-              )}
-            </p>
+            <Body lang={lang} x={v.prose("choose.text", CHOOSE)} />
           </div>
           <More lang={lang} links={[{ href: "/faq", label: L(lang, "Questions about pricing, timing and contracts", "أسئلة عن التسعير والمدة والعقود") }]} />
         </Band>
@@ -1090,14 +1186,14 @@ function faqPage(lang: Lang): Page {
           h1
           id="hero"
           kind="dot"
-          sub={L(lang, "Price, timing, reports and contracts: the questions clients ask before they start.", "التسعير والمدة والتقارير والعقود: الأسئلة التي يطرحها العملاء قبل البدء.")}
+          sub={v.text("hero.sub", L(lang, "Price, timing, reports and contracts: the questions clients ask before they start.", "التسعير والمدة والتقارير والعقود: الأسئلة التي يطرحها العملاء قبل البدء."))}
           title={v.h1}
         />
         <FaqForm
           items={v.faq}
           lang={lang}
           links={[{ href: "/engagement", label: L(lang, "What each engagement level includes, and the minimum ad spend", "ماذا يشمل كل مستوى من مستويات العمل، والحد الأدنى للإنفاق الإعلاني") }]}
-          title={L(lang, "Questions before you start", "أسئلة قبل البدء")}
+          title={v.text("faq.title", L(lang, "Questions before you start", "أسئلة قبل البدء"))}
         />
         {FAQ_TOPICS.map((t, n) => (
           <Band id={`faq-${t.service}`} key={t.service} kind={n % 2 ? undefined : "dot"} title={t.t[lang]}>
@@ -1132,6 +1228,7 @@ function freeAuditPage(lang: Lang): Page {
     crumbs,
     faq: [FAQ[0], FAQ[4], FAQ[5]],
     steps,
+    stepsField: "steps.items",
     body: (v) => (
       <>
         <section aria-labelledby="h-hero" className="s dot" id="hero">
@@ -1140,7 +1237,7 @@ function freeAuditPage(lang: Lang): Page {
           <div className="wrap ffg even">
             <div className="pitch">
               <h1 id="h-hero">{v.h1}</h1>
-              <p>{L(lang, "Find out where your ad budget is leaking and where your biggest growth opportunities are, before you spend another riyal.", "اعرف أين تتسرب ميزانيتك الإعلانية وأين تكمن أكبر فرص النمو، قبل أن تنفق ريالاً آخر.")}</p>
+              <p>{v.text("hero.lead", L(lang, "Find out where your ad budget is leaking and where your biggest growth opportunities are, before you spend another riyal.", "اعرف أين تتسرب ميزانيتك الإعلانية وأين تكمن أكبر فرص النمو، قبل أن تنفق ريالاً آخر."))}</p>
               <AuditPoints lang={lang} />
             </div>
             <div id="contact">
@@ -1148,19 +1245,19 @@ function freeAuditPage(lang: Lang): Page {
             </div>
           </div>
         </section>
-        <Band id="covers" kind="tint" title={L(lang, "What does the audit include?", "ماذا يشمل التحليل؟")}>
-          <InfoCards items={AUDIT_PARTS} lang={lang} />
+        <Band id="covers" kind="tint" title={v.text("covers.title", L(lang, "What does the audit include?", "ماذا يشمل التحليل؟"))}>
+          <InfoCards items={v.list("covers.items", AUDIT_PARTS)} lang={lang} />
         </Band>
-        <Band id="steps" title={L(lang, "How it works", "كيف يتم")}>
-          <Steps cols="g3 m1" items={steps} lang={lang} />
+        <Band id="steps" title={v.text("steps.title", L(lang, "How it works", "كيف يتم"))}>
+          <Steps cols="g3 m1" items={v.list("steps.items", steps)} lang={lang} />
         </Band>
-        <Band id="who" kind="dot" title={L(lang, "Who is it for?", "لمن يناسب؟")}>
-          <PointCards cols="g4 m2" items={AUDIT_FOR} lang={lang} />
+        <Band id="who" kind="dot" title={v.text("who.title", L(lang, "Who is it for?", "لمن يناسب؟"))}>
+          <PointCards cols="g4 m2" items={v.points("who.items", AUDIT_FOR)} lang={lang} />
         </Band>
-        <Band id="need" kind="tint" title={L(lang, "What do we need from you?", "ما الذي نحتاجه منك؟")}>
-          <InfoCards cols="g3 m1" items={AUDIT_NEEDS} lang={lang} />
+        <Band id="need" kind="tint" title={v.text("need.title", L(lang, "What do we need from you?", "ما الذي نحتاجه منك؟"))}>
+          <InfoCards cols="g3 m1" items={v.list("need.items", AUDIT_NEEDS)} lang={lang} />
         </Band>
-        <FaqBand items={v.faq} lang={lang} title={L(lang, "Before you ask", "قبل أن تسأل")} />
+        <FaqBand items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Before you ask", "قبل أن تسأل"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -1196,33 +1293,36 @@ function toolPage(lang: Lang, t: Tool): Page {
                 <Icon name={t.icon} />
               </span>
               <h2>{name}</h2>
-              {t.deliver.slice(0, 3).map((d) => (
-                <Point key={d.en}>{d[lang]}</Point>
-              ))}
+              {v
+                .points("deliver.items", t.deliver)
+                .slice(0, 3)
+                .map((d, n) => (
+                  <Point key={n}>{d[lang]}</Point>
+                ))}
             </>
           }
           h1={v.h1}
-          lead={t.lead[lang]}
+          lead={v.text("hero.lead", t.lead[lang])}
           tag={t.kind[lang]}
         >
           <Actions lang={lang} />
         </HeroSplit>
-        <Band id="uses" kind="tint" title={L(lang, "What we do with this tool", "ما الذي نفعله بهذه الأداة")}>
-          <Steps cols="g3 m1" items={t.uses} lang={lang} />
+        <Band id="uses" kind="tint" title={v.text("uses.title", L(lang, "What we do with this tool", "ما الذي نفعله بهذه الأداة"))}>
+          <Steps cols="g3 m1" items={v.list("uses.items", t.uses)} lang={lang} />
         </Band>
-        <Band id="deliver" title={L(lang, "What you receive", "ما الذي تستلمه")}>
-          <PointCards cols="g4 m2" items={t.deliver} lang={lang} />
+        <Band id="deliver" title={v.text("deliver.title", L(lang, "What you receive", "ما الذي تستلمه"))}>
+          <PointCards cols="g4 m2" items={v.points("deliver.items", t.deliver)} lang={lang} />
         </Band>
-        <Band id="process" kind="dot" title={L(lang, "How we work on it", "كيف نعمل عليها")}>
+        <Band id="process" kind="dot" title={v.text("process.title", L(lang, "How we work on it", "كيف نعمل عليها"))}>
           <Steps items={TOOL_STEPS} lang={lang} />
         </Band>
-        <Band id="services" kind="tint" title={L(lang, "Related services", "خدمات مرتبطة")}>
+        <Band id="services" kind="tint" title={v.text("services.title", L(lang, "Related services", "خدمات مرتبطة"))}>
           <ServiceGrid lang={lang} slugs={t.services} />
         </Band>
-        <Band id="tools" sub={L(lang, "Select any tool to see how we use it.", "اضغط على أي أداة لترى كيف نستخدمها.")} title={L(lang, "Other tools", "الأدوات الأخرى")}>
+        <Band id="tools" sub={v.text("tools.sub", L(lang, "Select any tool to see how we use it.", "اضغط على أي أداة لترى كيف نستخدمها."))} title={v.text("tools.title", L(lang, "Other tools", "الأدوات الأخرى"))}>
           <ToolsGrid lang={lang} skip={t.slug} />
         </Band>
-        <FaqForm items={v.faq} lang={lang} title={L(lang, "Questions about this tool", "أسئلة عن هذه الأداة")} />
+        <FaqForm items={v.faq} lang={lang} title={v.text("faq.title", L(lang, "Questions about this tool", "أسئلة عن هذه الأداة"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -1259,6 +1359,7 @@ function contactPage(lang: Lang): Page {
     crumbs: [{ label: L(lang, "Contact", "تواصل") }],
     faq: FAQ.slice(0, 4),
     steps: AFTER_REQUEST,
+    stepsField: "after.items",
     body: (v) => (
       <>
         <Band h1 id="hero" kind="dot" title={v.h1}>
@@ -1290,16 +1391,16 @@ function contactPage(lang: Lang): Page {
             </div>
           </div>
         </Band>
-        <Band id="reply" kind="tint" title={L(lang, "Response times", "مواعيد الرد")}>
-          <InfoCards cols="g3 m1" items={REPLY} lang={lang} />
+        <Band id="reply" kind="tint" title={v.text("reply.title", L(lang, "Response times", "مواعيد الرد"))}>
+          <InfoCards cols="g3 m1" items={v.list("reply.items", REPLY)} lang={lang} />
         </Band>
-        <Band id="after" title={L(lang, "What happens after you send your request?", "ماذا يحدث بعد إرسال طلبك؟")}>
-          <Steps items={AFTER_REQUEST} lang={lang} />
+        <Band id="after" title={v.text("after.title", L(lang, "What happens after you send your request?", "ماذا يحدث بعد إرسال طلبك؟"))}>
+          <Steps items={v.list("after.items", AFTER_REQUEST)} lang={lang} />
         </Band>
-        <Band id="ways" kind="dot" title={L(lang, "Other ways to contact us", "طرق أخرى للتواصل")}>
-          <InfoCards cols="g3 m1" items={OTHER_WAYS} lang={lang} />
+        <Band id="ways" kind="dot" title={v.text("ways.title", L(lang, "Other ways to contact us", "طرق أخرى للتواصل"))}>
+          <InfoCards cols="g3 m1" items={v.list("ways.items", OTHER_WAYS)} lang={lang} />
         </Band>
-        <FaqBand items={v.faq} kind="tint" lang={lang} title={L(lang, "Before you contact us", "قبل أن تتواصل")} />
+        <FaqBand items={v.faq} kind="tint" lang={lang} title={v.text("faq.title", L(lang, "Before you contact us", "قبل أن تتواصل"))} />
         <Closing lang={lang} />
       </>
     ),
@@ -1345,10 +1446,29 @@ function resolve(lang: Lang, path: string, clients = ""): Page | null {
 
 export const pathFromSlug = (slug: string[] | undefined) => `/${(slug ?? []).join("/")}`;
 
+/** The code template of an inner page (for the checks of its content fields). */
+export const innerPage = (lang: Lang, key: string) => resolve(lang, key);
+
+/** The steps HowTo schema is built from: the page's step list as it shows it (edited in /admin/pages, or the code's). */
+export const shownSteps = (p: Page, v: View) => (p.steps && p.stepsField ? v.list(p.stepsField, p.steps) : p.steps);
+
+const fieldCache = new Map<string, ContentField[]>();
+
+/** The page content fields of a page in one language: its body run once with a collecting View (see contentView). */
+function fieldsOf(lang: Lang, key: string, p: Page): ContentField[] {
+  const id = `${key}|${lang}`;
+  if (!fieldCache.has(id)) {
+    const fields: ContentField[] = [];
+    p.body(contentView(lang, { h1: p.h1, description: p.description, faq: p.faq ?? [] }, {}, fields));
+    fieldCache.set(id, fields);
+  }
+  return fieldCache.get(id)!;
+}
+
 /** What the page shows when nothing is stored for it (see PageDefaults). */
 function defaultsOf(lang: Lang, key: string, p: Page): PageDefaults {
   const m = META[key];
-  const first = p.schema?.({ h1: p.h1, description: p.description, faq: [] })[0] as { "@type": string } | undefined;
+  const first = p.schema?.(contentView(lang, { h1: p.h1, description: p.description, faq: [] }, {}))[0] as { "@type": string } | undefined;
   return {
     key,
     lang,
@@ -1362,6 +1482,7 @@ function defaultsOf(lang: Lang, key: string, p: Page): PageDefaults {
     schemaType: first?.["@type"] ?? null,
     howTo: Boolean(p.steps),
     updated: UPDATED.inner,
+    fields: fieldsOf(lang, key, p),
   };
 }
 
@@ -1398,14 +1519,14 @@ export async function innerMetadata(lang: Lang, path: string): Promise<Metadata>
 /** An inner page with the effective values of its key: JSON-LD, breadcrumbs, then the page's own sections. */
 export function InnerView({ lang, path, page: p, defaults, data }: { lang: Lang; path: string; page: Page; defaults: PageDefaults; data: SiteData }) {
   const e = effective(defaults, data);
-  const view: View = { h1: e.h1, description: e.description, faq: e.faqCustom ? toQA(e.faq) : (p.faq ?? []) };
+  const view = contentView(lang, { h1: e.h1, description: e.description, faq: e.faqCustom ? toQA(e.faq) : (p.faq ?? []) }, e.content);
   // breadcrumb names typed in /admin/pages; the last crumb is this page
   const label = (key: string, fallback: string) => data.translations[`${key}|${lang}`]?.breadcrumb ?? fallback;
   const home = label("/", L(lang, "Home", "الرئيسية"));
   const crumbs = p.crumbs.map((c) => ({ href: c.href, label: c.href ? label(c.href, c.label) : e.breadcrumb }));
   const schema = [
     breadcrumbSchema(lang, crumbs, path, home),
-    ...(mainSchema(e, p.steps) ?? p.schema?.(view) ?? []),
+    ...(mainSchema(e, shownSteps(p, view)) ?? p.schema?.(view) ?? []),
     ...(e.faqSchema ? [faqSchema(lang, view.faq)] : []),
   ];
   return (

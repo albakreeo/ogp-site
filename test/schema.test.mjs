@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { BLOG_SCHEMA } from "../lib/blog/schema.ts";
-import { PAGES_OG_SCHEMA, PAGES_SCHEMA } from "../lib/pages/schema.ts";
+import { PAGES_CONTENT_SCHEMA, PAGES_OG_SCHEMA, PAGES_SCHEMA } from "../lib/pages/schema.ts";
 
 for (const [file, schema, from] of [
   ["2026-12-20-pages.sql", PAGES_SCHEMA, "lib/pages/schema.ts"],
   ["2026-12-20-blog.sql", BLOG_SCHEMA, "lib/blog/schema.ts"],
   ["2026-12-22-page-og.sql", PAGES_OG_SCHEMA, "lib/pages/schema.ts (PAGES_OG_SCHEMA)"],
+  ["2026-12-23-page-content.sql", PAGES_CONTENT_SCHEMA, "lib/pages/schema.ts (PAGES_CONTENT_SCHEMA)"],
 ]) {
   test(`db/migrations/${file} matches ${from} and is additive only`, () => {
     const text = fs.readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
@@ -58,4 +59,13 @@ test("the social sharing columns are added to page_translations (nullable, exist
   assert.doesNotMatch(PAGES_OG_SCHEMA, /not null|default/i, "nullable: null is the fallback");
   const db = fs.readFileSync(new URL("../lib/db.ts", import.meta.url), "utf8");
   assert.match(db, /PAGES_SCHEMA \+ PAGES_OG_SCHEMA/, "run after the table exists");
+});
+
+test("the page content column is added to page_translations (nullable jsonb, existing rows kept), after the sharing columns", () => {
+  assert.equal(PAGES_CONTENT_SCHEMA.trim(), "alter table page_translations add column if not exists content jsonb;");
+  const db = fs.readFileSync(new URL("../lib/db.ts", import.meta.url), "utf8");
+  assert.match(db, /PAGES_SCHEMA \+ PAGES_OG_SCHEMA \+ PAGES_CONTENT_SCHEMA/);
+  const store = fs.readFileSync(new URL("../lib/pages/store.ts", import.meta.url), "utf8");
+  assert.match(store, /content = excluded\.content/, "a save writes it");
+  assert.match(store, /og_image_height, content,/, "the public read selects it");
 });

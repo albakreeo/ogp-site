@@ -1,9 +1,17 @@
 // Types for the long-form content added after the Dec 2026 pre-launch review
 // (deeper inner pages and the blog). Every text is bilingual: { en, ar }.
 import type { CaseSlug, IndustrySlug, ServiceSlug, T } from "./data";
+import type { TiptapDoc } from "../blog/types";
 
 /** A titled block of body text: an H2, one or more paragraphs, and an optional bullet list. */
 export type Section = { h: T; p: T[]; list?: T[] };
+
+/**
+ * A text card as a page shows it: the code's text, or the text edited in /admin/pages (`doc`, one language, shown
+ * by the blog renderer instead of `p` and `list`). `id` keeps the heading's anchor of the code when it was edited.
+ */
+export type Shown<S extends { p: T[]; list?: T[] }> = S & { doc?: TiptapDoc; id?: string };
+export type ShownSection = Shown<Section>;
 export type QA = { q: T; a: T };
 
 /** Extra depth for one service page (target 900–1,200 words of body text per language). */

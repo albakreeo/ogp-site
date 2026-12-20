@@ -1,5 +1,7 @@
 // Pure rules for editable pages: URL paths, stored-vs-default values, hreflang, the proxy's route
-// decisions and redirect planning. No runtime imports, so `node --test test/rules.test.mjs` runs it directly.
+// decisions and redirect planning. No runtime imports except the pure content.ts (with its ".ts", as Node needs),
+// so `node --test test/rules.test.mjs` runs it directly.
+import { contentErrors, storedContent } from "./content.ts";
 import type {
   Effective,
   FaqItem,
@@ -162,6 +164,7 @@ export function effective(d: PageDefaults, data: SiteData): Effective {
     ogImageAlt: r?.ogImage ? (r.ogImageAlt ?? null) : null,
     ogImageWidth: r?.ogImage ? (r.ogImageWidth ?? null) : null,
     ogImageHeight: r?.ogImage ? (r.ogImageHeight ?? null) : null,
+    content: r?.content ?? {},
     updatedAt: r?.updatedAt ?? null,
     lastmod,
     version: r?.version ?? "",
@@ -325,6 +328,7 @@ export function toStored(input: TranslationInput, d: PageDefaults): StoredValues
     breadcrumb: text(input.breadcrumb, d.breadcrumb),
     faq: sameFaq(faq, d.faq) ? null : faq,
     ...storedOg(input, d),
+    content: storedContent(input.content, d.fields ?? []),
   };
 }
 
@@ -347,6 +351,8 @@ export function restoredValues(v: Partial<StoredValues>): StoredValues {
     ogImageAlt: v.ogImage ? (v.ogImageAlt ?? null) : null,
     ogImageWidth: v.ogImage ? (v.ogImageWidth ?? null) : null,
     ogImageHeight: v.ogImage ? (v.ogImageHeight ?? null) : null,
+    // a version saved before page content existed puts every field back to the code default
+    content: v.content ?? null,
   };
 }
 
@@ -380,6 +386,8 @@ export function validateInput(input: TranslationInput, d: PageDefaults): Partial
   else if (c.length > LIMITS.canonical) errors.canonical = "The canonical URL is too long.";
   const faq = cleanFaq(input.faq);
   if (faq.error) errors.faq = faq.error;
+  const content = Object.values(contentErrors(input.content, d.fields ?? []));
+  if (content.length) errors.content = content.join("\n");
   return errors;
 }
 

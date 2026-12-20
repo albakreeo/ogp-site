@@ -11,6 +11,7 @@ import { LANG_LABEL, TYPE_LABEL, editHref } from "../labels";
 import { EditorForm } from "./editor-form";
 import { SchemaCard } from "./schema-card";
 import { uploadOn } from "../../blog/gate";
+import { pageLinks } from "../../blog/page-links";
 import { formValues, shareContext } from "./values";
 import { Versions } from "./versions";
 
@@ -100,7 +101,9 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
         key={`${key}|${lang}|${sp.restored ?? ""}`}
         pageKey={key}
         lang={lang}
-        initial={formValues(e)}
+        initial={formValues(e, defaults.fields)}
+        fields={defaults.fields ?? []}
+        pages={pageLinks(data)[lang]}
         defaultFaq={defaults.faq}
         origin={SITE_URL}
         warnings={warnings}

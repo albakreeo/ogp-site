@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin-auth";
 import { allEffective, pageDefaults, pageKeys, revalidatePublic } from "@/lib/pages/registry";
+import { contentErrors } from "@/lib/pages/content";
 import { SCHEMA_TYPES, effective, pageWarnings, toStored, validateInput } from "@/lib/pages/rules";
 import { loadSiteData, restoreVersion, saveTranslation, setSchemaType, type SaveResult } from "@/lib/pages/store";
 import type { FaqItem, Lang, SchemaChoice, TranslationInput } from "@/lib/pages/types";
@@ -62,9 +63,13 @@ export async function saveTranslationAction(prev: SaveState, fd: FormData): Prom
     ogImageAlt: str(fd, "ogImageAlt"),
     ogImageWidth: str(fd, "ogImageWidth"),
     ogImageHeight: str(fd, "ogImageHeight"),
+    // page content: field id -> value, checked against the page's fields; a form without it keeps what is stored
+    content: fd.has("content") ? (parseJson(str(fd, "content")) ?? "unreadable") : (before.translations[`${key}|${lang}`]?.content ?? undefined),
   };
   const errors = validateInput(input, d);
-  if (Object.keys(errors).length > 0) return { ...keep, status: "error", message: "Not saved. Fix these fields:", errors };
+  if (Object.keys(errors).length > 0) {
+    return { ...keep, status: "error", message: "Not saved. Fix these fields:", errors, contentErrors: contentErrors(input.content, d.fields ?? []) };
+  }
 
   let res: SaveResult;
   try {
@@ -87,7 +92,7 @@ export async function saveTranslationAction(prev: SaveState, fd: FormData): Prom
   return {
     status: "saved",
     redirect: res.redirect,
-    saved: { ...formValues(e), version: res.version },
+    saved: { ...formValues(e, d.fields), version: res.version },
     warnings: pageWarnings(e, allEffective(data, true).flatMap((p) => [p.ar, p.en])),
   };
 }
