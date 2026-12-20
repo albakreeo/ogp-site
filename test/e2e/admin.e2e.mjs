@@ -152,6 +152,20 @@ test("Redirects screen: add a 301, refuse loops and live pages", async () => {
   const r = await head("/old-offer");
   assert.equal(r.status, 301);
   assert.equal(target(r), "/free-audit");
+  // old-site file addresses and Arabic addresses fire too
+  for (const [from, to] of [["/old-page.html", "/services"], ["/عروض-قديمة", "/free-audit"]]) {
+    await page.fill('[name="from"]', from);
+    await page.fill('[name="to"]', to);
+    await page.getByRole("button", { name: "Add redirect" }).click();
+    await page.locator("td, li, div").filter({ hasText: new RegExp(`^${from.replace(".", "\\.")}$`) }).first().waitFor();
+  }
+  await routes();
+  const html301 = await head("/old-page.html?ref=1");
+  assert.equal(html301.status, 301);
+  assert.equal(target(html301), "/services?ref=1");
+  const ar301 = await head(encodeURI("/عروض-قديمة"));
+  assert.equal(ar301.status, 301);
+  assert.equal(target(ar301), "/free-audit");
   await page.fill('[name="from"]', "/free-audit");
   await page.fill('[name="to"]', "/old-offer");
   await page.getByRole("button", { name: "Add redirect" }).click();

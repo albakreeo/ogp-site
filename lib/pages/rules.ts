@@ -38,6 +38,28 @@ export function splitPublic(pathname: string): { lang: Lang; path: string } {
 
 const stripSlash = (p: string) => (p.length > 1 && p.endsWith("/") ? p.replace(/\/+$/, "") || "/" : p);
 
+/** A path as people type it: the proxy sees /%D8%AE… where the Redirects screen gets /خ…, so both are compared decoded. */
+const decoded = (p: string) => {
+  try {
+    return decodeURI(p);
+  } catch {
+    return p;
+  }
+};
+
+/**
+ * Old addresses with one of these endings go through the proxy (see the matcher in proxy.ts), so they can be
+ * redirected. Any other path with a dot is a file and never reaches the proxy.
+ */
+export const LEGACY_EXTENSIONS = /\.(?:html?|php|aspx?)$/i;
+
+/** Whether a public path is a page's own route (its key) in either language. */
+export function isKeyUrl(pathname: string, keys: readonly string[]): boolean {
+  const p = stripSlash(decoded(pathname));
+  const key = p === "/en" ? "/" : p.startsWith("/en/") ? p.slice(3) : p;
+  return keys.includes(key);
+}
+
 /** What an editor typed for a URL path, made canonical: lower case, one leading slash, no trailing slash. */
 export function normalizePath(input: string): string {
   const parts = input.trim().toLowerCase().split("/").filter(Boolean);
@@ -134,7 +156,7 @@ export function compileRoutes(t: RouteTable): CompiledRoutes {
 
 /** What the proxy does with a public path: serve a moved page from its internal route, 301 an old address, or nothing. */
 export function decideRoute(pathname: string, c: CompiledRoutes): RouteDecision {
-  const p = stripSlash(pathname);
+  const p = stripSlash(decoded(pathname));
   const internal = c.rewrite.get(p);
   if (internal) return { kind: "rewrite", to: internal };
   const live = c.moved.get(p);
@@ -160,9 +182,12 @@ export function planMove(redirects: Redirect[], oldUrl: string, newUrl: string) 
 
 /** A redirect typed in the Redirects screen: checked, with the target followed to its end. */
 export function planRedirect(fromRaw: string, toRaw: string, redirects: Redirect[], live: Set<string>): { error: string } | { from: string; to: string; retarget: Redirect[] } {
-  const from = stripSlash(fromRaw.trim());
+  const from = stripSlash(decoded(fromRaw.trim()));
   if (!from.startsWith("/") || /[?#\s]/.test(from)) return { error: "The old URL must be a path starting with / (no domain, no ? or #)." };
   if (/^\/(admin|api|_next)(\/|$)/.test(from)) return { error: "This path is reserved." };
+  if (from.split("/").pop()!.includes(".") && !LEGACY_EXTENSIONS.test(from)) {
+    return { error: "Of addresses with a file ending, only .html, .htm, .php, .asp and .aspx can be redirected." };
+  }
   if (live.has(from)) return { error: "This URL is a live page. Change the page's URL in Pages instead." };
   const rawTo = toRaw.trim();
   let to: string;
@@ -170,7 +195,7 @@ export function planRedirect(fromRaw: string, toRaw: string, redirects: Redirect
     const origin = SITE_ORIGINS.find((o) => rawTo === o || rawTo.startsWith(`${o}/`));
     to = origin ? stripSlash(rawTo.slice(origin.length) || "/") : rawTo;
   } else if (rawTo.startsWith("/") && !/[\s#]/.test(rawTo)) {
-    to = stripSlash(rawTo);
+    to = stripSlash(decoded(rawTo));
   } else {
     return { error: "The new URL must be a path starting with / or a full https:// address." };
   }
