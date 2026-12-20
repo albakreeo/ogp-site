@@ -82,6 +82,13 @@ test("images: only from the Blob store, and every image needs alt text", () => {
   assert.ok(!JSON.stringify(foreign.doc).includes("evil.com"), "a foreign image is removed");
   const badSize = sanitizeDoc(doc({ type: "image", attrs: { src: IMG, alt: "a", width: "100%", height: -3 } }));
   assert.deepEqual(badSize.doc.content[0].attrs, { src: IMG, alt: "a" }, "sizes are positive whole numbers or nothing");
+  // a picture in a list or a quote is refused, never dropped without a word
+  const img = { type: "image", attrs: { src: IMG, alt: "a" } };
+  const nested = sanitizeDoc(doc({ type: "bulletList", content: [{ type: "listItem", content: [p(t("one")), img] }] }, { type: "blockquote", content: [img] }));
+  assert.equal(nested.errors.length, 2);
+  assert.match(nested.errors[0], /Image 1 is inside a list or a quote/);
+  assert.match(nested.errors[1], /Image 2 is inside a list or a quote/);
+  assert.ok(!JSON.stringify(nested.doc).includes('"image"'));
 });
 
 test("garbage in, an empty document out", () => {
@@ -226,4 +233,19 @@ test("post checks: images need alt text, related posts and service, cover alt, l
   assert.ok(validatePost(filled({ cover: IMG }), ctx).errors.coverAlt_ar, "a cover needs alt text in both languages");
   assert.ok(validatePost(filled({ cover: "https://evil.com/x.png", t: { ar: { ...filled().t.ar, coverAlt: "a" }, en: { ...filled().t.en, coverAlt: "a" } } }), ctx).errors.cover);
   assert.ok(validatePost(filled({ t: { ...filled().t, en: { ...filled().t.en, title: "x".repeat(201) } } }), ctx).errors.title_en);
+});
+
+test("image uploads: store paths in the blog folders, picture types and size only", async () => {
+  const { UPLOAD_PATH, fileError, uploadPath } = await import("../app/(admin)/admin/blog/upload-text.ts");
+  assert.equal(uploadPath("blog/posts", { name: "ROAS Chart (final) 2.PNG", type: "image/png" }), "blog/posts/roas-chart-final-2.png");
+  assert.equal(uploadPath("blog/covers", { name: "صورة الغلاف.jpeg", type: "image/jpeg" }), "blog/covers/image.jpg", "a name without latin letters");
+  assert.equal(uploadPath("blog/authors", { name: "a".repeat(90) + ".webp", type: "image/webp" }), `blog/authors/${"a".repeat(60)}.webp`);
+  for (const ok of ["blog/posts/chart-1.png", "blog/covers/x.jpg", "blog/authors/omar.webp", "blog/posts/a.avif"]) assert.match(ok, UPLOAD_PATH, ok);
+  for (const bad of ["blog/posts/x.svg", "blog/../x.png", "other/x.png", "blog/posts/x.png.html", "blog/posts/.png", "blog/posts/A.png", "/blog/posts/x.png", "blog/posts/a/b.png"]) {
+    assert.doesNotMatch(bad, UPLOAD_PATH, bad);
+  }
+  assert.equal(fileError({ type: "image/png", size: 1000 }), null);
+  assert.match(fileError({ type: "image/svg+xml", size: 1000 }), /PNG, JPEG, WebP or AVIF/);
+  assert.match(fileError({ type: "image/gif", size: 1000 }), /PNG, JPEG, WebP or AVIF/);
+  assert.match(fileError({ type: "image/jpeg", size: 9 * 1024 * 1024 }), /too large/);
 });

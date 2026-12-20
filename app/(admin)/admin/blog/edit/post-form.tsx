@@ -181,7 +181,15 @@ export function PostForm({
 
       <fieldset>
         <legend>Cover image</legend>
-        <ImageField name="cover" label="Cover" initial={initial.cover || null} uploadOn={uploadOn} hint="Shown at the top of the article and in the cards. Describe it in both languages in the alt text fields above." />
+        <ImageField
+          name="cover"
+          label="Cover"
+          folder="blog/covers"
+          initial={initial.cover || null}
+          uploadOn={uploadOn}
+          invalid={field === "cover"}
+          hint="Shown at the top of the article and in the cards. Describe it in both languages in the alt text fields above."
+        />
       </fieldset>
 
       <fieldset>

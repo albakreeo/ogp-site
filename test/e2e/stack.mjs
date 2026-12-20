@@ -42,7 +42,8 @@ function buildCopy() {
   return dir;
 }
 
-export async function startStack() {
+/** `env` adds or replaces variables of the app (the e2e of image upload sets a Blob token). */
+export async function startStack({ env: extra = {} } = {}) {
   const pgPort = await freePort();
   const port = await freePort();
   const db = spawn(process.execPath, ["node_modules/@electric-sql/pglite-socket/dist/scripts/server.js", "-d", "memory://", "-p", String(pgPort), "-m", "20"], { stdio: "ignore" });
@@ -56,7 +57,7 @@ export async function startStack() {
     return true;
   }, "PGlite");
   // ROUTE_CACHE_MS and BLOG_REVALIDATE_S shorten the proxy's route table and the pages' refresh time for the test;
-  // no Blob token, so image upload is off
+  // no Blob token unless the caller gives one, so image upload is off
   const env = {
     ...process.env,
     DATABASE_URL: url,
@@ -67,6 +68,7 @@ export async function startStack() {
     ROUTE_CACHE_MS: "500",
     BLOG_REVALIDATE_S: "2",
     BLOB_READ_WRITE_TOKEN: "",
+    ...extra,
   };
   const dir = buildCopy();
   const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { cwd: dir, env, stdio: process.env.E2E_LOG ? "inherit" : "ignore" });

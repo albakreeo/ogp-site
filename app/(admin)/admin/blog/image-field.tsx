@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { UPLOAD_OFF } from "./upload-text";
+import { uploadImage } from "./upload-client";
+import { IMAGE_ACCEPT, UPLOAD_OFF, type UploadFolder } from "./upload-text";
 
 /** An image kept as a URL in a hidden input (`name`), with a preview and, when a Blob store is connected, an upload button. */
 export function ImageField({
@@ -9,37 +10,36 @@ export function ImageField({
   label,
   initial,
   uploadOn,
+  folder,
   hint,
+  invalid,
 }: {
   name: string;
   label: string;
   initial: string | null;
   uploadOn: boolean;
+  folder: UploadFolder;
   hint?: string;
+  invalid?: boolean;
 }) {
   const [url, setUrl] = useState(initial ?? "");
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   async function upload(file: File) {
-    setBusy(true);
+    setProgress(0);
     setError("");
     try {
-      const body = new FormData();
-      body.set("file", file);
-      const res = await fetch("/admin/blog/upload", { method: "POST", body });
-      const out = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (res.ok && out.url) setUrl(out.url);
-      else setError(out.error ?? "The upload failed.");
-    } catch {
-      setError("The upload failed. Check the connection and try again.");
+      setUrl((await uploadImage(file, folder, setProgress)).url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The upload failed.");
     } finally {
-      setBusy(false);
+      setProgress(null);
     }
   }
 
   return (
-    <div className="fld image-field">
+    <div className="fld image-field" id={`wrap-${name}`} tabIndex={-1} aria-invalid={invalid}>
       <span className="lbl">{label}</span>
       <input type="hidden" name={name} value={url} />
       {url && (
@@ -53,8 +53,8 @@ export function ImageField({
         <div className="inline">
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/avif"
-            disabled={busy}
+            accept={IMAGE_ACCEPT}
+            disabled={progress !== null}
             aria-label={`${label}: choose a file`}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -62,7 +62,7 @@ export function ImageField({
               e.target.value = "";
             }}
           />
-          {busy && <span className="muted">Uploading…</span>}
+          {progress !== null && <span className="muted" role="status">Uploading… {progress}%</span>}
         </div>
       ) : (
         <p className="muted small">{UPLOAD_OFF}</p>
