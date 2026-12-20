@@ -1,9 +1,12 @@
 // Every public URL keeps its address, SEO tags, structured data and lead form.
 // Record a new baseline on purpose only: `npm run build && UPDATE_BASELINE=1 node --test test/*.test.mjs`.
+// `text` and `links` are hashes of the visible words and the link targets: DUMP_TEXT=<dir> writes the words of
+// every page to files, so two builds can be compared with diff when a hash changes.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, before, test } from "node:test";
-import { readPage, startSite } from "./site.mjs";
+import path from "node:path";
+import { readPage, startSite, visibleText } from "./site.mjs";
 
 const FILE = new URL("./baseline.json", import.meta.url);
 const HEADERS = ["x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy", "content-security-policy-report-only"];
@@ -20,7 +23,12 @@ async function snapshot() {
   const pages = {};
   for (const p of paths) {
     const res = await fetch(site.base + p);
-    pages[p] = { status: res.status, ...readPage(await res.text()) };
+    const html = await res.text();
+    pages[p] = { status: res.status, ...readPage(html) };
+    if (process.env.DUMP_TEXT) {
+      fs.mkdirSync(process.env.DUMP_TEXT, { recursive: true });
+      fs.writeFileSync(path.join(process.env.DUMP_TEXT, `${p.replace(/\//g, "_") || "_"}.txt`), visibleText(html).replace(/([.!?؟:|]) /g, "$1\n"));
+    }
   }
   return {
     headers: Object.fromEntries(HEADERS.map((h) => [h, home.headers.get(h)])),
