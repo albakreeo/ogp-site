@@ -31,13 +31,18 @@ When you edit a page or the privacy text, bump the dates in `lib/pages/updated.t
 links), the homepage sections, links and ids, and the page rules in `lib/pages/rules.ts`. `test/share.test.mjs` checks the
 Open Graph and Twitter tags of every page, `test/files.test.mjs` robots.txt and llms.txt, and `test/jsonld.test.mjs` the
 JSON-LD of every article against what the article shows (`test/jsonld-check.mjs`: headline = H1, description = the lead,
-category, dates, byline, cover, breadcrumbs, FAQ).
+category, dates, byline, cover, breadcrumbs, FAQ). `test/content.test.mjs` checks the page content rules
+(`lib/pages/content.ts`), and `test/fields.test.mjs` loads the page templates in Node (`test/tsx-hooks.mjs` compiles the TSX
+with the project's TypeScript) and checks every inner page's content fields in both languages: ids, defaults shown on the
+page, every field edited at once, icons, and rich-text links to page keys.
 
 `test/e2e/admin.e2e.mjs` drives `/admin/pages` and `/admin/redirects` in headless Chromium against a local PGlite database
 (Omar's acceptance list: meta title, URL change with 301, noindex and sitemap, FAQ with schema, English edit leaving the
 Arabic page alone, conflicts, restore, sharing fields, robots.txt, llms.txt and sitemap rules). After `npm run build`:
 `PLAYWRIGHT_CORE=<playwright-core dir> CHROMIUM=<chrome-headless-shell> node --test test/e2e/admin.e2e.mjs`
-(and `test/e2e/blog.e2e.mjs` for `/admin/blog`, with the same variables).
+(and `test/e2e/blog.e2e.mjs` for `/admin/blog`, `test/e2e/content.e2e.mjs` for the page content editor: a section edited in
+English with Arabic untouched, cards, Reset, a link to a page key after a URL change, a picture with and without alt
+text, a conflict and Restore; same variables).
 
 Rich Results Test (https://search.google.com/test/rich-results) after a deploy that touches structured data: `/`, `/en`,
 `/faq`, `/en/faq`, `/services/seo`, `/en/services/seo`, `/blog`, `/en/blog`, `/blog/roas-vs-roi`, `/en/blog/roas-vs-roi`,
@@ -69,7 +74,7 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 
 Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
 description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, social sharing,
-version history), `/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/files` (robots.txt,
+page content, version history), `/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/files` (robots.txt,
 llms.txt and which page types sitemap.xml leaves out), `/admin/blog` (posts with drafts and scheduled
 publishing, the Tiptap text editor with simple tables, key takeaways and an editable "Updated" date, covers and pictures
 uploaded to Vercel Blob with required alt text, authors and their pages at `/authors/<slug>`, categories).
@@ -90,6 +95,21 @@ address can keep answering for up to a minute after its page moves. Redirect sou
 addresses ending in `.html`, `.htm`, `.php`, `.asp` or `.aspx`; other paths with a dot are files and never reach the proxy.
 `lib/pages/keys.ts` lists every page key for the proxy; the build stops when it no longer matches the pages in the code.
 Saving refreshes every page and the sitemap.
+
+Page content (in `/admin/pages`, inner pages only): the section headings, the lines under them, the hero text, the card
+grids (title and text per card, at most 12; icons and the layout stay in the code, repeating in order when there are more
+cards) and the text cards (heading and rich text: paragraphs, H3, bold, italic, lists, links and pictures with required
+alt text, no tables), one collapsible block per section with "Reset to default". The fields come from the templates in
+`lib/site/pages.tsx`: each section text is read through the page's View (`v.text`, `v.list`, `v.points`, `v.prose`), and
+running a page once with a collecting View lists its fields and defaults, so a new wrapped text appears in the editor by
+itself. Stored per page and language in `page_translations.content` (JSON, field id → value), only the fields that differ
+from the code; an empty field means the default, ids no longer in the code are ignored, and a version saved before this
+existed restores to the defaults. Rich text goes through the blog whitelist (`lib/blog/body.ts`) on save and when shown.
+Links picked from the page list store the page key ("/services/seo"), which renders as the page's live address in its
+language, so they follow URL changes (the blog editor has the same picker). Pictures go to the Blob store's `pages/`
+folder. HowTo schema (when picked) follows the page's step list as edited (`stepsField` of the page). Kept in the
+code: the closing band, the shared 4-step process, tables, cards built from other pages, the per-topic bands on `/faq`,
+the homepage (`/admin/seo`), the blog and the privacy text.
 
 Social sharing (in `/admin/pages` and the post editor's SEO panel): share title, description and image with required alt
 text, per language. Empty fields use the meta title and description; no image uses the post cover, else (homepage) the
