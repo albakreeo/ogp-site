@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { uploadImage } from "./upload-client";
+import { uploadImage, type Uploaded } from "./upload-client";
 import { IMAGE_ACCEPT, UPLOAD_OFF, type UploadFolder } from "./upload-text";
 
-/** An image kept as a URL in a hidden input (`name`), with a preview and, when a Blob store is connected, an upload button. */
+/**
+ * An image kept as a URL in a hidden input (`name`), with a preview and, when a Blob store is connected, an upload
+ * button. `onChange` hears of every new picture (with its size as the browser read it) and of its removal (url "").
+ */
 export function ImageField({
   name,
   label,
@@ -13,6 +16,7 @@ export function ImageField({
   folder,
   hint,
   invalid,
+  onChange,
 }: {
   name: string;
   label: string;
@@ -21,6 +25,7 @@ export function ImageField({
   folder: UploadFolder;
   hint?: string;
   invalid?: boolean;
+  onChange?: (image: Uploaded) => void;
 }) {
   const [url, setUrl] = useState(initial ?? "");
   const [progress, setProgress] = useState<number | null>(null);
@@ -29,11 +34,16 @@ export function ImageField({
   async function upload(file: File) {
     setProgress(0);
     setError("");
+    // the SDK can report 100% after the upload has finished: that must not bring "Uploading…" back
+    let done = false;
     try {
-      setUrl((await uploadImage(file, folder, setProgress)).url);
+      const up = await uploadImage(file, folder, (p) => !done && setProgress(p));
+      setUrl(up.url);
+      onChange?.(up);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The upload failed.");
     } finally {
+      done = true;
       setProgress(null);
     }
   }
@@ -46,7 +56,16 @@ export function ImageField({
         <div className="preview">
           {/* a plain img: this is the admin, nothing here needs the image optimizer */}
           <img src={url} alt="" loading="lazy" />
-          <button type="button" className="ghost" onClick={() => setUrl("")}>Remove</button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              setUrl("");
+              onChange?.({ url: "" });
+            }}
+          >
+            Remove
+          </button>
         </div>
       )}
       {uploadOn ? (

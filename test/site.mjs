@@ -69,7 +69,7 @@ export async function startSite() {
   throw new Error("the site did not start: run `npm run build` first");
 }
 
-const decode = (s) =>
+export const decode = (s) =>
   s.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag, name) => {
   const m = new RegExp(`\\s${name}(?:="([^"]*)")?(?=[\\s/>])`, "i").exec(tag);

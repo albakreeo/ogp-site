@@ -108,9 +108,9 @@ body:has(.adm) { margin:0; }
 /* --- Arabic text (IBM Plex Sans Arabic, self-hosted) --- */
 .adm [dir="rtl"] { font-family:var(--f-ar-body), "Archivo", sans-serif; }
 
-/* --- header with seven menu items --- */
+/* --- header with nine menu items: below 980px they no longer fit beside the logo and move to their own row --- */
 .adm-nav a { white-space:nowrap; }
-@media (max-width:900px){
+@media (max-width:980px){
   .adm-bar { flex-wrap:wrap; height:auto; padding-top:10px; padding-bottom:6px; row-gap:4px; }
   .adm-nav { width:100%; overflow-x:auto; scrollbar-width:none; }
   .adm-nav a:first-child { padding-left:0; }
@@ -268,3 +268,32 @@ body:has(.adm) { margin:0; }
 .image-field { min-width:0; grid-template-columns:minmax(0,1fr); }
 .image-field input[type="file"] { width:auto; max-width:100%; min-width:0; flex:0 1 auto; }
 .editor-top h1 { overflow-wrap:anywhere; }
+
+/* --- social sharing (page editor and the post editor's SEO panel) --- */
+.share-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,400px); gap:18px; align-items:start; }
+@media (max-width:900px){ .share-grid { grid-template-columns:minmax(0,1fr); } }
+.share-fields { display:grid; gap:12px; min-width:0; }
+.share-preview { margin:0; display:grid; gap:8px; min-width:0; }
+.share-card { background:#f0f2f5; color:#1c1e21; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.share-card img { display:block; width:100%; aspect-ratio:1200 / 630; object-fit:cover; background:#dfe3e8; }
+.share-card > div { display:grid; gap:3px; padding:10px 14px 12px; border-top:1px solid #dadde1; }
+.share-domain { font-size:12px; color:#606770; text-transform:uppercase; letter-spacing:.02em; }
+.share-card b { font-size:16px; line-height:1.3; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.share-card p { margin:0; font-size:14px; line-height:1.4; color:#606770; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.share-from { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.share-preview .note { margin:0; }
+
+/* --- robots.txt, llms.txt & sitemap (/admin/files) --- */
+.file-head { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+.file-head h2 { margin:0; }
+.file-head .badge { margin:0; }
+.file-head a { margin-left:auto; font-size:14px; }
+.file-hint { display:grid; gap:4px; }
+.file-hint p { margin:0; }
+/* long lines wrap on screen only (the text is saved as typed); Arabic letters come from the admin's Arabic font */
+.adm textarea.code { font:13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace, var(--f-ar-body); white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; }
+.confirm { display:grid; gap:10px; }
+.confirm p { margin:0; }
+.type-grid { grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); }
+.type-grid legend { color:var(--muted); font-weight:500; }
+@media (max-width:700px){ .file-head a { margin-left:0; flex-basis:100%; } }

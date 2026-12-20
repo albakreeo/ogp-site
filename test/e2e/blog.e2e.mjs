@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, before, test as nodeTest } from "node:test";
-import { readPage, visibleText } from "../site.mjs";
+import { postProblems } from "../jsonld-check.mjs";
+import { metaTags, readPage, visibleText } from "../site.mjs";
 import { ADMIN, startStack } from "./stack.mjs";
 
 const { chromium } = await import(`${process.env.PLAYWRIGHT_CORE}/index.mjs`);
@@ -524,6 +525,47 @@ test("an author gets a page in both languages, the post a byline and a Person au
   assert.equal(author["@type"], "Person");
   assert.equal(author.name, "كاتب الاختبار");
   assert.ok((await sitemap()).includes("/authors/e2e-writer"));
+});
+
+test("a post with questions, its own search and share texts: the share tags and the JSON-LD say what the article shows", async () => {
+  await openEditor("en");
+  const seo = page.locator("form.editor");
+  const share = { title: "The scheduled test article, shared", description: "What the test article says, for social cards." };
+  const metaDescription = "A search description for the test article that the page itself does not show.";
+  await seo.locator('[name="metaDescription"]').fill(metaDescription);
+  await seo.locator('[name="ogTitle"]').fill(share.title);
+  await seo.locator('[name="ogDescription"]').fill(share.description);
+  const card = seo.getByTestId("share-card");
+  assert.equal(await card.locator("b").innerText(), share.title, "the preview shows the share title");
+  await seo.getByText("Image: the default OGP card").waitFor();
+  await seo.getByRole("button", { name: "Add question" }).click();
+  await seo.locator(".faq-item input").fill("Is the schema checked against the page?");
+  await seo.locator(".faq-item textarea").fill("Yes: every question and answer in FAQPage is shown on the article.");
+  await seo.getByRole("button", { name: "Save", exact: true }).click();
+  await seo.locator('[role="status"]:has-text("Saved"), [role="alert"]:not(:empty)').first().waitFor();
+  assert.equal((await seo.locator('[role="alert"]').allTextContents()).join(" ").trim(), "");
+
+  const h = await until(async () => {
+    const x = await html("/en/blog/e2e-post");
+    return x.includes("every question and answer in FAQPage") && x.includes(share.title) && x;
+  }, "the questions and share texts on the article");
+  const m = metaTags(h);
+  const one = (k) => m[k]?.join(" | ");
+  assert.equal(readPage(h).description, metaDescription, "search results get the meta description");
+  assert.equal(one("og:type"), "article");
+  assert.equal(one("og:title"), share.title);
+  assert.equal(one("og:description"), share.description);
+  assert.equal(one("twitter:title"), share.title);
+  assert.equal(one("twitter:description"), share.description);
+  assert.match(one("og:image"), /\/og-default\.png$/, "no cover, no share image: the default card");
+  assert.equal(one("og:image:alt"), "OGP logo: Online Growth Partner, Riyadh. Performance marketing that proves its return.");
+  const post = jsonLd(h).find((x) => x["@type"] === "BlogPosting");
+  assert.equal(one("article:published_time"), post.datePublished, "the share dates are the article's dates");
+  assert.equal(one("article:modified_time"), post.dateModified);
+  assert.equal(post.description, "Lead of the test article.", "BlogPosting describes the article with the lead it shows");
+  assert.ok(jsonLd(h).some((x) => x["@type"] === "FAQPage"));
+  assert.deepEqual(postProblems(h, "/en/blog/e2e-post"), [], "headline, author, category, dates, breadcrumbs and questions agree with the page");
+  assert.deepEqual(postProblems(await html("/blog/e2e-post"), "/blog/e2e-post"), [], "the Arabic article too");
 });
 
 test("a new URL for the post answers, and the old one returns a 301 to it", async () => {

@@ -1,5 +1,5 @@
-import { buildMetadata, seoValues, SEO_DEFAULTS } from "./seo";
-import { DEFAULT_SHARE_ALT, shareFor } from "./pages/share";
+import { buildMetadata, SEO_DEFAULTS } from "./seo";
+import { shareFor } from "./pages/share";
 import type { Lang } from "./localize";
 import { JsonLd, faqIn, faqSchema, mainSchema, toQA } from "./schema";
 import { getSiteData } from "./pages/data";
@@ -38,10 +38,8 @@ export async function homeMetadata(lang: Lang) {
   const data = await getSiteData();
   const [ar, en] = [effectiveHome("ar", data), effectiveHome("en", data)];
   const e = lang === "ar" ? ar : en;
-  // the share image set in /admin/seo is the homepage's fallback (it has no alt text field: the default card's applies)
-  const siteImage = seoValues(data.settings).ogImage;
-  const share = shareFor(e, [siteImage ? { url: siteImage, alt: DEFAULT_SHARE_ALT[lang] } : null]);
-  return buildMetadata(data.settings, lang, { canonical: e.canonical, noindex: e.noindex, languages: hreflang(ar, en), share });
+  // without a share image of its own, the homepage shares the one set in /admin/seo (see fallbackShareImage)
+  return buildMetadata(data.settings, lang, { canonical: e.canonical, noindex: e.noindex, languages: hreflang(ar, en), share: shareFor(e, data) });
 }
 
 export async function HomePage({ lang }: { lang: Lang }) {
