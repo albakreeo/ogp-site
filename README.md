@@ -55,14 +55,16 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
 description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, version history),
 `/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/blog` (posts with drafts and scheduled
-publishing, the Tiptap text editor, covers and pictures uploaded to Vercel Blob with required alt text, authors and their
-pages at `/authors/<slug>`, categories).
+publishing, the Tiptap text editor with simple tables, key takeaways and an editable "Updated" date, covers and pictures
+uploaded to Vercel Blob with required alt text, authors and their pages at `/authors/<slug>`, categories).
 
 The blog lives in the database (`lib/blog/schema.ts`). On first use the articles in `lib/site/content/` are imported once
 with the same URLs, dates and texts (`lib/blog/import.ts`); after that only `/admin/blog` changes them, and without a
 database the site shows the articles from the code. Blog pages refresh every 10 minutes, so a scheduled post goes live
 within about 10 minutes of its time with no cron. Post bodies are Tiptap JSON kept to a whitelist (`lib/blog/body.ts`) on
-save and when shown. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
+save and when shown; tables are plain-text cells, at most 40 rows by 8 columns, with no merged cells. Every article ends
+with a box with the free-audit and WhatsApp buttons. The "Updated" date (empty = the last save) is also the article's
+`dateModified` and its sitemap lastmod. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
 admin login) hands out a 10-minute permit for one PNG, JPEG, WebP or AVIF of at most 8 MB in the blog folders.
 Everything is stored in the database as overrides: a value equal to the text in the code is not stored, so the code stays
 the default. A page keeps its key (its original path) when its URL changes: `proxy.ts` serves the new URL from that route
@@ -79,8 +81,9 @@ publish pages without the SEO team's titles, URLs and noindex settings for up to
 site runs, each page keeps its last good version. A server instance that starts during a database outage does not know
 the changed URLs until the database answers again: those URLs return 404 and the old addresses show the page meanwhile.
 
-Tables: `lib/pages/schema.ts` (the same SQL is in `db/migrations/`). They are created with `create table if not exists`
-on first use, so a deploy needs no manual step.
+Tables: `lib/pages/schema.ts` and `lib/blog/schema.ts` (the same SQL is in `db/migrations/`). They are created with
+`create table if not exists`, and later columns added with `alter table ... add column if not exists`, on first use, so a
+deploy needs no manual step and existing rows are kept.
 
 Campaign links: `?utm_source=...&utm_medium=...&utm_campaign=...`. For Google Ads add
 `&campaignid={campaignid}&adgroupid={adgroupid}&keyword={keyword}` to the tracking template.
