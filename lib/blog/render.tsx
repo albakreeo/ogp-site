@@ -1,10 +1,12 @@
 // Renders a post body (Tiptap JSON that went through sanitizeDoc) with the markup the article pages always had:
-// text before the first H2 stands alone, every H2 opens a <section>, bullet items are the design's <Point> lines.
+// text before the first H2 stands alone, every H2 opens a <section>, bullet items are the design's <Point> lines,
+// tables are the site's .tbl tables in their sideways-scrolling .tblw box.
 // Nothing here uses dangerouslySetInnerHTML: text goes through React, so a body cannot inject markup.
 import { Fragment } from "react";
 import type { Lang } from "../localize";
 import { L, Point, to } from "../site/ui";
 import { docHeadings, safeHref } from "./body";
+import { summaryPoints } from "./rules";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "./types";
 
 /**
@@ -64,6 +66,53 @@ function itemContent(c: Ctx, li: TiptapNode): React.ReactNode[] {
   return out;
 }
 
+/** A table cell's paragraphs, one line each. */
+function cellContent(lang: Lang, cell: TiptapNode): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  (cell.content ?? []).forEach((para, i) => {
+    const kids = inline(lang, para.content);
+    if (!kids.length) return;
+    if (out.length) out.push(<br key={`br${i}`} />);
+    out.push(<Fragment key={i}>{kids}</Fragment>);
+  });
+  return out;
+}
+
+/**
+ * A table as the site's other tables: a first row of header cells only is the head (its cells name their columns);
+ * a header cell further down names its row.
+ */
+function PostTable({ lang, rows }: { lang: Lang; rows: TiptapNode[] }) {
+  const head = rows[0]?.content?.length && rows[0].content.every((x) => x.type === "tableHeader") ? rows[0] : null;
+  const body = head ? rows.slice(1) : rows;
+  const cell = (x: TiptapNode, i: number, scope: "col" | "row") =>
+    x.type === "tableHeader" ? (
+      <th key={i} scope={scope}>
+        {cellContent(lang, x)}
+      </th>
+    ) : (
+      <td key={i}>{cellContent(lang, x)}</td>
+    );
+  return (
+    <div className="tblw">
+      <table className="tbl">
+        {head && (
+          <thead>
+            <tr>{(head.content ?? []).map((x, i) => cell(x, i, "col"))}</tr>
+          </thead>
+        )}
+        {body.length > 0 && (
+          <tbody>
+            {body.map((r, j) => (
+              <tr key={j}>{(r.content ?? []).map((x, i) => cell(x, i, "row"))}</tr>
+            ))}
+          </tbody>
+        )}
+      </table>
+    </div>
+  );
+}
+
 function block(c: Ctx, n: TiptapNode, key: number): React.ReactNode {
   switch (n.type) {
     case "paragraph": {
@@ -101,6 +150,8 @@ function block(c: Ctx, n: TiptapNode, key: number): React.ReactNode {
       );
     case "blockquote":
       return <blockquote key={key}>{(n.content ?? []).map((x, i) => block(c, x, i))}</blockquote>;
+    case "table":
+      return <PostTable key={key} lang={c.lang} rows={n.content ?? []} />;
     case "image": {
       const src = n.attrs?.src;
       if (typeof src !== "string") return null;
@@ -136,6 +187,20 @@ export function PostBody({ lang, doc, toc }: { lang: Lang; doc: TiptapDoc; toc: 
   });
   close();
   return <>{out}</>;
+}
+
+/** The key takeaways box at the top of an article, one point a line; nothing when the post has none. */
+export function Takeaways({ lang, summary }: { lang: Lang; summary: string }) {
+  const points = summaryPoints(summary);
+  if (!points.length) return null;
+  return (
+    <aside aria-labelledby="takeaways-h" className="takeaways">
+      <p id="takeaways-h">{L(lang, "Key takeaways", "أهم النقاط")}</p>
+      {points.map((x, i) => (
+        <Point key={i}>{x}</Point>
+      ))}
+    </aside>
+  );
 }
 
 /** The contents box: links to the headings of the body (same ids as PostBody gives them). */

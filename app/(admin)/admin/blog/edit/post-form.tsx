@@ -20,7 +20,9 @@ export type PostFormValues = {
   /** Up to three post ids as text. */
   relatedPosts: string[];
   cover: string;
-  t: Record<Lang, { title: string; lead: string; /** Tiptap JSON text. */ body: string; coverAlt: string }>;
+  /** The updated date set by hand (YYYY-MM-DD), "" = the date of the last save. */
+  updatedOn: string;
+  t: Record<Lang, { title: string; lead: string; /** One point per line. */ summary: string; /** Tiptap JSON text. */ body: string; coverAlt: string }>;
 };
 
 const LANG_NAME: Record<Lang, string> = { ar: "العربية", en: "English" };
@@ -34,6 +36,8 @@ export function PostForm({
   posts,
   uploadOn,
   startLang,
+  lastSaved,
+  today,
 }: {
   initial: PostFormValues;
   categories: Option[];
@@ -43,6 +47,10 @@ export function PostForm({
   posts: Option[];
   uploadOn: boolean;
   startLang: Lang;
+  /** Riyadh date of the last save (YYYY-MM-DD): the updated date while none is set by hand. */
+  lastSaved: string;
+  /** Today in Riyadh (YYYY-MM-DD), the latest updated date the picker offers. */
+  today: string;
 }) {
   const [state, run, pending] = useActionState<PostState, FormData>(savePostAction, { status: "idle" });
   const [lang, setLang] = useState<Lang>(startLang);
@@ -72,6 +80,11 @@ export function PostForm({
     if (force) fd.set("force", "1");
     setSeen(state);
     startTransition(() => run(fd));
+  }
+
+  function clearUpdated() {
+    const el = formRef.current?.elements.namedItem("updatedOn") as HTMLInputElement | null;
+    if (el) el.value = "";
   }
 
   function nowInRiyadh() {
@@ -130,6 +143,20 @@ export function PostForm({
             <label htmlFor={`f-lead_${l}`}>Lead (the paragraph under the title)</label>
             <textarea id={`f-lead_${l}`} name={`lead_${l}`} rows={3} defaultValue={initial.t[l].lead} dir={l === "ar" ? "rtl" : "ltr"} lang={l} aria-invalid={bad(`lead_${l}`)} />
           </div>
+          <div className="fld">
+            <label htmlFor={`f-summary_${l}`}>Key takeaways (one point per line, up to 8)</label>
+            <textarea
+              id={`f-summary_${l}`}
+              name={`summary_${l}`}
+              rows={4}
+              defaultValue={initial.t[l].summary}
+              dir={l === "ar" ? "rtl" : "ltr"}
+              lang={l}
+              aria-invalid={bad(`summary_${l}`)}
+              aria-describedby={`f-summary_${l}-hint`}
+            />
+            <span id={`f-summary_${l}-hint`} className="muted small">Shown in a box at the top of the article, above the table of contents. Leave it empty for no box.</span>
+          </div>
           <BodyEditor lang={l} name={`body_${l}`} initial={initial.t[l].body} uploadOn={uploadOn} invalid={field === `body_${l}`} />
           <div className="fld">
             <label htmlFor={`f-coverAlt_${l}`}>Cover image description (alt text)</label>
@@ -169,6 +196,16 @@ export function PostForm({
               <option value="">OGP (organisation)</option>
               {authors.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
             </select>
+          </div>
+          <div className="fld">
+            <label htmlFor="f-updatedOn">Updated date (the “Updated” line on the article)</label>
+            <div className="inline nowrap">
+              <input id="f-updatedOn" type="date" name="updatedOn" defaultValue={initial.updatedOn} max={today} aria-invalid={bad("updatedOn")} aria-describedby="f-updatedOn-hint" />
+              <button type="button" className="ghost" onClick={clearUpdated}>Last save</button>
+            </div>
+            <span id="f-updatedOn-hint" className="muted small">
+              Empty = the date of the last save (now {lastSaved}). Not before the publish date, not in the future.
+            </span>
           </div>
         </div>
         <div className="fld">

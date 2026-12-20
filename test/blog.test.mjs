@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BLOB_IMAGE, docHeadings, docText, isEmptyDoc, readMinutes, safeHref, sanitizeDoc, sectionsToDoc } from "../lib/blog/body.ts";
-import { authorKey, categoryKey, fromRiyadhInput, isLive, parseBlogKey, postKey, postState, riyadhDate, slugError, toRiyadhInput, validatePost } from "../lib/blog/rules.ts";
+import { authorKey, categoryKey, fromRiyadhInput, isLive, parseBlogKey, postKey, postState, postUpdatedOn, riyadhDate, slugError, toRiyadhInput, validatePost } from "../lib/blog/rules.ts";
 
 const IMG = "https://abc123.public.blob.vercel-storage.com/blog/chart-x1.png";
 const p = (...content) => ({ type: "paragraph", content });
@@ -89,6 +89,88 @@ test("images: only from the Blob store, and every image needs alt text", () => {
   assert.match(nested.errors[0], /Image 1 is inside a list or a quote/);
   assert.match(nested.errors[1], /Image 2 is inside a list or a quote/);
   assert.ok(!JSON.stringify(nested.doc).includes('"image"'));
+});
+
+/* ---------- tables ---------- */
+
+// a cell as the editor saves it: Tiptap gives every cell colspan, rowspan and colwidth
+const cell = (type, ...content) => ({ type, attrs: { colspan: 1, rowspan: 1, colwidth: null }, content });
+const th = (...content) => cell("tableHeader", ...content);
+const td = (...content) => cell("tableCell", ...content);
+const row = (...cells) => ({ type: "tableRow", content: cells });
+const table = (...rows) => ({ type: "table", content: rows });
+// what the whitelist keeps of a cell: its type and paragraphs, nothing else
+const kept = (type, ...paras) => ({ type, content: paras.length ? paras : [{ type: "paragraph" }] });
+
+test("tables: rows of header and data cells with paragraph text (bold, italic, safe links) are kept", () => {
+  const input = doc(
+    p(t("Before")),
+    table(
+      row(th(p(t("Metric"))), th(p(t("Formula")))),
+      row(td(p(t("ROAS", [{ type: "bold" }]))), td(p(t("Revenue "), t("÷", [{ type: "italic" }]), t(" spend"), { type: "hardBreak" }, t("see "), t("guide", [{ type: "link", attrs: { href: "/blog/roas-vs-roi", target: "_blank" } }])))),
+      row(td(p(t("x", [{ type: "link", attrs: { href: "javascript:alert(1)" } }, { type: "underline" }]))), td(p(t("")))),
+    ),
+  );
+  const { doc: out, errors } = sanitizeDoc(input);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(out.content[1], {
+    type: "table",
+    content: [
+      { type: "tableRow", content: [kept("tableHeader", p(t("Metric"))), kept("tableHeader", p(t("Formula")))] },
+      {
+        type: "tableRow",
+        content: [
+          kept("tableCell", p(t("ROAS", [{ type: "bold" }]))),
+          kept("tableCell", p(t("Revenue "), t("÷", [{ type: "italic" }]), t(" spend"), { type: "hardBreak" }, t("see "), t("guide", [{ type: "link", attrs: { href: "/blog/roas-vs-roi" } }]))),
+        ],
+      },
+      { type: "tableRow", content: [kept("tableCell", p(t("x"))), kept("tableCell")] },
+    ],
+  }, "cell attributes, unsafe links and unknown marks go; an empty cell keeps one empty paragraph");
+  assert.deepEqual(sanitizeDoc(out), { doc: out, errors: [] }, "a cleaned table passes the whitelist unchanged");
+  assert.equal(docText(out), "Before Metric Formula ROAS Revenue ÷ spend see guide x");
+  assert.ok(!isEmptyDoc(doc(table(row(td(p(t("only cell"))))))), "a table with words is content");
+});
+
+test("tables: pasted cells are reduced to paragraphs, short rows are filled, empty tables go", () => {
+  const messy = table(
+    { type: "tableRow", attrs: { style: "height:40px" }, content: [th({ type: "heading", attrs: { level: 1 }, content: [t("Big title")] }), th(p(t("B")), p(t("second line")))] },
+    row(td({ type: "bulletList", content: [{ type: "listItem", content: [p(t("one"))] }, { type: "listItem", content: [p(t("two"))] }] })),
+    row(td(table(row(td(p(t("nested")))))), td({ type: "blockquote", content: [p(t("quoted"))] }), { type: "text", text: "loose" }),
+    { type: "paragraph", content: [t("not a row")] },
+    row(),
+  );
+  const { doc: out, errors } = sanitizeDoc(doc(messy));
+  assert.deepEqual(errors, []);
+  const rows = out.content[0].content;
+  assert.deepEqual(rows[0], { type: "tableRow", content: [kept("tableHeader", p(t("Big title"))), kept("tableHeader", p(t("B")), p(t("second line")))] }, "a heading in a cell is a paragraph");
+  assert.deepEqual(rows[1], { type: "tableRow", content: [kept("tableCell", p(t("one")), p(t("two"))), kept("tableCell")] }, "a list is opened up into its lines; the row is filled to the width of the table");
+  assert.deepEqual(rows[2], { type: "tableRow", content: [kept("tableCell", p(t("nested"))), kept("tableCell", p(t("quoted")))] }, "a table in a cell gives up its text");
+  assert.equal(rows.length, 3, "rows without cells and things that are not rows are left out");
+  // a table nobody typed into yet is dropped like an empty paragraph
+  assert.deepEqual(sanitizeDoc(doc(table(row(th(p()), th(p())), row(td(p()), td(p()))))), { doc: { type: "doc", content: [] }, errors: [] });
+});
+
+test("tables: refused, never cut, when too big, with merged cells, or in a list or a quote", () => {
+  const rows = (n, cols = 2) => Array.from({ length: n }, (_, i) => row(...Array.from({ length: cols }, (_, j) => td(p(t(`r${i}c${j}`))))));
+  assert.deepEqual(sanitizeDoc(doc(table(...rows(40, 8)))).errors, [], "40 rows by 8 columns is the limit");
+  const tall = sanitizeDoc(doc(p(t("x")), table(...rows(2)), table(...rows(41))));
+  assert.equal(tall.errors.length, 1);
+  assert.match(tall.errors[0], /^Table 2 has more than 40 rows/);
+  assert.ok(!JSON.stringify(tall.doc).includes("r40c0"), "a refused table is not kept");
+  assert.match(sanitizeDoc(doc(table(...rows(2, 9)))).errors[0], /^Table 1 has more than 8 columns/);
+  for (const attrs of [{ colspan: 2, rowspan: 1 }, { colspan: 1, rowspan: "3" }]) {
+    const merged = sanitizeDoc(doc(table(row({ type: "tableCell", attrs, content: [p(t("wide"))] }, td(p(t("b")))))));
+    assert.equal(merged.errors.length, 1, JSON.stringify(attrs));
+    assert.match(merged.errors[0], /^Table 1 has merged cells/);
+  }
+  const nested = sanitizeDoc(doc({ type: "bulletList", content: [{ type: "listItem", content: [p(t("one")), table(...rows(1))] }] }, { type: "blockquote", content: [table(...rows(1))] }));
+  assert.equal(nested.errors.length, 2);
+  assert.match(nested.errors[0], /^Table 1 is inside a list or a quote/);
+  assert.match(nested.errors[1], /^Table 2 is inside a list or a quote/);
+  const img = sanitizeDoc(doc(table(row(td(p(t("a")), { type: "image", attrs: { src: IMG, alt: "a" } })))));
+  assert.equal(img.errors.length, 1);
+  assert.match(img.errors[0], /^Image 1 is inside a table/);
 });
 
 test("garbage in, an empty document out", () => {
@@ -198,9 +280,10 @@ const filled = (over = {}) => ({
   relatedService: null,
   relatedPosts: [],
   cover: null,
+  updatedOn: "",
   t: {
-    ar: { title: "عنوان", lead: "مقدمة", body: doc(p(t("نص"))), coverAlt: "" },
-    en: { title: "Title", lead: "Lead", body: doc(p(t("Text"))), coverAlt: "" },
+    ar: { title: "عنوان", lead: "مقدمة", summary: "", body: doc(p(t("نص"))), coverAlt: "" },
+    en: { title: "Title", lead: "Lead", summary: "", body: doc(p(t("Text"))), coverAlt: "" },
   },
   ...over,
 });
@@ -248,4 +331,31 @@ test("image uploads: store paths in the blog folders, picture types and size onl
   assert.match(fileError({ type: "image/svg+xml", size: 1000 }), /PNG, JPEG, WebP or AVIF/);
   assert.match(fileError({ type: "image/gif", size: 1000 }), /PNG, JPEG, WebP or AVIF/);
   assert.match(fileError({ type: "image/jpeg", size: 9 * 1024 * 1024 }), /too large/);
+});
+
+test("key takeaways: one point per line, cleaned, optional, at most 8 points", () => {
+  const withSummary = (lang, summary, over = {}) => filled({ ...over, t: { ...filled().t, [lang]: { ...filled().t[lang], summary } } });
+  const ok = validatePost(withSummary("ar", "  • النقطة الأولى \n\n- النقطة الثانية\r\n* third  \n   "), ctx);
+  assert.deepEqual(ok.errors, {});
+  assert.equal(ok.t.ar.summary, "النقطة الأولى\nالنقطة الثانية\nthird", "bullets typed by hand and empty lines go");
+  assert.equal(ok.t.en.summary, "", "no takeaways: the box is not shown");
+  const nine = Array.from({ length: 9 }, (_, i) => `Point ${i + 1}`).join("\n");
+  assert.match(validatePost(withSummary("en", nine), ctx).errors.summary_en, /^English: .*at most 8/);
+  assert.match(validatePost(withSummary("en", "x".repeat(1501)), ctx).errors.summary_en, /too long/);
+  assert.deepEqual(validatePost(withSummary("en", nine.split("\n").slice(0, 8).join("\n")), ctx).errors, {});
+});
+
+test("the updated date: empty means the last save; never before the publish date or in the future (Riyadh dates)", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  // filled() publishes at 2026-12-20T06:00Z, which is 20 Dec in Riyadh
+  assert.deepEqual(validatePost(filled({ updatedOn: "" }), ctx, now).errors, {});
+  assert.deepEqual(validatePost(filled({ updatedOn: "2026-12-20" }), ctx, now).errors, {});
+  assert.match(validatePost(filled({ updatedOn: "2026-12-21" }), ctx, now).errors.updatedOn, /future/);
+  assert.match(validatePost(filled({ updatedOn: "2026-12-19" }), ctx, now).errors.updatedOn, /before the publish date/);
+  for (const bad of ["2026-02-30", "20-12-2026", "yesterday", "2026-12-20T10:00"]) assert.match(validatePost(filled({ updatedOn: bad }), ctx, now).errors.updatedOn, /not a valid date/, bad);
+  assert.deepEqual(validatePost(filled({ status: "draft", publishAt: "", updatedOn: "2026-12-01" }), ctx, now).errors, {}, "a draft without a time: any past date");
+  assert.deepEqual(validatePost(filled({ publishAt: "2026-12-01T00:00:00+03:00", updatedOn: "2026-12-21" }), ctx, Date.parse("2026-12-20T22:00:00Z")).errors, {}, "after 21:00 UTC it is already the next day in Riyadh");
+
+  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-20", "no date set: the Riyadh date of the last save");
+  assert.equal(postUpdatedOn({ updatedOn: "2026-12-05", updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-05", "a date set by hand wins");
 });

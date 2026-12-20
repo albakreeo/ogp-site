@@ -26,6 +26,8 @@ type PostRow = {
   related_posts: number[];
   created_at: Date;
   updated_at: Date;
+  /** YYYY-MM-DD (read as text: pg would turn a date into a local-midnight Date). */
+  updated_on: string | null;
   version: string;
 };
 
@@ -36,9 +38,11 @@ export async function loadBlog(pool: Pool): Promise<BlogData> {
   const [posts, postTexts, cats, catTexts, authors, authorTexts] = await Promise.all([
     pool.query<PostRow>(
       `select id, slug, category_id, author_id, status, publish_at, cover_url, toc, related_service, related_posts, created_at, updated_at,
-         updated_at::text as version from posts order by publish_at desc nulls last, id asc`,
+         updated_on::text as updated_on, updated_at::text as version from posts order by publish_at desc nulls last, id asc`,
     ),
-    pool.query<{ post_id: number; lang: Lang; title: string; lead: string; body: unknown; cover_alt: string }>("select post_id, lang, title, lead, body, cover_alt from post_translations"),
+    pool.query<{ post_id: number; lang: Lang; title: string; lead: string; summary: string; body: unknown; cover_alt: string }>(
+      "select post_id, lang, title, lead, summary, body, cover_alt from post_translations",
+    ),
     pool.query<{ id: number; slug: string; service: string | null; position: number; updated_at: Date }>("select id, slug, service, position, updated_at from blog_categories order by position, id"),
     pool.query<{ category_id: number; lang: Lang; name: string; description: string }>("select category_id, lang, name, description from blog_category_translations"),
     pool.query<{ id: number; slug: string; photo_url: string | null; updated_at: Date }>("select id, slug, photo_url, updated_at from authors order by id"),
@@ -53,7 +57,7 @@ export async function loadBlog(pool: Pool): Promise<BlogData> {
     const text = (lang: Lang) => {
       const t = postText.get(`${r.id}|${lang}`);
       // The body was cleaned when it was saved; cleaning it again keeps a hand-edited row from reaching the page.
-      return { title: t?.title ?? "", lead: t?.lead ?? "", body: sanitizeDoc(t?.body).doc, coverAlt: t?.cover_alt ?? "" };
+      return { title: t?.title ?? "", lead: t?.lead ?? "", summary: t?.summary ?? "", body: sanitizeDoc(t?.body).doc, coverAlt: t?.cover_alt ?? "" };
     };
     return {
       id: r.id,
@@ -64,6 +68,7 @@ export async function loadBlog(pool: Pool): Promise<BlogData> {
       publishAt: r.publish_at ? r.publish_at.toISOString() : null,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
+      updatedOn: r.updated_on,
       cover: r.cover_url,
       toc: r.toc,
       relatedService: r.related_service,
@@ -170,7 +175,7 @@ export async function savePost(input: PostInput, services: string[], force = fal
 
     const { rows } = await c.query<{ version: string }>(
       `update posts set category_id = $2, author_id = $3, status = $4, publish_at = $5, cover_url = $6, toc = $7, related_service = $8,
-         related_posts = $9, updated_at = clock_timestamp() where id = $1 returning updated_at::text as version`,
+         related_posts = $9, updated_on = $10::date, updated_at = clock_timestamp() where id = $1 returning updated_at::text as version`,
       [
         input.id,
         input.categoryId,
@@ -181,13 +186,15 @@ export async function savePost(input: PostInput, services: string[], force = fal
         Boolean(input.toc),
         input.relatedService || null,
         input.relatedPosts,
+        input.updatedOn?.trim() || null,
       ],
     );
     for (const lang of LANGS) {
       await c.query(
-        `insert into post_translations (post_id, lang, title, lead, body, cover_alt) values ($1, $2, $3, $4, $5::jsonb, $6)
-         on conflict (post_id, lang) do update set title = excluded.title, lead = excluded.lead, body = excluded.body, cover_alt = excluded.cover_alt`,
-        [input.id, lang, t[lang].title, t[lang].lead, JSON.stringify(t[lang].body), t[lang].coverAlt],
+        `insert into post_translations (post_id, lang, title, lead, summary, body, cover_alt) values ($1, $2, $3, $4, $5, $6::jsonb, $7)
+         on conflict (post_id, lang) do update set title = excluded.title, lead = excluded.lead, summary = excluded.summary, body = excluded.body,
+           cover_alt = excluded.cover_alt`,
+        [input.id, lang, t[lang].title, t[lang].lead, t[lang].summary, JSON.stringify(t[lang].body), t[lang].coverAlt],
       );
     }
     return { ok: true as const, version: rows[0].version };

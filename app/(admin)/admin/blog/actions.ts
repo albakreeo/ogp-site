@@ -78,7 +78,7 @@ export async function savePostAction(prev: PostState, fd: FormData): Promise<Pos
     if (body === undefined) {
       return { ...keep, status: "error", field: `body_${l}`, message: `The ${l === "ar" ? "Arabic" : "English"} text could not be read. Reload the page and try again.` };
     }
-    t[l] = { title: str(fd, `title_${l}`), lead: str(fd, `lead_${l}`), body, coverAlt: str(fd, `coverAlt_${l}`) };
+    t[l] = { title: str(fd, `title_${l}`), lead: str(fd, `lead_${l}`), summary: str(fd, `summary_${l}`), body, coverAlt: str(fd, `coverAlt_${l}`) };
   }
 
   const rawTime = str(fd, "publishAt").trim();
@@ -99,6 +99,8 @@ export async function savePostAction(prev: PostState, fd: FormData): Promise<Pos
     relatedService: orNull(str(fd, "relatedService")),
     relatedPosts: related,
     cover: orNull(str(fd, "cover")),
+    // a date input sends YYYY-MM-DD, or "" when cleared (= the date of the last save)
+    updatedOn: str(fd, "updatedOn").trim(),
     t,
   };
 

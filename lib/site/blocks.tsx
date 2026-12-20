@@ -442,6 +442,25 @@ export function CtaBand({ lang, title, sub }: { lang: Lang; title: string; sub: 
   );
 }
 
+/** The call to action under an article: the closing band's look and buttons (free audit, WhatsApp) in a box. */
+export function CtaBox({ lang }: { lang: Lang }) {
+  return (
+    <aside aria-labelledby="cta-box-h" className="navy ctabox rv">
+      <div className="ttl">
+        <p className="q" id="cta-box-h">
+          {L(lang, "Want to apply this to your business?", "هل تريد تطبيق هذا على نشاطك؟")}
+        </p>
+        <i />
+        <p>{L(lang, "Get a free growth audit", "احصل على تحليل نمو مجاني")}</p>
+      </div>
+      <div className="rowc c">
+        <AuditButton lang={lang} />
+        <WhatsAppButton ghost lang={lang} />
+      </div>
+    </aside>
+  );
+}
+
 /** A client result on a navy band: the number beside a link to the story. */
 export function ResultPair({ lang, c, children }: { lang: Lang; c: Case; children?: React.ReactNode }) {
   return (

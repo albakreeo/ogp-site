@@ -13,8 +13,13 @@ for (const [file, schema, from] of [
     const text = fs.readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
     const sql = text.split("\n").filter((l) => !l.startsWith("--")).join("\n");
     assert.equal(sql.trim(), schema.trim());
-    assert.doesNotMatch(schema, /\b(drop|alter|delete|truncate|update)\b/i);
-    for (const stmt of schema.split(";").map((s) => s.trim()).filter(Boolean)) assert.match(stmt, /if not exists/i, stmt.slice(0, 60));
+    assert.doesNotMatch(schema, /\b(drop|delete|truncate|update|rename)\b/i);
+    // only "create ... if not exists" and "alter table <t> add column if not exists <column> <type>", one change each
+    for (const stmt of schema.split(";").map((s) => s.trim()).filter(Boolean)) {
+      const create = /^create (table|(unique )?index) if not exists /i.test(stmt);
+      const addColumn = /^alter table [a-z_]+ add column if not exists [a-z_]+ [^,;]+$/i.test(stmt);
+      assert.ok(create || addColumn, stmt.slice(0, 80));
+    }
   });
 }
 
@@ -23,6 +28,9 @@ test("the blog tables hold what the editor saves", () => {
     assert.match(BLOG_SCHEMA, new RegExp(`create table if not exists ${table} \\(`), table);
   }
   for (const col of ["publish_at", "status", "cover_url", "toc", "related_service", "related_posts", "author_id", "category_id"]) assert.match(BLOG_SCHEMA, new RegExp(`\\b${col}\\b`), col);
+  // added after the first release of the blog tables: new columns only, so an existing database keeps its rows
+  assert.match(BLOG_SCHEMA, /alter table posts add column if not exists updated_on date;/);
+  assert.match(BLOG_SCHEMA, /alter table post_translations add column if not exists summary text not null default '';/);
   assert.match(BLOG_SCHEMA, /body jsonb not null/);
   assert.match(BLOG_SCHEMA, /check \(status in \('draft', 'published'\)\)/);
 });

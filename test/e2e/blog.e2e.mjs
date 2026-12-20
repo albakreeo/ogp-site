@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, before, test as nodeTest } from "node:test";
-import { readPage } from "../site.mjs";
+import { readPage, visibleText } from "../site.mjs";
 import { ADMIN, startStack } from "./stack.mjs";
 
 const { chromium } = await import(`${process.env.PLAYWRIGHT_CORE}/index.mjs`);
@@ -55,6 +55,8 @@ const jsonLd = (h) => [...h.matchAll(/<script type="application\/ld\+json"[^>]*>
 const routes = () => new Promise((r) => setTimeout(r, 1200)); // the proxy re-reads its route table every 500 ms here
 /** Riyadh wall-clock time `ms` from now, as the date-time picker takes it. */
 const riyadh = (ms) => new Date(Date.now() + ms + 3 * 3600e3).toISOString().slice(0, 19);
+/** The Riyadh date `days` from today, as the date picker takes it. */
+const riyadhDay = (days) => riyadh(days * 86400e3).slice(0, 10);
 
 /** Polls until `check` returns something truthy (pages refresh in the background every couple of seconds here). */
 async function until(check, what, ms = 45_000) {
@@ -246,6 +248,238 @@ test("the text editor writes headings, links and lists into the body, refuses un
   assert.ok(h.includes('<h2 id="s-3">Part three</h2>'), "the new heading joins the table of contents");
   assert.ok(h.includes('<a href="/en/services/seo">guide</a>'), "a link to a page goes to its English address");
   assert.ok(h.includes("First point") && h.includes("Second point"));
+});
+
+const TABLES = {
+  ar: [
+    ["المؤشر", "المعادلة", "مثال"],
+    ["العائد على الإنفاق", "الإيرادات ÷ الإنفاق", "4.0"],
+    ["تكلفة الاكتساب", "الإنفاق ÷ التحويلات", "80 ريال"],
+  ],
+  en: [
+    ["Metric", "Formula", "Example"],
+    ["ROAS", "Revenue ÷ spend", "4.0"],
+    ["CPA", "Spend ÷ conversions", "80 SAR"],
+  ],
+};
+
+test("a table typed in the editor (rows, columns, header row) reaches the article in Arabic and English", async () => {
+  for (const lang of ["ar", "en"]) {
+    await openEditor(lang);
+    await tab(lang);
+    const panel = page.locator(`#panel-${lang}`);
+    const ed = panel.locator(".rich");
+    await ed.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    // the English text ends in a list (see above): a second Enter on the empty item leaves it
+    if (lang === "en") await page.keyboard.press("Enter");
+    await panel.getByRole("button", { name: "Insert a table" }).click();
+    const tools = panel.getByRole("toolbar", { name: /^Table/ });
+    await tools.waitFor();
+    // a new table is 3 x 3 with a header row; Tab goes to the next cell
+    const cells = TABLES[lang];
+    for (const [i, r] of cells.entries()) {
+      for (const [j, x] of r.entries()) {
+        await page.keyboard.type(x);
+        if (i < 2 || j < 2) await page.keyboard.press("Tab");
+      }
+    }
+    const rows = ed.locator("table tr");
+    await tools.getByRole("button", { name: "Add a row below" }).click();
+    assert.equal(await rows.count(), 4);
+    await ed.locator("table tr").last().locator("td").first().click();
+    await tools.getByRole("button", { name: "Remove this row" }).click();
+    assert.equal(await rows.count(), 3);
+    await ed.locator("table tr").last().locator("td").last().click();
+    await tools.getByRole("button", { name: "Add a column after this one" }).click();
+    assert.equal(await rows.first().locator("th").count(), 4);
+    await ed.locator("table tr").last().locator("td").last().click();
+    await tools.getByRole("button", { name: "Remove this column" }).click();
+    assert.equal(await rows.first().locator("th").count(), 3);
+    // a cell holds plain text: a list there is refused with a word
+    await panel.getByRole("button", { name: "Bulleted list" }).click();
+    await panel.getByText("A table cell holds plain text only", { exact: false }).waitFor();
+    // the header row can be switched off and on (the next table command also clears the word above)
+    const header = tools.getByRole("button", { name: "First row as a header row" });
+    assert.equal(await header.getAttribute("aria-pressed"), "true");
+    await header.click();
+    assert.equal(await header.getAttribute("aria-pressed"), "false");
+    await header.click();
+    assert.equal(await header.getAttribute("aria-pressed"), "true");
+    assert.equal(await savePost(), "");
+
+    const body = (await stack.sql("select body from post_translations where post_id = $1 and lang = $2", [postId, lang])).rows[0].body;
+    const table = body.content.find((n) => n.type === "table");
+    const text = (c) => c.content.map((p) => (p.content ?? []).map((x) => x.text).join("")).join("|");
+    assert.deepEqual(
+      table.content.map((r) => r.content.map((c) => [c.type, text(c)])),
+      cells.map((r, i) => r.map((x) => [i === 0 ? "tableHeader" : "tableCell", x])),
+      "saved as typed: a header row and two data rows",
+    );
+    assert.ok(!JSON.stringify(table).includes("colwidth"), "the whitelist keeps no cell sizes");
+
+    const url = lang === "ar" ? "/blog/e2e-post" : "/en/blog/e2e-post";
+    const h = await until(async () => {
+      const x = await html(url);
+      return x.includes(cells[2][1]) && x;
+    }, `the table on ${url}`);
+    const head = cells[0].map((x) => `<th scope="col">${x}</th>`).join("");
+    const first = cells[1].map((x) => `<td>${x}</td>`).join("");
+    assert.ok(h.includes(`<div class="tblw"><table class="tbl"><thead><tr>${head}</tr></thead><tbody><tr>${first}</tr>`), "the site's table style, the header row as the head");
+    assert.equal(readPage(h).dir, lang === "ar" ? "rtl" : "ltr");
+  }
+  // on a phone the table scrolls sideways inside its box; the page itself does not
+  const phone = await ctx.newPage();
+  try {
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.goto(`${stack.base}/blog/e2e-post`);
+    const box = await phone.locator("#article .tblw").evaluate((el) => ({ overflow: getComputedStyle(el).overflowX, dir: getComputedStyle(el).direction }));
+    assert.deepEqual(box, { overflow: "auto", dir: "rtl" });
+    assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll of the page");
+  } finally {
+    await phone.close();
+  }
+});
+
+test("key takeaways show in a box above the contents, and not at all when empty; the CTA box comes after the article, before the related service", async () => {
+  assert.ok(!(await html("/blog/e2e-post")).includes('class="takeaways"'), "no box before there are takeaways");
+  await openEditor("ar");
+  await tab("ar");
+  await page.fill('form#post [name="summary_ar"]', "النقطة الأولى للاختبار\nالنقطة الثانية للاختبار");
+  await tab("en");
+  await page.fill('form#post [name="summary_en"]', "First test takeaway\n\n• Second test takeaway");
+  await page.selectOption('form#post [name="relatedService"]', "seo");
+  assert.equal(await savePost(), "");
+
+  const ar = await until(async () => {
+    const x = await html("/blog/e2e-post");
+    return x.includes("النقطة الثانية للاختبار") && x;
+  }, "the Arabic takeaways");
+  assert.ok(ar.includes('<p id="takeaways-h">أهم النقاط</p>'));
+  assert.ok(ar.indexOf('class="takeaways"') < ar.indexOf('class="toc"'), "the box is above the table of contents");
+  const en = await until(async () => {
+    const x = await html("/en/blog/e2e-post");
+    return x.includes("Second test takeaway") && x;
+  }, "the English takeaways");
+  assert.ok(visibleText(en).includes("Key takeaways First test takeaway Second test takeaway"), "one point a line, typed bullets dropped");
+
+  // the contents box links to every heading of the body, with the heading's own words
+  const toc = /class="toc">(.*?)<\/nav>/s.exec(en)[1];
+  const links = [...toc.matchAll(/<a href="#(s-\d+)">(.*?)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(links.map((l) => l[0]), ["s-1", "s-2", "s-3"]);
+  for (const [id, words] of links) assert.match(en, new RegExp(`<h[23] id="${id}">${words}</h[23]>`), id);
+
+  // the article band: the article, the CTA box, then the related service
+  await page.goto(`${stack.base}/en/blog/e2e-post`);
+  const band = await page.evaluate(() => {
+    const wrap = document.querySelector("#article > .wrap");
+    const cta = wrap.querySelector(".ctabox");
+    return {
+      order: [...wrap.children].map((el) => el.className),
+      cta: cta.innerText.replace(/\s+/g, " ").trim(),
+      buttons: [...cta.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+      service: wrap.querySelector(".ctabox + .rowc a")?.getAttribute("href"),
+      form: Boolean(document.getElementById("contact")),
+    };
+  });
+  assert.deepEqual(band.order, ["card prose article", "navy ctabox rv", "rowc c rv"]);
+  assert.match(band.cta, /^Want to apply this to your business\? Get a free growth audit Free audit .+/);
+  assert.deepEqual(band.buttons, ["#contact", "https://wa.me/966579294514"], "the site's audit and WhatsApp buttons");
+  assert.equal(band.service, "/en/services/seo", "the related service link");
+  assert.ok(band.form, "the audit button leads to the form on the page");
+  assert.ok(ar.includes("هل تريد تطبيق هذا على نشاطك؟") && ar.includes('href="/services/seo"'));
+
+  await openEditor("en");
+  await tab("en");
+  await page.fill('form#post [name="summary_en"]', "  \n ");
+  assert.equal(await savePost(), "");
+  await until(async () => !(await html("/en/blog/e2e-post")).includes('class="takeaways"'), "the English box to go");
+  assert.ok((await html("/blog/e2e-post")).includes('class="takeaways"'), "the Arabic box stays");
+});
+
+test("the updated date: shown on the article, in BlogPosting dateModified and as the sitemap date; never in the future or before the publish date", async () => {
+  const published = riyadhDay(-10);
+  const updated = riyadhDay(-3);
+  await openEditor("ar");
+  await page.fill('form#post [name="publishAt"]', `${published}T09:00:00`);
+  await page.fill('form#post [name="updatedOn"]', riyadhDay(2));
+  assert.match(await savePost(), /future/);
+  await page.fill('form#post [name="updatedOn"]', riyadhDay(-12));
+  assert.match(await savePost(), /before the publish date/);
+  await page.fill('form#post [name="updatedOn"]', updated);
+  assert.equal(await savePost(), "");
+
+  const h = await until(async () => {
+    const x = await html("/blog/e2e-post");
+    return x.includes(`<time dateTime="${updated}">`) && x;
+  }, "the updated date on the article");
+  // (React puts <!-- --> between text pieces of one line)
+  assert.match(h.replace(/<!-- -->/g, ""), new RegExp(`آخر تحديث <time dateTime="${updated}">`));
+  const post = jsonLd(h).find((x) => x["@type"] === "BlogPosting");
+  assert.equal(post.datePublished, published);
+  assert.equal(post.dateModified, updated);
+  const lastmod = async () => /<loc>https:\/\/www\.ogpdigital\.com\/blog\/e2e-post<\/loc>(?:(?!<\/url>)[^])*?<lastmod>([^<]+)<\/lastmod>/.exec(await html("/sitemap.xml"))?.[1] ?? "";
+  await until(async () => (await lastmod()).startsWith(updated), "the sitemap date");
+
+  // cleared: the date of the last save again (today), which the editor shows next to the empty field
+  await openEditor("ar");
+  assert.equal(await page.inputValue('form#post [name="updatedOn"]'), updated);
+  await page.getByRole("button", { name: "Last save" }).click();
+  assert.equal(await savePost(), "");
+  const today = riyadhDay(0);
+  const again = await until(async () => {
+    const x = await html("/blog/e2e-post");
+    return x.includes(`<time dateTime="${today}">`) && x;
+  }, "the last save as the updated date");
+  assert.equal(jsonLd(again).find((x) => x["@type"] === "BlogPosting").dateModified, today);
+  await openEditor("ar");
+  assert.equal(await page.inputValue('form#post [name="updatedOn"]'), "");
+  await page.getByText(`the date of the last save (now ${today})`, { exact: false }).waitFor();
+});
+
+test("questions added in the post's SEO panel show on the article and as matching FAQPage schema, which goes with them", async () => {
+  const qs = [
+    { q: "Does the test article answer questions?", a: "Yes: this is the first test answer." },
+    { q: "Is there a second test question?", a: "There is, with a second answer." },
+  ];
+  const faqOf = (h) => jsonLd(h).find((d) => d["@type"] === "FAQPage");
+  assert.equal(faqOf(await html("/en/blog/e2e-post")), undefined, "no FAQPage without questions");
+  await openEditor("en");
+  const seo = page.locator("form.editor");
+  const saveSeo = async () => {
+    await seo.getByRole("button", { name: "Save", exact: true }).click();
+    await seo.locator('[role="status"]:has-text("Saved"), [role="alert"]:not(:empty)').first().waitFor();
+    return (await seo.locator('[role="alert"]').allTextContents()).join(" ").trim();
+  };
+  for (const _ of qs) await seo.getByRole("button", { name: "Add question" }).click();
+  const items = seo.locator(".faq-item");
+  for (const [n, x] of qs.entries()) {
+    await items.nth(n).locator("input").fill(x.q);
+    await items.nth(n).locator("textarea").fill(x.a);
+  }
+  assert.equal(await saveSeo(), "");
+  const h = await until(async () => {
+    const x = await html("/en/blog/e2e-post");
+    return x.includes(qs[1].a) && x;
+  }, "the questions on the article");
+  const text = visibleText(h);
+  assert.ok(h.includes('id="faq"'), "the questions band");
+  for (const x of qs) assert.ok(text.includes(x.q) && text.includes(x.a), x.q);
+  assert.deepEqual(faqOf(h).mainEntity.map((m) => [m.name, m.acceptedAnswer.text]), qs.map((x) => [x.q, x.a]), "the schema says what the page shows");
+  const ar = await html("/blog/e2e-post");
+  assert.equal(faqOf(ar), undefined, "the Arabic page keeps its own (no) questions");
+  assert.ok(!ar.includes('id="faq"'));
+
+  await openEditor("en");
+  for (const _ of qs) await seo.getByRole("button", { name: "Remove question 1" }).click();
+  assert.equal(await saveSeo(), "");
+  const gone = await until(async () => {
+    const x = await html("/en/blog/e2e-post");
+    return !x.includes(qs[0].q) && x;
+  }, "the questions to go");
+  assert.equal(faqOf(gone), undefined, "no FAQPage once the questions are removed");
+  assert.ok(!gone.includes('id="faq"'), "and no questions band");
 });
 
 test("an author gets a page in both languages, the post a byline and a Person author", async () => {

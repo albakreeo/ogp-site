@@ -33,6 +33,7 @@ export function codeBlog(): BlogData {
     const text = (lang: Lang) => ({
       title: a.title[lang],
       lead: a.lead[lang],
+      summary: "",
       body: sectionsToDoc(oneLang(a.sections, lang), { text: a.closing.text[lang], anchor: a.closing.anchor[lang], href: `/services/${a.closing.service}` }),
       coverAlt: "",
     });
@@ -45,6 +46,7 @@ export function codeBlog(): BlogData {
       publishAt: at,
       createdAt: at,
       updatedAt: at,
+      updatedOn: null,
       cover: null,
       toc: false,
       relatedService: null,
