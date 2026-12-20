@@ -198,7 +198,9 @@ body:has(.adm) { margin:0; }
 .urls { list-style:none; margin:0; padding:0; display:grid; gap:2px; overflow-wrap:anywhere; }
 .lbl { font-size:13px; color:var(--muted); }
 .nowrap { flex-wrap:nowrap; }
-.nowrap input { flex:1 1 auto; }
+.nowrap input { flex:1 1 auto; min-width:0; }
+/* fields of the post editor shrink to the phone width (a date-time input is wider than the column by itself) */
+.postform .fld { grid-template-columns:minmax(0,1fr); }
 .two.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
 @media (max-width:760px){ .two.three, .form .two.three { grid-template-columns:minmax(0,1fr); } }
 /* the post editor keeps its save bar stuck to the bottom like the page editor */
@@ -208,14 +210,49 @@ body:has(.adm) { margin:0; }
 .adm button.tab { background:none; border:1px solid var(--line); border-radius:999px; padding:6px 14px; color:var(--muted); font-size:14px; font-weight:500; }
 .adm button.tab:hover { border-color:var(--green); background:none; }
 .adm button.tab.on { background:var(--green); color:#04180d; border-color:var(--green); }
+.body-editor { grid-template-columns:minmax(0,1fr); }
 .body-editor:focus { outline:2px solid #f87171; outline-offset:4px; }
-.body-editor[aria-invalid="true"] .body-preview { border-color:#f87171; }
-.body-preview { border:1px solid var(--line); border-radius:10px; padding:12px 14px; max-height:360px; overflow:auto; background:rgba(255,255,255,.04); overflow-wrap:anywhere; }
-.body-preview h3 { font-size:17px; margin:10px 0 4px; }
-.body-preview h4 { font-size:15px; margin:8px 0 2px; }
-.body-preview p { margin:6px 0; }
-.body-preview blockquote { margin:8px 0; padding-inline-start:12px; border-inline-start:3px solid var(--line); color:var(--muted); }
+/* --- article text editor (Tiptap) --- */
+.rte { border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.04); min-width:0; }
+.body-editor[aria-invalid="true"] .rte { border-color:#f87171; }
+.rte:focus-within { border-color:var(--green); }
+.rte-bar { display:flex; flex-wrap:wrap; gap:6px 10px; padding:8px; min-height:50px; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:1; background:var(--card); border-radius:12px 12px 0 0; }
+.rte-bar .grp { display:flex; flex-wrap:wrap; gap:4px; }
+.adm .rte-bar button { background:none; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; min-width:36px; min-height:34px; font-weight:600; font-size:13px; line-height:1.2; }
+.adm .rte-bar button:hover:not(:disabled) { border-color:var(--green); }
+.adm .rte-bar button.on { background:var(--green); color:#04180d; border-color:var(--green); }
+.adm .rte-bar button:disabled { opacity:.4; cursor:not-allowed; }
+.rte-panel { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); background:rgba(61,190,122,.06); }
+.rte-panel label { font-size:13px; color:var(--muted); flex:1 1 100%; }
+.rte-panel input:not([type="file"]) { flex:1 1 240px; width:auto; min-width:0; }
+.rte-panel input[type="file"] { flex:1 1 240px; width:auto; max-width:100%; min-width:0; }
+.rte-panel .err, .rte-panel .muted { flex:1 1 100%; }
+.rte-note { margin:0; padding:8px 12px; border-bottom:1px solid var(--line); font-size:14px; }
+.rich { min-height:280px; max-height:70vh; overflow:auto; padding:12px 16px; outline:none; overflow-wrap:anywhere; line-height:1.65; }
+.rich[aria-busy="true"] { opacity:.5; }
+.rich > :first-child { margin-top:0; }
+.rich h2 { font-size:21px; margin:22px 0 8px; }
+.rich h3 { font-size:17px; margin:18px 0 6px; }
+.rich p { margin:8px 0; }
+.rich ul, .rich ol { margin:8px 0; padding-inline-start:24px; }
+.rich li p { margin:2px 0; }
+.rich blockquote { margin:10px 0; padding-inline-start:14px; border-inline-start:3px solid var(--green); color:var(--muted); }
+.rich hr { border:0; border-top:1px dashed var(--muted); margin:18px 0; }
+.rich a { color:var(--green); text-decoration:underline; }
+.rich img { display:block; max-width:100%; height:auto; max-height:420px; border-radius:10px; margin:12px 0; }
+.rich img.ProseMirror-selectednode { outline:3px solid var(--green); outline-offset:2px; }
+/* a picture without a description, or from outside the site's store, cannot be saved: show it */
+.rich img:not([alt]), .rich img[alt=""], .rich img:not([src*=".public.blob.vercel-storage.com/"]) { outline:3px dashed #f87171; outline-offset:2px; }
+/* phone: one toolbar row that scrolls sideways, and the text grows with the page (no scroll box inside a scroll) */
+@media (max-width:760px){
+  .rte-bar, .rte-bar .grp { flex-wrap:nowrap; }
+  .rte-bar { overflow-x:auto; gap:8px; scrollbar-width:thin; }
+  .adm .rte-bar button { flex:0 0 auto; min-height:36px; }
+  .rich { min-height:220px; max-height:none; padding:10px 12px; }
+}
 .image-field .preview { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
 .image-field img { max-width:220px; max-height:140px; border-radius:10px; border:1px solid var(--line); object-fit:cover; }
-.image-field input[type="file"] { width:auto; max-width:100%; }
+/* a file input is ~320px wide by itself and would not shrink in a flex row: on a phone it pushed the page sideways */
+.image-field { min-width:0; grid-template-columns:minmax(0,1fr); }
+.image-field input[type="file"] { width:auto; max-width:100%; min-width:0; flex:0 1 auto; }
 .editor-top h1 { overflow-wrap:anywhere; }

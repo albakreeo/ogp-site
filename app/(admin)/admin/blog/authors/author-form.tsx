@@ -68,7 +68,7 @@ export function AuthorForm({ author, uploadOn }: { author?: AuthorValues; upload
             </div>
           ))}
         </div>
-        <ImageField name="photo" label="Photo" initial={author?.photo || null} uploadOn={uploadOn} hint="Its alt text is the author's name." />
+        <ImageField name="photo" label="Photo" folder="blog/authors" initial={author?.photo || null} uploadOn={uploadOn} invalid={bad("photo")} hint="Its alt text is the author's name." />
       </div>
       <div className="inline">
         <button type="submit" disabled={pending}>{pending ? "Saving…" : author ? "Save author" : "Add author"}</button>

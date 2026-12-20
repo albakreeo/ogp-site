@@ -1,66 +1,54 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Image from "@tiptap/extension-image";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useEffect, useId, useRef, useState } from "react";
+import { BLOB_IMAGE, safeHref } from "@/lib/blog/body";
 import type { Lang } from "@/lib/blog/types";
+import { uploadImage } from "./upload-client";
+import { IMAGE_ACCEPT, UPLOAD_OFF } from "./upload-text";
 
-type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[]; text?: string; marks?: { type: string }[] };
+const LANG_NAME: Record<Lang, string> = { ar: "Arabic", en: "English" };
 
-function inline(nodes: Node[] | undefined) {
-  return (nodes ?? []).map((n, i) => {
-    if (n.type === "hardBreak") return <br key={i} />;
-    let el: React.ReactNode = n.text ?? inline(n.content);
-    for (const m of n.marks ?? []) {
-      if (m.type === "bold") el = <strong>{el}</strong>;
-      else if (m.type === "italic") el = <em>{el}</em>;
-      else if (m.type === "link") el = <u>{el}</u>;
-    }
-    return <span key={i}>{el}</span>;
-  });
-}
-
-/** Block nodes as plain elements. React escapes the text, so nothing from the body can run. */
-function blocks(nodes: Node[] | undefined): React.ReactNode[] {
-  return (nodes ?? []).map((n, i) => {
-    switch (n.type) {
-      case "heading":
-        return n.attrs?.level === 3 ? <h4 key={i}>{inline(n.content)}</h4> : <h3 key={i}>{inline(n.content)}</h3>;
-      case "paragraph":
-        return <p key={i}>{inline(n.content)}</p>;
-      case "bulletList":
-        return <ul key={i}>{(n.content ?? []).map((li, j) => <li key={j}>{blocks(li.content)}</li>)}</ul>;
-      case "orderedList":
-        return <ol key={i}>{(n.content ?? []).map((li, j) => <li key={j}>{blocks(li.content)}</li>)}</ol>;
-      case "blockquote":
-        return <blockquote key={i}>{blocks(n.content)}</blockquote>;
-      case "horizontalRule":
-        return <hr key={i} />;
-      case "image":
-        return <p key={i} className="muted">[Image{typeof n.attrs?.alt === "string" && n.attrs.alt ? `: ${n.attrs.alt}` : ""}]</p>;
-      default:
-        return null;
-    }
-  });
-}
-
-function parse(json: string): Node[] {
+/** The body as the editor loads it; unreadable text gives an empty document (the save keeps what the input holds). */
+function parse(json: string): object {
   try {
-    const doc = JSON.parse(json) as Node;
-    return Array.isArray(doc.content) ? doc.content : [];
+    const doc = JSON.parse(json) as { type?: string; content?: unknown };
+    return doc?.type === "doc" && Array.isArray(doc.content) ? doc : { type: "doc", content: [] };
   } catch {
-    return [];
+    return { type: "doc", content: [] };
   }
 }
 
 /**
- * The slot of the article text. Until the Tiptap packages are installed it shows a read-only preview and keeps
- * the body in the hidden input `name` (a Tiptap JSON string), which is what the form posts. The editor will
- * take this component's place with the same props: it fills the same input.
+ * Pictures come only from the site's own Blob store: one pasted from another site is left out at once rather than
+ * refused at save. Pictures already in the body are JSON and never pass through this rule.
+ */
+const BlobImage = Image.extend({
+  parseHTML() {
+    return [{ tag: 'img[src*=".public.blob.vercel-storage.com/"]' }];
+  },
+}).configure({ inline: false, allowBase64: false });
+
+type Panel = "link" | "image" | null;
+
+/** The cursor is in a list or a quote, where the site shows no pictures or dividers. */
+const inBlockOnly = (e: Editor) => e.isActive("bulletList") || e.isActive("orderedList") || e.isActive("blockquote");
+const NOT_HERE = "Put the cursor in a plain paragraph (not in a list or a quote) to insert an image.";
+const NO_WRAP = "A picture cannot go in a list or a quote: it stays on a line of its own.";
+
+/**
+ * The article text: a Tiptap editor limited to what the site shows (body.ts keeps the same list on save): H2 and
+ * H3, paragraphs, lists, quotes, bold, italic, links, dividers and pictures with alt text. It fills the hidden input
+ * `name` with the Tiptap JSON, which is what the form posts; until the text is changed the input keeps the body
+ * exactly as it was loaded.
  */
 export function BodyEditor({
   lang,
   name,
   initial,
-  uploadOn: _uploadOn,
+  uploadOn,
   invalid,
 }: {
   lang: Lang;
@@ -71,25 +59,324 @@ export function BodyEditor({
   uploadOn: boolean;
   invalid?: boolean;
 }) {
-  const content = parse(initial);
   const input = useRef<HTMLInputElement>(null);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [notice, setNotice] = useState("");
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
   // Filled once, and React holds no value for it: with value or defaultValue every re-render (a save, an error)
   // would put the body as it was loaded back into a hidden input, over what the editor has put there since.
   useEffect(() => {
     if (input.current) input.current.value = initial;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const editor = useEditor({
+    // rendered in the browser only: the server has no editor to match
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        // not shown on the site, so not offered
+        code: false,
+        codeBlock: false,
+        strike: false,
+        underline: false,
+        link: {
+          openOnClick: false,
+          // off: with it a link also swallows the words typed right after it; links come from the Link button or a paste
+          autolink: false,
+          defaultProtocol: "https",
+          // the site sets target and rel itself (external links open in a new tab)
+          HTMLAttributes: { target: null, rel: null, class: null },
+          isAllowedUri: (url) => safeHref(url) !== null,
+        },
+      }),
+      BlobImage,
+    ],
+    content: parse(initial),
+    editorProps: {
+      attributes: {
+        class: "rich",
+        dir,
+        lang,
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": `Article text (${LANG_NAME[lang]})`,
+      },
+    },
+    onUpdate: ({ editor: e }) => {
+      if (input.current) input.current.value = JSON.stringify(e.getJSON());
+    },
+  });
+
   return (
     <div className="fld body-editor" id={`wrap-${name}`} tabIndex={-1} aria-invalid={invalid ? true : undefined}>
       <span className="lbl">Article text</span>
-      {/* whatever sets this value (the editor, later) is what gets saved */}
+      {/* what the editor puts here is what gets saved */}
       <input type="hidden" name={name} ref={input} />
-      <div className="body-preview" dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
-        {content.length > 0 ? blocks(content) : <p className="muted">No text yet.</p>}
+      <div className="rte">
+        {editor ? (
+          <Toolbar editor={editor} lang={lang} panel={panel} setPanel={setPanel} uploadOn={uploadOn} setNotice={setNotice} />
+        ) : (
+          <div className="rte-bar" aria-hidden="true" />
+        )}
+        {editor && panel === "link" && <LinkPanel editor={editor} close={() => setPanel(null)} />}
+        {editor && panel === "image" && <ImagePanel editor={editor} lang={lang} close={() => setPanel(null)} />}
+        {editor && <AltPanel editor={editor} lang={lang} />}
+        {notice && (
+          <p className="rte-note err" role="alert">
+            {notice}
+          </p>
+        )}
+        {editor ? <EditorContent editor={editor} /> : <div className="rich" dir={dir} aria-busy="true" />}
       </div>
-      <p className="muted small">
-        The rich text editor arrives with the Tiptap packages. Until then the body is kept as it is.
-      </p>
+      {editor && <Count editor={editor} />}
+      {!uploadOn && <p className="muted small">{UPLOAD_OFF}</p>}
     </div>
+  );
+}
+
+function Toolbar({
+  editor,
+  lang,
+  panel,
+  setPanel,
+  uploadOn,
+  setNotice,
+}: {
+  editor: Editor;
+  lang: Lang;
+  panel: Panel;
+  setPanel: (p: Panel) => void;
+  uploadOn: boolean;
+  setNotice: (s: string) => void;
+}) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      bullet: e.isActive("bulletList"),
+      ordered: e.isActive("orderedList"),
+      quote: e.isActive("blockquote"),
+      link: e.isActive("link"),
+      image: e.isActive("image"),
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
+    }),
+  });
+  const run = (fn: (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>) => {
+    setNotice("");
+    fn(editor.chain().focus()).run();
+  };
+  const btn = (label: string, title: string, on: boolean | null, action: () => void, disabled = false) => (
+    <button
+      type="button"
+      className={on ? "on" : undefined}
+      aria-pressed={on === null ? undefined : on}
+      title={title}
+      aria-label={title}
+      disabled={disabled}
+      // keep the selection in the text while the button is pressed
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={action}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="rte-bar" role="toolbar" aria-label={`Text formatting (${LANG_NAME[lang]})`}>
+      <span className="grp">
+        {btn("H2", "Heading (H2)", s.h2, () => run((c) => c.toggleHeading({ level: 2 })))}
+        {btn("H3", "Subheading (H3)", s.h3, () => run((c) => c.toggleHeading({ level: 3 })))}
+        {btn("¶", "Plain paragraph", null, () => run((c) => c.setParagraph()))}
+      </span>
+      <span className="grp">
+        {btn("B", "Bold", s.bold, () => run((c) => c.toggleBold()))}
+        {btn("I", "Italic", s.italic, () => run((c) => c.toggleItalic()))}
+        {btn("Link", "Link", s.link || panel === "link", () => {
+          setNotice("");
+          if (editor.state.selection.empty && !s.link) setNotice("Select the words to link first.");
+          else setPanel(panel === "link" ? null : "link");
+        })}
+      </span>
+      <span className="grp">
+        {btn("• List", "Bulleted list", s.bullet, () => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBulletList())))}
+        {btn("1. List", "Numbered list", s.ordered, () => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleOrderedList())))}
+        {btn("Quote", "Quote", s.quote, () => (s.image ? setNotice(NO_WRAP) : run((c) => c.toggleBlockquote())))}
+        {btn("Divider", "Divider (also ends the section above it)", null, () => {
+          if (s.bullet || s.ordered || s.quote) setNotice("Put the cursor in a plain paragraph (not in a list or a quote) to add a divider.");
+          else run((c) => c.setHorizontalRule());
+        })}
+      </span>
+      <span className="grp">
+        {btn("Image", uploadOn ? "Insert an image" : UPLOAD_OFF, panel === "image", () => {
+          setNotice("");
+          // the site shows pictures between blocks, not inside a list or a quote
+          if (s.bullet || s.ordered || s.quote) setNotice(NOT_HERE);
+          else setPanel(panel === "image" ? null : "image");
+        }, !uploadOn)}
+      </span>
+      <span className="grp">
+        {btn("Undo", "Undo", null, () => run((c) => c.undo()), !s.canUndo)}
+        {btn("Redo", "Redo", null, () => run((c) => c.redo()), !s.canRedo)}
+      </span>
+    </div>
+  );
+}
+
+function LinkPanel({ editor, close }: { editor: Editor; close: () => void }) {
+  const id = useId();
+  const [href, setHref] = useState(() => String(editor.getAttributes("link").href ?? ""));
+  const [error, setError] = useState("");
+  const apply = () => {
+    const v = href.trim();
+    // a bare domain gets https://, like a browser's address bar
+    const url = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(v) ? `https://${v}` : v;
+    if (!safeHref(url)) {
+      setError("Use a site address (/services/…), a full link (https://…), mailto: or tel:.");
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+    close();
+  };
+  return (
+    <div className="rte-panel" role="group" aria-label="Link">
+      <label htmlFor={id}>Link address</label>
+      <input
+        id={id}
+        dir="ltr"
+        value={href}
+        autoFocus
+        placeholder="/services/seo or https://…"
+        aria-invalid={error ? true : undefined}
+        onChange={(e) => setHref(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter applies the link instead of saving the whole post
+          if (e.key === "Enter") {
+            e.preventDefault();
+            apply();
+          } else if (e.key === "Escape") close();
+        }}
+      />
+      <button type="button" onClick={apply}>Apply</button>
+      {editor.isActive("link") && (
+        <button type="button" className="ghost" onClick={() => (editor.chain().focus().extendMarkRange("link").unsetLink().run(), close())}>
+          Remove link
+        </button>
+      )}
+      <button type="button" className="ghost" onClick={() => (editor.commands.focus(), close())}>Cancel</button>
+      {error && <span className="err" role="alert">{error}</span>}
+    </div>
+  );
+}
+
+function ImagePanel({ editor, lang, close }: { editor: Editor; lang: Lang; close: () => void }) {
+  const id = useId();
+  const [file, setFile] = useState<File | null>(null);
+  const [alt, setAlt] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const ready = Boolean(file) && alt.trim() !== "" && progress === null;
+  async function insert() {
+    if (!file || !alt.trim()) return;
+    // the cursor may have moved into a list or a quote since the panel opened
+    if (inBlockOnly(editor)) {
+      setError(NOT_HERE);
+      return;
+    }
+    setError("");
+    setProgress(0);
+    try {
+      const img = await uploadImage(file, "blog/posts", setProgress);
+      if (inBlockOnly(editor)) throw new Error(NOT_HERE);
+      editor.chain().focus().setImage({ src: img.url, alt: alt.trim(), width: img.width, height: img.height }).run();
+      close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The upload failed.");
+      setProgress(null);
+    }
+  }
+  return (
+    <div className="rte-panel" role="group" aria-label="Insert an image">
+      <label htmlFor={`${id}-f`}>Image file</label>
+      <input id={`${id}-f`} type="file" accept={IMAGE_ACCEPT} disabled={progress !== null} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <label htmlFor={`${id}-a`}>Description of the image (alt text, required)</label>
+      <input
+        id={`${id}-a`}
+        value={alt}
+        maxLength={300}
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        lang={lang}
+        disabled={progress !== null}
+        onChange={(e) => setAlt(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void insert();
+          }
+        }}
+      />
+      <button type="button" disabled={!ready} onClick={() => void insert()}>
+        {progress === null ? "Upload and insert" : `Uploading… ${progress}%`}
+      </button>
+      <button type="button" className="ghost" disabled={progress !== null} onClick={() => (editor.commands.focus(), close())}>Cancel</button>
+      {file && !alt.trim() && <span className="muted small">Describe the image to insert it: people who cannot see it and search engines read this text.</span>}
+      {error && <span className="err" role="alert">{error}</span>}
+    </div>
+  );
+}
+
+/** Shown while a picture is selected: its alt text can be changed, and a picture without one is pointed out. */
+function AltPanel({ editor, lang }: { editor: Editor; lang: Lang }) {
+  const img = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e.isActive("image") ? `${e.getAttributes("image").src ?? ""}\n${e.getAttributes("image").alt ?? ""}` : null),
+  });
+  if (img === null) return null;
+  const [src, alt] = img.split("\n");
+  // keyed by the picture: another picture (or a new alt text) starts the field afresh
+  return <AltForm key={img} editor={editor} lang={lang} src={src} saved={alt} />;
+}
+
+function AltForm({ editor, lang, src, saved }: { editor: Editor; lang: Lang; src: string; saved: string }) {
+  const id = useId();
+  const [alt, setAlt] = useState(saved);
+  const img = { src, alt: saved };
+  const apply = () => editor.chain().focus().updateAttributes("image", { alt: alt.trim() }).run();
+  return (
+    <div className="rte-panel" role="group" aria-label="Selected image">
+      <label htmlFor={id}>Description of the selected image (alt text)</label>
+      <input
+        id={id}
+        value={alt}
+        maxLength={300}
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        lang={lang}
+        aria-invalid={img.alt.trim() ? undefined : true}
+        onChange={(e) => setAlt(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            apply();
+          }
+        }}
+      />
+      <button type="button" disabled={!alt.trim() || alt.trim() === img.alt} onClick={apply}>Apply</button>
+      {!BLOB_IMAGE.test(img.src) && <span className="err">This picture is not in the site&apos;s image store: remove it and upload it with Image.</span>}
+      {!img.alt.trim() && <span className="err">This picture has no description yet: the post cannot be saved without one.</span>}
+    </div>
+  );
+}
+
+function Count({ editor }: { editor: Editor }) {
+  const words = useEditorState({ editor, selector: ({ editor: e }) => e.getText().split(/\s+/).filter(Boolean).length });
+  return (
+    <span className="muted small" aria-live="off">
+      {words} {words === 1 ? "word" : "words"} · about {Math.max(1, Math.round(words / 200))} min read
+    </span>
   );
 }

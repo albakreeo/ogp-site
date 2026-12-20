@@ -14,12 +14,15 @@ const baseline = JSON.parse(fs.readFileSync(new URL("../baseline.json", import.m
 const BLOG_PATHS = Object.keys(baseline.pages).filter((p) => /^(\/en)?\/blog(\/|$)/.test(p));
 const IMG = "https://e2etest.public.blob.vercel-storage.com/blog/roas-chart-x1.png";
 const UPLOAD_OFF = "Image upload is off: connect a Vercel Blob store (BLOB_READ_WRITE_TOKEN)";
+// a 1x1 PNG: stands in for every picture of the store, so the browser never goes out to the network
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 let stack, browser, ctx, page, postId;
 before(async () => {
   stack = await startStack();
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
   ctx = await browser.newContext({ httpCredentials: ADMIN, viewport: { width: 1440, height: 900 } });
+  await ctx.route(/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   page = await ctx.newPage();
 });
 after(async () => {
@@ -193,6 +196,58 @@ test("the table of contents can be switched on", async () => {
   assert.ok(h.includes('href="#s-1"') && h.includes('id="s-1"') && h.includes('href="#s-2"'));
 });
 
+test("the text editor writes headings, links and lists into the body, refuses unsafe links, and leaves the other language alone", async () => {
+  await openEditor("en");
+  await tab("en");
+  const panel = page.locator("#panel-en");
+  const ed = panel.locator(".rich");
+  await ed.waitFor();
+  assert.ok(await panel.getByRole("button", { name: UPLOAD_OFF }).isDisabled(), "no picture upload without a Blob store");
+  await ed.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await panel.getByRole("button", { name: "Heading (H2)" }).click();
+  await page.keyboard.type("Part three");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Read the guide");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await panel.getByRole("button", { name: "Link", exact: true }).click();
+  const address = panel.getByLabel("Link address");
+  await address.fill("javascript:alert(1)");
+  await address.press("Enter");
+  await panel.locator('.rte-panel [role="alert"]').waitFor();
+  await address.fill("/services/seo");
+  await address.press("Enter");
+  // the editor takes the focus back on the next frame
+  await page.waitForFunction(() => document.activeElement?.classList.contains("rich"));
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await panel.getByRole("button", { name: "Bulleted list" }).click();
+  await page.keyboard.type("First point");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Second point");
+  assert.equal(await savePost(), "");
+
+  const body = async (lang) => (await stack.sql("select body from post_translations where post_id = $1 and lang = $2", [postId, lang])).rows[0].body;
+  const en = await body("en");
+  const at = en.content.findIndex((n) => n.type === "heading" && n.content?.[0]?.text === "Part three");
+  assert.ok(at > 0, "the new heading is saved");
+  assert.deepEqual(en.content.slice(at + 1), [
+    { type: "paragraph", content: [{ type: "text", text: "Read the " }, { type: "text", text: "guide", marks: [{ type: "link", attrs: { href: "/services/seo" } }] }] },
+    { type: "bulletList", content: ["First point", "Second point"].map((t) => ({ type: "listItem", content: [para(t)] })) },
+  ]);
+  assert.ok(en.content.some((n) => n.type === "image" && n.attrs.alt === "Chart of ROAS by month"), "the picture loaded into the editor is kept");
+  assert.deepEqual(await body("ar"), doc(h2("القسم الأول"), para("نص القسم الأول."), h2("القسم الثاني"), para("نص القسم الثاني.")), "the Arabic text is untouched");
+
+  const h = await until(async () => {
+    const x = await html("/en/blog/e2e-post");
+    return x.includes("Part three") && x;
+  }, "the edited text on the site");
+  assert.ok(h.includes('<h2 id="s-3">Part three</h2>'), "the new heading joins the table of contents");
+  assert.ok(h.includes('<a href="/en/services/seo">guide</a>'), "a link to a page goes to its English address");
+  assert.ok(h.includes("First point") && h.includes("Second point"));
+});
+
 test("an author gets a page in both languages, the post a byline and a Person author", async () => {
   assert.equal((await get("/authors/e2e-writer")).status, 404, "no page before the author exists");
   await page.goto(`${stack.base}/admin/blog/authors`);
@@ -292,4 +347,87 @@ test("back to draft: the post leaves the site", async () => {
   await until(async () => !(await html("/blog")).includes("e2e-renamed"), "the post to leave /blog");
   await until(async () => !(await sitemap()).some((p) => /e2e-(post|renamed)/.test(p)), "the post to leave sitemap.xml");
   assert.equal((await get("/authors/e2e-writer")).status, 200, "the author page stays");
+});
+
+test("with a Blob store connected, pictures need alt text before they upload, and the route gives a permit for pictures only", async () => {
+  // a made-up token: a permit is signed locally with it, and nothing in this test reaches the store
+  const token = ["vercel", "blob", "rw", "e2estore", "local-test-only"].join("_");
+  const s2 = await startStack({ env: { BLOB_READ_WRITE_TOKEN: token } });
+  const p2 = await ctx.newPage();
+  try {
+    await fetch(s2.base + "/blog"); // the import
+    await p2.goto(`${s2.base}/admin/blog/edit?id=1&lang=ar`);
+    await p2.waitForSelector("form#post .rich");
+    assert.equal(await p2.getByText(UPLOAD_OFF).count(), 0, "upload is on");
+    await p2.getByLabel("Cover: choose a file").waitFor();
+    const panel = p2.locator("#panel-ar");
+    // not in a list: the editor says where a picture can go
+    await panel.locator(".rich li").first().click();
+    await panel.getByRole("button", { name: "Insert an image" }).click();
+    await panel.getByText("Put the cursor in a plain paragraph", { exact: false }).waitFor();
+    await panel.locator(".rich p").first().click();
+    await panel.getByRole("button", { name: "Insert an image" }).click();
+    const go = panel.getByRole("button", { name: "Upload and insert" });
+    assert.ok(await go.isDisabled(), "nothing to upload yet");
+    await panel.getByLabel("Image file").setInputFiles({ name: "Chart 1.png", mimeType: "image/png", buffer: PNG });
+    assert.ok(await go.isDisabled(), "a picture without a description does not upload");
+    await panel.getByText("Describe the image to insert it", { exact: false }).waitFor();
+    await panel.getByLabel("Description of the image (alt text, required)").fill("رسم بياني للعائد");
+    assert.ok(await go.isEnabled());
+
+    // the whole browser path: a permit from the admin, then the file to the store (Vercel's API, answered here)
+    const stored = "https://e2estore.public.blob.vercel-storage.com/blog/posts/chart-1-Xy7Qz.png";
+    const sent = [];
+    await p2.route("https://vercel.com/api/blob/**", async (r) => {
+      const req = r.request();
+      if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT" } });
+      const h = await req.allHeaders();
+      sent.push({ method: req.method(), url: req.url(), auth: h.authorization ?? "", size: Number(h["x-content-length"]) });
+      await r.fulfill({
+        status: 200,
+        headers: { "access-control-allow-origin": "*", "content-type": "application/json" },
+        body: JSON.stringify({ url: stored, downloadUrl: `${stored}?download=1`, pathname: "blog/posts/chart-1-Xy7Qz.png", contentType: "image/png", contentDisposition: 'inline; filename="chart-1-Xy7Qz.png"' }),
+      });
+    });
+    await go.click();
+    await panel.locator(`.rich img[src="${stored}"]`).waitFor();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].method, "PUT");
+    assert.equal(new URL(sent[0].url).searchParams.get("pathname"), "blog/posts/chart-1.png");
+    assert.match(sent[0].auth, /^Bearer vercel_blob_client_e2estore_/, "the file goes with the permit, never with the store token");
+    assert.equal(sent[0].size, PNG.length);
+    await p2.locator("form#post").getByRole("button", { name: "Save post", exact: true }).click();
+    await p2.waitForSelector('form#post [role="status"]:has-text("Saved"), form#post [role="alert"]:not(:empty)');
+    assert.equal((await p2.locator('form#post [role="alert"]').allTextContents()).join(" ").trim(), "");
+    const saved = (await s2.sql("select body from post_translations where post_id = 1 and lang = 'ar'")).rows[0].body;
+    assert.deepEqual(saved.content.find((n) => n.type === "image"), { type: "image", attrs: { src: stored, alt: "رسم بياني للعائد", width: 1, height: 1 } });
+
+    const auth = `Basic ${Buffer.from(`${ADMIN.username}:${ADMIN.password}`).toString("base64")}`;
+    const ask = (body, headers = {}) =>
+      fetch(`${s2.base}/admin/blog/upload`, { method: "POST", headers: { authorization: auth, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    const permit = (pathname) => ask({ type: "blob.generate-client-token", payload: { pathname, clientPayload: null, multipart: false } });
+    const res = await permit("blog/posts/chart-1.png");
+    assert.equal(res.status, 200);
+    const { clientToken } = await res.json();
+    const prefix = "vercel_blob_client_e2estore_";
+    assert.ok(clientToken.startsWith(prefix));
+    const signed = Buffer.from(clientToken.slice(prefix.length), "base64").toString();
+    const claims = JSON.parse(Buffer.from(signed.slice(signed.indexOf(".") + 1), "base64").toString());
+    assert.equal(claims.pathname, "blog/posts/chart-1.png");
+    assert.deepEqual(claims.allowedContentTypes, ["image/png", "image/jpeg", "image/webp", "image/avif"]);
+    assert.equal(claims.maximumSizeInBytes, 8 * 1024 * 1024);
+    assert.equal(claims.addRandomSuffix, true);
+    assert.equal(claims.allowOverwrite, false, "an upload never replaces a picture");
+    assert.equal(claims.cacheControlMaxAge, 365 * 24 * 3600);
+    assert.ok(claims.validUntil > Date.now() && claims.validUntil <= Date.now() + 11 * 60_000, "the permit expires within minutes");
+    assert.equal(claims.onUploadCompleted, undefined, "no callback into the admin");
+
+    for (const bad of ["blog/posts/x.svg", "blog/../x.png", "other/x.png", "blog/posts/x.png.html"]) assert.equal((await permit(bad)).status, 400, bad);
+    assert.equal((await ask({ type: "blob.upload-completed", payload: { blob: {} } })).status, 400, "no upload callbacks");
+    assert.equal((await ask({ type: "blob.generate-client-token", payload: { pathname: "blog/posts/a.png" } }, { origin: "https://evil.example" })).status, 403);
+    assert.equal((await fetch(`${s2.base}/admin/blog/upload`, { method: "POST", body: "{}" })).status, 401);
+  } finally {
+    await p2.close();
+    await s2.stop();
+  }
 });
