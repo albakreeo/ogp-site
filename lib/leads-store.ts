@@ -11,6 +11,7 @@ export type LeadRecord = {
   created_at: Date;
   name: string;
   phone: string;
+  email: string | null;
   site: string | null;
   need: string | null;
   lang: string | null;
@@ -40,7 +41,7 @@ export type LeadRecord = {
 export type NewLead = Omit<LeadRecord, "id" | "created_at" | "status" | "note" | "tags">;
 
 const COLS = [
-  "name", "phone", "site", "need", "lang", "cta_source",
+  "name", "phone", "email", "site", "need", "lang", "cta_source",
   "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term",
   "gclid", "gbraid", "wbraid", "fbclid", "campaign_id", "adgroup_id", "keyword",
   "landing_page", "referrer", "ip", "user_agent", "consent_at",
@@ -69,7 +70,7 @@ export async function listLeads(filter: LeadFilter = {}, limit = 500): Promise<L
     params.push(`%${filter.q}%`);
     const n = params.length;
     where.push(
-      `(name ilike $${n} or phone ilike $${n} or site ilike $${n} or note ilike $${n} or utm_campaign ilike $${n} or keyword ilike $${n} or array_to_string(tags, ' ') ilike $${n})`,
+      `(name ilike $${n} or phone ilike $${n} or email ilike $${n} or site ilike $${n} or note ilike $${n} or utm_campaign ilike $${n} or keyword ilike $${n} or array_to_string(tags, ' ') ilike $${n})`,
     );
   }
   const { rows } = await pool.query<LeadRecord>(

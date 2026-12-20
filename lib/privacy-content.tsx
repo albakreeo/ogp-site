@@ -9,8 +9,8 @@ import { UPDATED } from "./pages/updated";
 import { Band, FaqBand } from "./site/blocks";
 import { Crumbs, Frame, L, to } from "./site/ui";
 
-const UPDATED_EN = "28 November 2026";
-const UPDATED_AR = "28 نوفمبر 2026";
+const UPDATED_EN = "20 December 2026";
+const UPDATED_AR = "20 ديسمبر 2026";
 
 /** What the policy page shows when nothing is stored for it (see PageDefaults). */
 export function privacyDefaults(lang: Lang): PageDefaults {
@@ -76,7 +76,7 @@ function Arabic() {
 
           <h2>البيانات التي نجمعها</h2>
           <ul>
-            <li>ما تدخله في نموذج الطلب: الاسم، رقم الجوال أو واتساب، رابط موقعك أو متجرك، ونوع الخدمة التي تحتاجها.</li>
+            <li>ما تدخله في نموذج الطلب: الاسم، رقم الجوال أو واتساب، البريد الإلكتروني (إن أدخلته)، رابط موقعك أو متجرك، ونوع الخدمة التي تحتاجها.</li>
             <li>
               بيانات تقنية وتسويقية عند إرسال الطلب: المصدر الذي وصلت منه (مثل علامات UTM ومعرّفات النقرات الإعلانية)،
               الصفحة التي دخلت منها، الموقع المُحيل، لغة الصفحة، عنوان IP، ونوع المتصفح.
@@ -86,6 +86,11 @@ function Arabic() {
           <p>
             لا ينشئ هذا الموقع ملفات تعريف ارتباط (cookies) إعلانية. تُحفظ علامات المصدر مؤقتاً في ذاكرة المتصفح خلال
             زيارتك فقط وتُحذف عند إغلاق المتصفح.
+          </p>
+          <p>
+            لإحصاء الزيارات ترسل كل صفحة إشارة مجهولة دون ملفات تعريف ارتباط. نحتفظ فقط بالمجموع اليومي لمشاهدات الصفحات
+            والزوار. ولاحتساب الزائر مرة واحدة في اليوم نحفظ رمزاً أحادي الاتجاه مشتقاً من التاريخ وعنوان IP ونوع المتصفح،
+            ولا نحفظ عنوان IP نفسه، ونحذف هذه الرموز بعد 35 يوماً.
           </p>
 
           <h2>لماذا نستخدمها</h2>
@@ -131,7 +136,7 @@ function English() {
 
           <h2>What we collect</h2>
           <ul>
-            <li>What you enter in the request form: your name, phone or WhatsApp number, website or store link, and the service you need.</li>
+            <li>What you enter in the request form: your name, phone or WhatsApp number, email address (if you give it), website or store link, and the service you need.</li>
             <li>
               Technical and marketing details when you send the form: where you came from (for example UTM labels and ad
               click identifiers), the page you landed on, the referring site, the page language, your IP address and your
@@ -142,6 +147,11 @@ function English() {
           <p>
             This site does not set advertising cookies. Source labels are kept temporarily in your browser during your
             visit only and are cleared when you close the browser.
+          </p>
+          <p>
+            To count visits, each page sends an anonymous signal without cookies. We keep only daily totals of page views
+            and visitors. To count a visitor once per day we store a one-way code made from the date, your IP address and
+            browser type, never the IP address itself, and delete these codes after 35 days.
           </p>
 
           <h2>Why we use it</h2>

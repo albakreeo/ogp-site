@@ -91,6 +91,7 @@ body:has(.adm) { margin:0; }
 .chart rect { fill:var(--green); }
 .chart text { fill:var(--muted); font-size:10px; }
 .none { color:var(--muted); font-size:14px; }
+.adm h2.sec { font-size:20px; font-weight:800; margin:0 0 2px; }
 
 /* phones: the header wraps and the menu scrolls sideways; Delete sits under the form instead of over Save */
 @media (max-width:900px){

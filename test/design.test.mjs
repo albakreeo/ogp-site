@@ -42,7 +42,7 @@ test("tools and contact pages exist in both languages with breadcrumbs, the form
       assert.ok(pages[p], `${p} is in the sitemap`);
       const d = readPage(pages[p]);
       assert.equal(d.h1, 1, p);
-      assert.equal(d.formFields.length, 6, p);
+      assert.equal(d.formFields.length, 7, p); // company (honeypot), name, phone, email, site, need, consent
       assert.ok(d.title && d.title.length <= 65, `${p}: title "${d.title}"`);
       assert.ok(d.description.length >= 70 && d.description.length <= 165, `${p}: description of ${d.description.length}`);
       assert.ok(d.jsonLd.some((x) => x.startsWith("BreadcrumbList")), p);

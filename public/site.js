@@ -3,6 +3,15 @@
   var app = document.getElementById('app');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* visit counter: one beacon per page view after load, no cookies (the server keeps daily totals only).
+     Automated browsers (navigator.webdriver) are not counted. */
+  if (!navigator.webdriver && navigator.sendBeacon) {
+    var sendHit = function () { try { navigator.sendBeacon('/api/hit', JSON.stringify({ path: location.pathname })); } catch (e) {} };
+    /* a page the browser prerenders in the background counts only once it is actually shown */
+    var hit = function () { if (document.prerendering) document.addEventListener('prerenderingchange', sendHit, { once: true }); else sendHit(); };
+    if (document.readyState === 'complete') hit(); else window.addEventListener('load', hit, { once: true });
+  }
+
   /* conversion events for Google Tag Manager: generate_lead, whatsapp_click, phone_click, email_click */
   function sendEvent(name, extra) {
     window.dataLayer = window.dataLayer || [];
@@ -92,7 +101,7 @@
   }
   if (sr) { sr.addEventListener('input', estimate); estimate(); }
 
-  /* lead form: sends the request to /api/lead (email) */
+  /* lead form: sends the request to /api/lead (stored, then emailed to the team) */
   var leadForm = document.getElementById('lead');
   if (leadForm) leadForm.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -101,6 +110,13 @@
     var name = document.getElementById('f-name').value.trim(), phone = document.getElementById('f-phone').value.trim();
     if (!name || !phone) {
       statusEl.textContent = ar ? 'يرجى إدخال الاسم ورقم الجوال.' : 'Please enter your name and phone number.';
+      return;
+    }
+    /* the email is optional: checked only when filled in (the server checks it again) */
+    var emailEl = document.getElementById('f-email'), email = emailEl ? emailEl.value.trim() : '';
+    var badEmail = ar ? 'يرجى التحقق من البريد الإلكتروني أو تركه فارغاً.' : 'Please check your email address or leave it empty.';
+    if (email && !/^[^\s@?&%#]+@[^\s@?&%#]+\.[^\s@?&%#]{2,}$/.test(email)) {
+      statusEl.textContent = badEmail;
       return;
     }
     if (!document.getElementById('f-consent').checked) {
@@ -115,6 +131,7 @@
       body: JSON.stringify(Object.assign(collectTracking(), {
         name: name,
         phone: phone,
+        email: email,
         site: document.getElementById('f-site').value.trim(),
         need: document.getElementById('f-need').value,
         company: (leadForm.querySelector('[name="company"]') || {}).value || '',
@@ -122,7 +139,7 @@
         lang: lang,
         cta_source: ((/^\/(en)?\/?$/.test(location.pathname) ? '' : location.pathname + ' ') + (lastCta || 'contact-form')).slice(0, 80)
       }))
-    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, status: r.status }; }); })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, status: r.status, error: d.error }; }); })
       .then(function (res) {
         if (res.ok) {
           sendEvent('generate_lead', { form_need: document.getElementById('f-need').value || '' });
@@ -141,6 +158,8 @@
           follow.textContent = ar ? 'تابع المحادثة عبر واتساب' : 'Continue on WhatsApp';
           statusEl.insertAdjacentElement('afterend', follow);
           leadForm.reset();
+        } else if (res.error === 'invalid_email') {
+          statusEl.textContent = badEmail;
         } else if (res.status === 422) {
           statusEl.textContent = ar ? 'يرجى التحقق من الاسم ورقم الجوال.' : 'Please check your name and phone number.';
         } else {
