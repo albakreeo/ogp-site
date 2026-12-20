@@ -2,6 +2,7 @@
 // (free tier): connecting it to the project injects DATABASE_URL automatically.
 import { Pool } from "pg";
 import { PAGES_SCHEMA } from "./pages/schema";
+import { VISITS_SCHEMA } from "./visits-schema";
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
@@ -39,6 +40,7 @@ create table if not exists leads (
   consent_at timestamptz
 );
 alter table leads add column if not exists consent_at timestamptz;
+alter table leads add column if not exists email text;
 create index if not exists leads_created_idx on leads (created_at desc);
 create index if not exists leads_status_idx on leads (status);
 create table if not exists site_settings (
@@ -67,7 +69,7 @@ function getPool(): Pool {
 /** Returns the pool once the tables exist (created on first use, idempotent). */
 export async function db(): Promise<Pool> {
   const p = getPool();
-  ready ??= p.query(SCHEMA + PAGES_SCHEMA).then(() => undefined).catch((err) => {
+  ready ??= p.query(SCHEMA + PAGES_SCHEMA + VISITS_SCHEMA).then(() => undefined).catch((err) => {
     ready = undefined;
     throw err;
   });

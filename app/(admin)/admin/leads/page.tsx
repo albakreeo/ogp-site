@@ -148,7 +148,7 @@ export default async function LeadsPage({
         <form className="search" action="/admin/leads" method="get">
           {status && <input type="hidden" name="status" value={status} />}
           {channel && <input type="hidden" name="channel" value={channel} />}
-          <input type="search" name="q" defaultValue={q ?? ""} placeholder="Search name, phone, campaign, tag…" aria-label="Search leads" />
+          <input type="search" name="q" defaultValue={q ?? ""} placeholder="Name, phone, email, campaign, tag…" aria-label="Search leads" />
           <button type="submit">Search</button>
         </form>
       </div>
@@ -200,6 +200,11 @@ export default async function LeadsPage({
                     {" · "}
                     <a href={waHref(lead.phone)} target="_blank" rel="noopener" className="wa">WhatsApp</a>
                   </p>
+                  {lead.email && (
+                    <p className="clip">
+                      <a href={`mailto:${lead.email}`} dir="ltr">{lead.email}</a>
+                    </p>
+                  )}
                   {lead.site && (
                     <p className="clip">
                       <a href={/^https?:\/\//i.test(lead.site) ? lead.site : `https://${lead.site}`} target="_blank" rel="noopener noreferrer">{lead.site}</a>

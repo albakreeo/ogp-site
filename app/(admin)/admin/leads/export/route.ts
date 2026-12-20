@@ -4,7 +4,7 @@ import { isDbConfigured, listLeads } from "@/lib/leads-store";
 export const dynamic = "force-dynamic";
 
 const COLUMNS = [
-  "created_at", "status", "name", "phone", "site", "need", "lang", "channel", "tags", "note",
+  "created_at", "status", "name", "phone", "email", "site", "need", "lang", "channel", "tags", "note",
   "cta_source", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "keyword",
   "campaign_id", "adgroup_id", "gclid", "gbraid", "wbraid", "fbclid", "landing_page", "referrer", "ip",
 ] as const;

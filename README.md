@@ -32,12 +32,17 @@ links), the homepage sections, links and ids, and the page rules in `lib/pages/r
 (Omar's acceptance list: meta title, URL change with 301, noindex and sitemap, FAQ with schema, English edit leaving the
 Arabic page alone, conflicts, restore). After `npm run build`:
 `PLAYWRIGHT_CORE=<playwright-core dir> CHROMIUM=<chrome-headless-shell> node --test test/e2e/admin.e2e.mjs`.
+`test/e2e/leads.e2e.mjs` (fetch only, no browser) checks the optional email field (stored, listed, searched, exported) and
+the visit counter on the same stack: `node --test test/e2e/leads.e2e.mjs`.
 
 ## Deploy (Vercel)
 Import this repository in Vercel (Add New → Project). No settings needed — Next.js is detected automatically.
 
 ## Leads, email and admin
-The contact form posts to `/api/lead`. Each request is saved to Postgres and emailed.
+The contact form posts to `/api/lead` (name, phone, an optional email checked only when filled in, site, need). Each
+request is saved to Postgres first; the notification email (`lib/lead-notify.ts`, reply-to set to the visitor's email)
+is then sent after the answer, so the visitor never waits and a mail error cannot lose the lead. Without a stored copy
+(no database, or the insert failed) the email is sent before answering, as it is then the only copy.
 The admin is at `/admin/leads` (HTTP Basic Auth) and shows where every lead came from
 (channel, UTM labels, ad click ids, landing page, referrer), with status, tags, notes and CSV export.
 
@@ -47,9 +52,9 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | --- | --- |
 | `DATABASE_URL` | Set automatically when a Neon Postgres database is added from the project's Storage tab. The `leads` table is created on first use. |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | The single login for `/admin/leads` (one user). The admin returns 503 until both are set. |
-| `RESEND_API_KEY` | Sends the notification email (optional if the database is connected). |
+| `RESEND_API_KEY` | Sends the notification email for every new lead (Resend free tier). `/admin` shows "Email notifications: on/off". |
 | `LEAD_TO_EMAIL` | Recipient, default `info@ogpdigital.com`. |
-| `LEAD_FROM_EMAIL` | Sender, e.g. `OGP Website <noreply@ogpdigital.com>` once the domain is verified in Resend. |
+| `LEAD_FROM_EMAIL` | Sender, e.g. `OGP Website <noreply@ogpdigital.com>` once the domain is verified in Resend. With the default `onboarding@resend.dev`, Resend delivers only to the address of the Resend account owner. |
 
 Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
 description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, version history),
@@ -71,6 +76,14 @@ the changed URLs until the database answers again: those URLs return 404 and the
 
 Tables: `lib/pages/schema.ts` (the same SQL is in `db/migrations/`). They are created with `create table if not exists`
 on first use, so a deploy needs no manual step.
+
+Visits: `public/site.js` sends one beacon per page view to `/api/hit` after the page loads (none from automated browsers).
+The endpoint answers 204 at once and counts after the answer; bots, other sites, `/admin` and floods (over 60 views in
+10 minutes from one address) are left out. No cookies and no raw IP: `visits_daily` keeps daily page views and visitors,
+`visitor_hashes` keeps one-way codes (sha256 of the Riyadh day, a random salt kept in `site_settings` as `visits.salt`,
+the IP and the browser) that are deleted after 35 days. The dashboard shows visitors and views for today, 7 and 28
+days, leads per day and the conversion (leads ÷ visitors, counted only since the first counted day).
+Tables: `lib/visits-schema.ts` (same SQL in `db/migrations/2026-12-21-visits.sql`), created on first use.
 
 Campaign links: `?utm_source=...&utm_medium=...&utm_campaign=...`. For Google Ads add
 `&campaignid={campaignid}&adgroupid={adgroupid}&keyword={keyword}` to the tracking template.

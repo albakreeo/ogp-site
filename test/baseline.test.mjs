@@ -54,6 +54,6 @@ test("every page has one H1, a canonical, both languages and the lead form", asy
     assert.equal(d.h1, 1, p);
     assert.ok(d.title && d.description && d.canonical && d.gtm, p);
     assert.deepEqual(Object.keys(d.hreflang).sort(), ["ar", "en", "x-default"], p);
-    if (!p.endsWith("/privacy")) assert.deepEqual(d.formFields, ["company", "name required", "phone required", "site", "need", "consent required"], p);
+    if (!p.endsWith("/privacy")) assert.deepEqual(d.formFields, ["company", "name required", "phone required", "email", "site", "need", "consent required"], p);
   }
 });

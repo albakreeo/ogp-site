@@ -96,7 +96,8 @@ export async function loadSiteData(): Promise<SiteData> {
     pool.query<Row>(ROW_SQL),
     pool.query<{ page_key: string; lang: Lang; question: string; answer: string }>("select page_key, lang, question, answer from faqs order by page_key, lang, position"),
     pool.query<{ key: string; schema_type: string }>("select key, schema_type from pages where schema_type is not null"),
-    pool.query<{ key: string; value: string; updated_at: Date }>("select key, value, updated_at from site_settings"),
+    // visits.* is the visit counter's own row (lib/visits-store.ts): not page text, and it must not move the homepage lastmod
+    pool.query<{ key: string; value: string; updated_at: Date }>("select key, value, updated_at from site_settings where key not like 'visits.%'"),
   ]);
   const byPage = new Map<string, FaqItem[]>();
   for (const f of faqs.rows) {

@@ -9,7 +9,7 @@ export async function getSettings(): Promise<Settings> {
   if (!isDbConfigured) return {};
   try {
     const pool = await db();
-    const { rows } = await pool.query<{ key: string; value: string }>("select key, value from site_settings");
+    const { rows } = await pool.query<{ key: string; value: string }>("select key, value from site_settings where key not like 'visits.%'");
     return Object.fromEntries(rows.map((r) => [r.key, r.value]));
   } catch (err) {
     console.error("[settings] read failed:", err instanceof Error ? err.message : "unknown");
