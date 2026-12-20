@@ -1,5 +1,6 @@
 // Types shared by the public pages, the sitemap, the proxy and the /admin/pages editor.
 // Type-only module: rules.ts imports it and must stay runnable by `node --test` without a bundler.
+import type { BlogData } from "../blog/types";
 
 export type Lang = "ar" | "en";
 
@@ -18,6 +19,7 @@ export type PageType =
   | "blog"
   | "category"
   | "article"
+  | "author"
   | "legal";
 
 /** One question in one language. */
@@ -81,6 +83,8 @@ export type SiteData = {
   settings: Record<string, string>;
   /** Latest /admin/seo edit, which moves the homepage lastmod. */
   settingsUpdatedAt: string | null;
+  /** Posts, categories and authors: from the database, or the articles in the code when none is connected. */
+  blog: BlogData;
 };
 
 /** The values a page actually uses in one language: stored value, else the code default. */

@@ -72,7 +72,8 @@ export default async function PagesPage({
   const type = sp.type && Object.hasOwn(TYPE_LABEL, sp.type) ? (sp.type as PageType) : "";
   const lang = sp.lang === "ar" || sp.lang === "en" ? sp.lang : "";
 
-  const all = allEffective(await loadSiteData()).flatMap((p) => [p.ar, p.en]);
+  // drafts and scheduled posts too: their SEO fields and URL can be set before they go live
+  const all = allEffective(await loadSiteData(), true).flatMap((p) => [p.ar, p.en]);
   const needle = q.toLowerCase();
   const rows = all.filter(
     (e) =>

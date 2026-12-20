@@ -188,3 +188,34 @@ body:has(.adm) { margin:0; }
 .versions li { display:flex; gap:12px; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--line); font-size:14px; }
 .versions li > div { min-width:0; overflow-wrap:anywhere; }
 .versions time { color:var(--muted); font-size:12px; }
+
+/* --- blog --- */
+.adm a.btn { background:var(--ink); color:#06261a; border-radius:999px; padding:8px 18px; font-weight:700; font-size:14px; }
+.adm a.btn:hover { background:#fff; text-decoration:none; }
+.head nav.inline { gap:14px; }
+.badge.draft { background:rgba(255,255,255,.07); border-color:var(--line); color:var(--muted); }
+.badge.scheduled { background:rgba(251,191,36,.12); border-color:rgba(251,191,36,.55); color:#fbbf24; }
+.urls { list-style:none; margin:0; padding:0; display:grid; gap:2px; overflow-wrap:anywhere; }
+.lbl { font-size:13px; color:var(--muted); }
+.nowrap { flex-wrap:nowrap; }
+.nowrap input { flex:1 1 auto; }
+.two.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (max-width:760px){ .two.three, .form .two.three { grid-template-columns:minmax(0,1fr); } }
+/* the post editor keeps its save bar stuck to the bottom like the page editor */
+.form.postform { display:flex; flex-direction:column; }
+.form.postform > .form[role="tabpanel"][hidden] { display:none; }
+/* tabs that are buttons (the language tabs of the post editor) */
+.adm button.tab { background:none; border:1px solid var(--line); border-radius:999px; padding:6px 14px; color:var(--muted); font-size:14px; font-weight:500; }
+.adm button.tab:hover { border-color:var(--green); background:none; }
+.adm button.tab.on { background:var(--green); color:#04180d; border-color:var(--green); }
+.body-editor:focus { outline:2px solid #f87171; outline-offset:4px; }
+.body-editor[aria-invalid="true"] .body-preview { border-color:#f87171; }
+.body-preview { border:1px solid var(--line); border-radius:10px; padding:12px 14px; max-height:360px; overflow:auto; background:rgba(255,255,255,.04); overflow-wrap:anywhere; }
+.body-preview h3 { font-size:17px; margin:10px 0 4px; }
+.body-preview h4 { font-size:15px; margin:8px 0 2px; }
+.body-preview p { margin:6px 0; }
+.body-preview blockquote { margin:8px 0; padding-inline-start:12px; border-inline-start:3px solid var(--line); color:var(--muted); }
+.image-field .preview { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+.image-field img { max-width:220px; max-height:140px; border-radius:10px; border:1px solid var(--line); object-fit:cover; }
+.image-field input[type="file"] { width:auto; max-width:100%; }
+.editor-top h1 { overflow-wrap:anywhere; }

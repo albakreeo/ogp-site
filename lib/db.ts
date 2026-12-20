@@ -2,6 +2,7 @@
 // (free tier): connecting it to the project injects DATABASE_URL automatically.
 import { Pool } from "pg";
 import { PAGES_SCHEMA } from "./pages/schema";
+import { BLOG_SCHEMA } from "./blog/schema";
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
@@ -64,10 +65,32 @@ function getPool(): Pool {
   return pool;
 }
 
+/** Serialises table creation (pg_advisory_xact_lock id). */
+const SCHEMA_LOCK = 902400;
+
+/**
+ * Creates the tables. Several processes may do it at once (the build renders pages in parallel workers), and two
+ * `create table if not exists` running together can still fail in Postgres, so they take turns behind a lock.
+ */
+async function createTables(p: Pool): Promise<void> {
+  const c = await p.connect();
+  try {
+    await c.query("begin");
+    await c.query("select pg_advisory_xact_lock($1)", [SCHEMA_LOCK]);
+    await c.query(SCHEMA + PAGES_SCHEMA + BLOG_SCHEMA);
+    await c.query("commit");
+  } catch (err) {
+    await c.query("rollback").catch(() => undefined);
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
 /** Returns the pool once the tables exist (created on first use, idempotent). */
 export async function db(): Promise<Pool> {
   const p = getPool();
-  ready ??= p.query(SCHEMA + PAGES_SCHEMA).then(() => undefined).catch((err) => {
+  ready ??= createTables(p).catch((err) => {
     ready = undefined;
     throw err;
   });
