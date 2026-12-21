@@ -156,6 +156,24 @@ test("hreflang links the two languages only when both are indexable", () => {
   assert.deepEqual(hreflang(ar, moved), { ar: "/services/seo", en: "/en/services/search-engine-optimization", "x-default": "/services/seo" });
 });
 
+test("posts are separate articles per language: no hreflang between them; the blog index, categories and authors keep the pair", () => {
+  const pair = (key, type) => [effective(defaults({ key, type }), data()), effective(defaults({ key, type, lang: "en" }), data())];
+  assert.equal(hreflang(...pair("/blog/roas-vs-roi", "article")), null);
+  assert.deepEqual(hreflang(...pair("/blog", "blog")), { ar: "/blog", en: "/en/blog", "x-default": "/blog" });
+  assert.deepEqual(hreflang(...pair("/blog/category/seo", "category")), { ar: "/blog/category/seo", en: "/en/blog/category/seo", "x-default": "/blog/category/seo" });
+  assert.deepEqual(hreflang(...pair("/authors/omar", "author")), { ar: "/authors/omar", en: "/en/authors/omar", "x-default": "/authors/omar" });
+  const [ar] = pair("/blog/roas-vs-roi", "article");
+  assert.equal(ar.canonical, "/blog/roas-vs-roi", "each post stays canonical to itself");
+});
+
+test("a post's lastmod is its own updated date: a save in /admin/pages (SEO fields) does not move it", () => {
+  const d = defaults({ key: "/blog/roas-vs-roi", type: "article", updated: "2026-12-05" });
+  assert.equal(effective(d, data()).lastmod, "2026-12-05");
+  assert.equal(effective(d, data([row({ key: "/blog/roas-vs-roi", metaTitle: "New", updatedAt: "2026-12-21T10:00:00.000Z" })])).lastmod, "2026-12-05");
+  const page = defaults({ updated: "2026-12-05" });
+  assert.equal(effective(page, data([row({ updatedAt: "2026-12-21T10:00:00.000Z" })])).lastmod, "2026-12-21T10:00:00.000Z", "other pages: the later of the code date and the last save");
+});
+
 test("the proxy rewrites a new URL to its page, and 301s the old ones", () => {
   const table = {
     live: { ar: { "/services/seo": "/services/search" }, en: { "/about": "/about-us" } },

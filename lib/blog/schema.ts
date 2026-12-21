@@ -60,4 +60,5 @@ create table if not exists post_translations (
 );
 alter table posts add column if not exists updated_on date;
 alter table post_translations add column if not exists summary text not null default '';
+alter table post_translations add column if not exists content_updated_at timestamptz;
 `;

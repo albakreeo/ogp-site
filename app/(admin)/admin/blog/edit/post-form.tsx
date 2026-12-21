@@ -20,7 +20,7 @@ export type PostFormValues = {
   /** Up to three post ids as text. */
   relatedPosts: string[];
   cover: string;
-  /** The updated date set by hand (YYYY-MM-DD), "" = the date of the last save. */
+  /** The updated date set by hand (YYYY-MM-DD), "" = the date of the last text change in each language. */
   updatedOn: string;
   t: Record<Lang, { title: string; lead: string; /** One point per line. */ summary: string; /** Tiptap JSON text. */ body: string; coverAlt: string }>;
 };
@@ -37,7 +37,7 @@ export function PostForm({
   pages,
   uploadOn,
   startLang,
-  lastSaved,
+  lastText,
   today,
 }: {
   initial: PostFormValues;
@@ -50,8 +50,11 @@ export function PostForm({
   pages: Record<Lang, PageLink[]>;
   uploadOn: boolean;
   startLang: Lang;
-  /** Riyadh date of the last save (YYYY-MM-DD): the updated date while none is set by hand. */
-  lastSaved: string;
+  /**
+   * Riyadh date (YYYY-MM-DD) of the last change to each language's text or the cover: the updated date in that language
+   * while none is set by hand. A save that changes no text keeps it.
+   */
+  lastText: Record<Lang, string>;
   /** Today in Riyadh (YYYY-MM-DD), the latest updated date the picker offers. */
   today: string;
 }) {
@@ -204,10 +207,11 @@ export function PostForm({
             <label htmlFor="f-updatedOn">Updated date (the “Updated” line on the article)</label>
             <div className="inline nowrap">
               <input id="f-updatedOn" type="date" name="updatedOn" defaultValue={initial.updatedOn} max={today} aria-invalid={bad("updatedOn")} aria-describedby="f-updatedOn-hint" />
-              <button type="button" className="ghost" onClick={clearUpdated}>Last save</button>
+              <button type="button" className="ghost" onClick={clearUpdated}>Last text change</button>
             </div>
             <span id="f-updatedOn-hint" className="muted small">
-              Empty = the date of the last save (now {lastSaved}). Not before the publish date, not in the future.
+              Empty = the date of the last text change in each language (now{" "}
+              {lastText.ar === lastText.en ? lastText.ar : `${lastText.ar} Arabic, ${lastText.en} English`}). Not before the publish date, not in the future.
             </span>
           </div>
         </div>

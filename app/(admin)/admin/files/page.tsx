@@ -70,6 +70,11 @@ export default async function FilesPage() {
           A short summary of the company and its pages for AI assistants such as ChatGPT and Perplexity. Markdown: it starts with <code># </code> and the
           company name; no HTML. Up to {LIMITS.llms.toLocaleString("en")} characters.
         </p>
+        <p>
+          The site adds a <strong>Blog</strong> section below this text by itself: the blog, its categories and every published article in Arabic and in
+          English, with their titles and addresses. It updates when a post is published, changed or taken down; it is not edited here and does not count
+          towards the limit.
+        </p>
       </FileForm>
 
       <SitemapRules types={types} />

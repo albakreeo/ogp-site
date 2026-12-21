@@ -99,7 +99,7 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
         pages={pageLinks(data)}
         uploadOn={uploadOn()}
         startLang={lang}
-        lastSaved={riyadhDate(post.updatedAt)}
+        lastText={{ ar: riyadhDate(post.contentAt.ar), en: riyadhDate(post.contentAt.en) }}
         today={riyadhDate(new Date(now).toISOString())}
       />
 

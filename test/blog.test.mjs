@@ -347,7 +347,7 @@ test("key takeaways: one point per line, cleaned, optional, at most 8 points", (
   assert.deepEqual(validatePost(withSummary("en", nine.split("\n").slice(0, 8).join("\n")), ctx).errors, {});
 });
 
-test("the updated date: empty means the last save; never before the publish date or in the future (Riyadh dates)", () => {
+test("the updated date: empty means the last text change in that language; never before the publish date or in the future (Riyadh dates)", () => {
   const now = Date.parse("2026-12-20T12:00:00Z");
   // filled() publishes at 2026-12-20T06:00Z, which is 20 Dec in Riyadh
   assert.deepEqual(validatePost(filled({ updatedOn: "" }), ctx, now).errors, {});
@@ -358,14 +358,20 @@ test("the updated date: empty means the last save; never before the publish date
   assert.deepEqual(validatePost(filled({ status: "draft", publishAt: "", updatedOn: "2026-12-01" }), ctx, now).errors, {}, "a draft without a time: any past date");
   assert.deepEqual(validatePost(filled({ publishAt: "2026-12-01T00:00:00+03:00", updatedOn: "2026-12-21" }), ctx, Date.parse("2026-12-20T22:00:00Z")).errors, {}, "after 21:00 UTC it is already the next day in Riyadh");
 
-  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-20", "no date set: the Riyadh date of the last save");
-  assert.equal(postUpdatedOn({ updatedOn: "2026-12-05", updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-05", "a date set by hand wins");
+  const contentAt = { ar: "2026-12-19T22:30:00Z", en: "2026-12-10T08:00:00Z" };
+  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-21T09:00:00Z", contentAt }, "ar"), "2026-12-20", "no date set: the Riyadh date of the last text change in that language");
+  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-21T09:00:00Z", contentAt }, "en"), "2026-12-10", "each language has its own");
+  assert.equal(postUpdatedOn({ updatedOn: "2026-12-05", updatedAt: "2026-12-19T22:30:00Z", contentAt }, "en"), "2026-12-05", "a date set by hand wins");
+  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-19T22:30:00Z" }, "ar"), "2026-12-20", "no text date known: the last save");
 });
 
 test("post dates for Open Graph and BlogPosting: published = the Riyadh publish date, modified = the updated date, never earlier", () => {
   const p = (over) => ({ publishAt: "2026-12-01T21:30:00Z", createdAt: "2026-11-20T08:00:00Z", updatedOn: null, updatedAt: "2026-12-05T10:00:00Z", ...over });
-  assert.deepEqual(postDates(p()), { published: "2026-12-02", modified: "2026-12-05" });
-  assert.deepEqual(postDates(p({ updatedOn: "2026-12-09" })), { published: "2026-12-02", modified: "2026-12-09" });
-  assert.deepEqual(postDates(p({ updatedAt: "2026-11-25T10:00:00Z" })), { published: "2026-12-02", modified: "2026-12-02" }, "saved before it went live");
-  assert.deepEqual(postDates(p({ publishAt: null })), { published: "2026-11-20", modified: "2026-12-05" }, "no publish time: the creation date");
+  assert.deepEqual(postDates(p(), "ar"), { published: "2026-12-02", modified: "2026-12-05" });
+  assert.deepEqual(postDates(p({ updatedOn: "2026-12-09" }), "ar"), { published: "2026-12-02", modified: "2026-12-09" });
+  assert.deepEqual(postDates(p({ updatedAt: "2026-11-25T10:00:00Z" }), "en"), { published: "2026-12-02", modified: "2026-12-02" }, "saved before it went live");
+  assert.deepEqual(postDates(p({ publishAt: null }), "ar"), { published: "2026-11-20", modified: "2026-12-05" }, "no publish time: the creation date");
+  const perLang = p({ updatedAt: "2026-12-20T10:00:00Z", contentAt: { ar: "2026-12-07T10:00:00Z", en: "2026-11-25T10:00:00Z" } });
+  assert.deepEqual(postDates(perLang, "ar"), { published: "2026-12-02", modified: "2026-12-07" }, "the Arabic text changed on 7 Dec");
+  assert.deepEqual(postDates(perLang, "en"), { published: "2026-12-02", modified: "2026-12-02" }, "the English text last changed before it went live");
 });

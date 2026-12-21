@@ -99,7 +99,7 @@ export async function savePostAction(prev: PostState, fd: FormData): Promise<Pos
     relatedService: orNull(str(fd, "relatedService")),
     relatedPosts: related,
     cover: orNull(str(fd, "cover")),
-    // a date input sends YYYY-MM-DD, or "" when cleared (= the date of the last save)
+    // a date input sends YYYY-MM-DD, or "" when cleared (= the date of the last text change in each language)
     updatedOn: str(fd, "updatedOn").trim(),
     t,
   };

@@ -48,7 +48,7 @@ export type PageDefaults = {
   schemaType: string | null;
   /** The page has visible steps, so HowTo schema can be chosen for it. */
   howTo: boolean;
-  /** YYYY-MM-DD the code content last changed: the sitemap lastmod while nothing is edited. */
+  /** YYYY-MM-DD the code content last changed: the sitemap lastmod while nothing is edited. A post's updated date in this language. */
   updated: string;
   /** The section texts, card lists and text cards the admin can change, with their defaults (inner pages only). */
   fields?: ContentField[];
@@ -146,7 +146,7 @@ export type Effective = {
   /** The edited page content; {} = every field shows the code default. */
   content: PageContent;
   updatedAt: string | null;
-  /** YYYY-MM-DD for the sitemap: the later of the code date and the last save. */
+  /** YYYY-MM-DD (or an ISO time) for the sitemap: the later of the code date and the last save; for a post, its updated date. */
   lastmod: string;
   version: string;
 };

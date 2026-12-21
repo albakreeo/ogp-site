@@ -70,12 +70,14 @@ export function allEffective(data: SiteData, all = false): PagePair[] {
 export const livePublicPaths = (data: SiteData) => new Set(allEffective(data, true).flatMap((p) => [p.ar.url, p.en.url]));
 
 /**
- * After a save: every page links to every other one (menus, cards, breadcrumbs, hreflang), so all pages and
- * the sitemap are marked stale and rebuilt on their next visit. The blog and author routes render any slug, so
- * everything cached under them goes stale at once, the "not found" answers for unpublished posts included.
+ * After a save: every page links to every other one (menus, cards, breadcrumbs, hreflang), so all pages, the
+ * sitemap and llms.txt (its Blog section) are marked stale and rebuilt on their next visit. The blog and author
+ * routes render any slug, so everything cached under them goes stale at once, the "not found" answers for
+ * unpublished posts included.
  */
 export function revalidatePublic(): void {
   for (const k of CODE_KEYS) for (const lang of ["ar", "en"] as const) revalidatePath(publicPath(lang, k));
   for (const route of ["/(ar)/blog", "/(en)/en/blog", "/(ar)/authors", "/(en)/en/authors"]) revalidatePath(route, "layout");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/llms.txt");
 }

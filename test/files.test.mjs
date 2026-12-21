@@ -3,16 +3,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, before, test } from "node:test";
-import { DEFAULT_LLMS, LIMITS, checkLlms, checkRobots, defaultRobots } from "../lib/files.ts";
+import { DEFAULT_LLMS, LIMITS, checkLlms, checkRobots, defaultRobots, llmsBlogSection, servedLlms } from "../lib/files.ts";
 import { startSite } from "./site.mjs";
 
 const ORIGIN = "https://www.ogpdigital.com";
 const fixture = (f) => fs.readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
 const ROBOTS = defaultRobots(ORIGIN);
 
-test("the defaults are the exact text served before", () => {
+test("the defaults are the recorded texts (robots.txt as served before; llms.txt with its Arabic summary line)", () => {
   assert.equal(ROBOTS, fixture("robots.txt"));
   assert.equal(DEFAULT_LLMS, fixture("llms.txt"));
+  // a short summary in Arabic right after the English one, in the same quote block (for Omar's review)
+  assert.match(DEFAULT_LLMS, /^# OGP — Online Growth Partner\n\n> OGP \(Online Growth Partner[^\n]+\n>\n> [^\n]*أونلاين جروث بارتنر[^\n]+\n\n/);
   assert.ok(!fs.existsSync(new URL("../public/llms.txt", import.meta.url)), "the route serves llms.txt now: a file in public/ would clash with it");
 });
 
@@ -69,17 +71,76 @@ test("llms.txt: starts with a # title, plain text and Markdown only, size limite
   assert.match(errs(""), /empty/i);
 });
 
+const link = (url, title, indexable = true) => ({ url, title, indexable });
+const pair = (type, key, ar, en, over = {}) => ({ type, ar: link(key, ar, over.ar ?? true), en: link(`/en${key}`, en, over.en ?? true) });
+
+test("llms.txt: the Blog section lists the blog, its categories in both languages and every post per language, as live URLs", () => {
+  const pages = [
+    pair("blog", "/blog", "المدونة", "Blog"),
+    pair("category", "/blog/category/paid-ads", "الإعلانات المدفوعة", "Paid ads"),
+    pair("category", "/blog/category/seo", "السيو", "SEO", { ar: false }),
+    pair("article", "/blog/roas-vs-roi", "ROAS أم ROI؟", "ROAS vs ROI [2026]"),
+    { type: "article", ar: link("/blog/ar-only", "مقال", true), en: link("/en/blog/moved-en", "Hidden", false) },
+    { type: "article", ar: link("/blog/x", "  سطر\nثان  ", true), en: link("/en/blog/new-address", "New address", true) },
+  ];
+  assert.equal(
+    llmsBlogSection(pages, ORIGIN),
+    `## Blog
+
+Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia. Each post is written for one language: the Arabic and English articles are separate.
+
+- [Blog, Arabic](https://www.ogpdigital.com/blog)
+- [Blog, English](https://www.ogpdigital.com/en/blog)
+
+### Categories
+
+- [Paid ads](https://www.ogpdigital.com/en/blog/category/paid-ads) ([Arabic: الإعلانات المدفوعة](https://www.ogpdigital.com/blog/category/paid-ads))
+- [SEO](https://www.ogpdigital.com/en/blog/category/seo)
+
+### Articles in Arabic
+
+- [ROAS أم ROI؟](https://www.ogpdigital.com/blog/roas-vs-roi)
+- [مقال](https://www.ogpdigital.com/blog/ar-only)
+- [سطر ثان](https://www.ogpdigital.com/blog/x)
+
+### Articles in English
+
+- [ROAS vs ROI \\[2026\\]](https://www.ogpdigital.com/en/blog/roas-vs-roi)
+- [New address](https://www.ogpdigital.com/en/blog/new-address)
+`,
+  );
+  assert.ok(!llmsBlogSection([pair("blog", "/blog", "المدونة", "Blog")], ORIGIN).includes("### Articles"), "no heading without posts");
+});
+
+test("llms.txt is the edited text, then the generated Blog section", () => {
+  const section = llmsBlogSection([pair("blog", "/blog", "المدونة", "Blog")], ORIGIN);
+  assert.equal(servedLlms(DEFAULT_LLMS, section), `${DEFAULT_LLMS}\n${section}`);
+  assert.equal(servedLlms("# OGP\n\nShort", section), `# OGP\n\nShort\n\n${section}`, "a stored text without its final newline");
+});
+
 let site;
 before(async () => {
   site = await startSite();
 });
 after(() => site?.stop());
 
-test("without a database the site serves the defaults, byte for byte, as plain UTF-8 text", async () => {
-  for (const [file, expected] of [["robots.txt", ROBOTS], ["llms.txt", DEFAULT_LLMS]]) {
-    const res = await fetch(`${site.base}/${file}`);
-    assert.equal(res.status, 200, file);
-    assert.equal(res.headers.get("content-type"), "text/plain; charset=utf-8", file);
-    assert.equal(Buffer.compare(Buffer.from(await res.arrayBuffer()), Buffer.from(expected)), 0, file);
-  }
+test("without a database the site serves the defaults, byte for byte, as plain UTF-8 text; llms.txt ends with the blog's articles", async () => {
+  const res = await fetch(`${site.base}/robots.txt`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(Buffer.compare(Buffer.from(await res.arrayBuffer()), Buffer.from(ROBOTS)), 0);
+
+  const llms = await fetch(`${site.base}/llms.txt`);
+  assert.equal(llms.status, 200);
+  assert.equal(llms.headers.get("content-type"), "text/plain; charset=utf-8");
+  const text = await llms.text();
+  assert.ok(text.startsWith(`${DEFAULT_LLMS}\n## Blog\n`), text.slice(DEFAULT_LLMS.length - 50, DEFAULT_LLMS.length + 50));
+  // every blog URL of the site (from the baseline: the articles in the code) is in its place
+  const paths = Object.keys(JSON.parse(fixture("../baseline.json")).pages);
+  const [, cats, arPosts, enPosts] = text.slice(DEFAULT_LLMS.length).split(/^### (?:Categories|Articles in Arabic|Articles in English)$/m);
+  const posts = paths.filter((p) => /^(\/en)?\/blog\/(?!category\/)[a-z0-9-]+$/.test(p));
+  assert.equal(posts.length, 12);
+  for (const p of posts) assert.ok((p.startsWith("/en/") ? enPosts : arPosts).includes(`](${ORIGIN}${p})`), p);
+  for (const p of paths.filter((x) => x.includes("/blog/category/"))) assert.ok(cats.includes(`(${ORIGIN}${p})`), p);
+  for (const p of ["/blog", "/en/blog"]) assert.ok(text.includes(`](${ORIGIN}${p})\n`), p);
 });

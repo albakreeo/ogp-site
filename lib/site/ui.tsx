@@ -98,8 +98,9 @@ function Dropdown({ lang, name, items }: { lang: Lang; name: "services" | "indus
   );
 }
 
-function Header({ lang, path, audit }: { lang: Lang; path: string; audit: string }) {
+function Header({ lang, path, audit, switchKey }: { lang: Lang; path: string; audit: string; switchKey?: string }) {
   const other: Lang = lang === "ar" ? "en" : "ar";
+  const switchHref = to(other, switchKey ?? path);
   return (
     <header className="top">
       <div className="wrap hrow">
@@ -116,7 +117,7 @@ function Header({ lang, path, audit }: { lang: Lang; path: string; audit: string
           <MenuLink lang={lang} name="faq" />
         </nav>
         <div className="hact">
-          <a aria-label={other === "ar" ? "العربية" : "English"} className="btn o lang" href={to(other, path)} hrefLang={other} lang={other}>
+          <a aria-label={other === "ar" ? "العربية" : "English"} className="btn o lang" href={switchHref} hrefLang={other} lang={other}>
             {other.toUpperCase()}
           </a>
           <a className="btn o" href={WA} rel="noopener" target="_blank">
@@ -143,7 +144,7 @@ function Header({ lang, path, audit }: { lang: Lang; path: string; audit: string
         {(["industries", "work", "process", "about", "faq", "blog", "contact"] as const).map((n) => (
           <MenuLink key={n} lang={lang} name={n} />
         ))}
-        <a href={to(other, path)} hrefLang={other} lang={other}>
+        <a href={switchHref} hrefLang={other} lang={other}>
           {other === "ar" ? "العربية" : "English"}
         </a>
       </nav>
@@ -215,13 +216,16 @@ function Footer({ lang, audit }: { lang: Lang; audit: string }) {
   );
 }
 
-/** Header, footer, WhatsApp button and site.js around the page. `audit` is where the audit buttons lead: the form on the page, or /free-audit where there is none. */
-export function Frame({ lang, path, audit = "#contact", children }: { lang: Lang; path: string; audit?: string; children: React.ReactNode }) {
+/**
+ * Header, footer, WhatsApp button and site.js around the page. `audit` is where the audit buttons lead: the form on the
+ * page, or /free-audit where there is none. `switchKey` is where the language switch leads, when not to `path` itself.
+ */
+export function Frame({ lang, path, audit = "#contact", switchKey, children }: { lang: Lang; path: string; audit?: string; switchKey?: string; children: React.ReactNode }) {
   return (
     <>
       <div dangerouslySetInnerHTML={{ __html: SPRITE }} />
       <div dir={lang === "ar" ? "rtl" : "ltr"} id="app" lang={lang}>
-        <Header audit={audit} lang={lang} path={path} />
+        <Header audit={audit} lang={lang} path={path} switchKey={switchKey} />
         <main id="top">{children}</main>
         <Footer audit={audit} lang={lang} />
         <a aria-label={L(lang, "Talk to us on WhatsApp", "تحدث معنا عبر واتساب")} className="wa" href={WA} id="wa" rel="noopener" target="_blank">

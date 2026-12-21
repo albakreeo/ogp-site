@@ -1,6 +1,8 @@
 # OGP — Online Growth Partner
 
 > OGP (Online Growth Partner, أونلاين جروث بارتنر) is a digital performance marketing agency based in Riyadh, Saudi Arabia. It manages paid advertising, builds conversion tracking and improves conversion rates for online stores, apps, schools and service businesses in Saudi Arabia and the Gulf. Google Partner and certified Adjust partner.
+>
+> أونلاين جروث بارتنر (OGP) وكالة تسويق بالأداء في الرياض، المملكة العربية السعودية. تدير الإعلانات المدفوعة وتبني تتبع التحويلات وتحسّن معدل التحويل للمتاجر الإلكترونية والتطبيقات والمدارس وشركات الخدمات في السعودية والخليج. شريك قوقل، وشريك Adjust معتمد.
 
 Key facts:
 - Location: Riyadh, Saudi Arabia. Serves Saudi Arabia and the GCC.

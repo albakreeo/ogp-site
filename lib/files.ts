@@ -14,10 +14,15 @@ export const sitemapUrl = (origin: string) => `${origin}/sitemap.xml`;
 /** The robots.txt Next.js generated from app/robots.ts until it became editable. */
 export const defaultRobots = (origin: string) => `User-Agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${sitemapUrl(origin)}\n`;
 
-/** public/llms.txt until it became editable: a company summary for AI assistants. */
+/**
+ * The company summary for AI assistants (public/llms.txt until it became editable), with the summary in Arabic too.
+ * The site serves it with the Blog section (llmsBlogSection) below it.
+ */
 export const DEFAULT_LLMS = `# OGP — Online Growth Partner
 
 > OGP (Online Growth Partner, أونلاين جروث بارتنر) is a digital performance marketing agency based in Riyadh, Saudi Arabia. It manages paid advertising, builds conversion tracking and improves conversion rates for online stores, apps, schools and service businesses in Saudi Arabia and the Gulf. Google Partner and certified Adjust partner.
+>
+> أونلاين جروث بارتنر (OGP) وكالة تسويق بالأداء في الرياض، المملكة العربية السعودية. تدير الإعلانات المدفوعة وتبني تتبع التحويلات وتحسّن معدل التحويل للمتاجر الإلكترونية والتطبيقات والمدارس وشركات الخدمات في السعودية والخليج. شريك قوقل، وشريك Adjust معتمد.
 
 Key facts:
 - Location: Riyadh, Saudi Arabia. Serves Saudi Arabia and the GCC.
@@ -152,3 +157,45 @@ export function checkLlms(raw: string): { text: string; errors: string[] } {
   });
   return { text, errors: errors.slice(0, MAX_ERRORS) };
 }
+
+/** One language of a blog page as llms.txt lists it: its live address, its title, and whether search engines may index it. */
+export type LlmsLink = { url: string; title: string; indexable: boolean };
+export type LlmsBlogPage = { type: "blog" | "category" | "article"; ar: LlmsLink; en: LlmsLink };
+
+/** A title as Markdown link text: on one line, with brackets and backslashes escaped. */
+const linkText = (s: string) => s.replace(/\s+/g, " ").trim().replace(/[\\[\]]/g, (c) => `\\${c}`);
+const item = (origin: string, l: LlmsLink, after = "") => `- [${linkText(l.title)}](${origin}${l.url})${after}`;
+
+/**
+ * The Blog section of llms.txt, generated from the blog (it is not edited in /admin/files): the blog index and the
+ * categories in both languages, then every live post per language, in blog order. A post is a separate article in each
+ * language. Pages that are noindex or canonical to another address are left out. `pages` are the live pages only.
+ */
+export function llmsBlogSection(pages: LlmsBlogPage[], origin: string): string {
+  const of = (type: LlmsBlogPage["type"]) => pages.filter((p) => p.type === type);
+  const lines = [
+    "## Blog",
+    "",
+    "Practical articles on paid ads, conversion tracking, conversion rate and SEO for businesses in Saudi Arabia. Each post is written for one language: the Arabic and English articles are separate.",
+    "",
+  ];
+  for (const p of of("blog")) {
+    if (p.ar.indexable) lines.push(`- [Blog, Arabic](${origin}${p.ar.url})`);
+    if (p.en.indexable) lines.push(`- [Blog, English](${origin}${p.en.url})`);
+  }
+  const cats = of("category").flatMap((p) => {
+    if (p.en.indexable && p.ar.indexable) return [item(origin, p.en, ` ([Arabic: ${linkText(p.ar.title)}](${origin}${p.ar.url}))`)];
+    if (p.en.indexable) return [item(origin, p.en)];
+    return p.ar.indexable ? [item(origin, p.ar, " (Arabic)")] : [];
+  });
+  const block = (heading: string, items: string[]) => (items.length ? ["", `### ${heading}`, "", ...items] : []);
+  lines.push(
+    ...block("Categories", cats),
+    ...block("Articles in Arabic", of("article").filter((p) => p.ar.indexable).map((p) => item(origin, p.ar))),
+    ...block("Articles in English", of("article").filter((p) => p.en.indexable).map((p) => item(origin, p.en))),
+  );
+  return `${lines.join("\n")}\n`;
+}
+
+/** What /llms.txt serves: the text edited in /admin/files (or the default), a blank line, then the Blog section. */
+export const servedLlms = (text: string, blogSection: string) => `${text.endsWith("\n") ? text : `${text}\n`}\n${blogSection}`;
