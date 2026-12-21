@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readMinutes } from "../blog/body";
 import { PostBody, Takeaways, Toc, blobImg } from "../blog/render";
-import { authorKey, categoryKey, livePosts, parseBlogKey, postDates, postKey, postUpdatedOn, riyadhDate } from "../blog/rules";
+import { authorKey, categoryKey, livePosts, parseBlogKey, postDates, postKey, riyadhDate } from "../blog/rules";
 import type { BlogAuthor, BlogCat, BlogData, BlogPost } from "../blog/types";
 import { getSiteData } from "../pages/data";
 import type { PageDefaults, SiteData } from "../pages/types";
@@ -34,7 +34,7 @@ const INDEX = {
   },
 } satisfies Record<string, T>;
 
-/** The sitemap date of a blog page: the later of the code's date and the date of the entity's last update (YYYY-MM-DD). */
+/** The sitemap date of a category or author page: the later of the code's date and the date of its last update (YYYY-MM-DD). */
 const lastmodOf = (date: string) => (date > UPDATED.inner ? date : UPDATED.inner);
 
 /* ---------- defaults for /admin/pages, the sitemap and the metadata ---------- */
@@ -81,7 +81,8 @@ export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefau
     const { title, lead } = p.t[lang];
     // a draft may have no title yet: its address stands in
     const name = title || p.slug;
-    return { ...page, type: "article", title: `${name} | OGP`, description: lead, h1: name, breadcrumb: name, schemaType: "BlogPosting", updated: lastmodOf(postUpdatedOn(p)) };
+    // its own updated date in this language (the date the article shows), with no floor from the code's date
+    return { ...page, type: "article", title: `${name} | OGP`, description: lead, h1: name, breadcrumb: name, schemaType: "BlogPosting", updated: postDates(p, lang).modified };
   }
   const a = blog.authors.find((x) => x.slug === k.slug);
   if (!a) return null;
@@ -106,9 +107,8 @@ export function postCard(lang: Lang, data: SiteData, p: BlogPost): PostCard {
   const t = p.t[lang];
   const cat = data.blog.categories.find((c) => c.id === p.categoryId);
   const author = data.blog.authors.find((a) => a.id === p.authorId);
-  const date = riyadhDate(p.publishAt ?? p.createdAt);
-  // the date set in the editor, else the last save
-  const edited = postUpdatedOn(p);
+  // the date set in the editor, else the last text change in this language
+  const { published: date, modified: edited } = postDates(p, lang);
   return {
     key,
     title: t.title,
@@ -210,13 +210,15 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
   const more = moreOf(post, live).map((p) => postCard(lang, data, p));
   const service = post.relatedService ? findService(post.relatedService) : undefined;
   // the same dates as the line under the title and article:published_time / modified_time
-  const { published, modified } = postDates(post);
+  const { published, modified } = postDates(post, lang);
   return {
     type: d.type,
     title: d.title,
     description: d.description,
     h1: d.h1,
     crumbs,
+    // the other language's post is a separate article (no hreflang): the language switch goes to that blog
+    switchKey: "/blog",
     schema: (v) => [
       {
         "@context": "https://schema.org",
@@ -377,7 +379,7 @@ export async function blogMetadata(lang: Lang, path: string): Promise<Metadata> 
   if (!hit) return {};
   const pair = { ar: blogDefaults("ar", keyPath, data.blog)!, en: blogDefaults("en", keyPath, data.blog)! };
   // a post is og:type article with its dates; without a share image of its own it shares its cover (fallbackShareImage)
-  return innerMetadataFor(lang, pair, data, hit.kind === "post" ? postDates(hit.post) : undefined);
+  return innerMetadataFor(lang, pair, data, hit.kind === "post" ? postDates(hit.post, lang) : undefined);
 }
 
 /** The page of a blog key ("/blog", "/blog/category/seo", "/blog/<slug>", "/authors/<slug>"); 404 when it is not shown. */

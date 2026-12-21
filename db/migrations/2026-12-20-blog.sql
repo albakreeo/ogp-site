@@ -57,3 +57,5 @@ create table if not exists post_translations (
 -- Columns added later (the article editor): the updated date chosen by hand and the key takeaways.
 alter table posts add column if not exists updated_on date;
 alter table post_translations add column if not exists summary text not null default '';
+-- When each language's text (or the cover) last changed: the post's date in that language. Null = the post's last save.
+alter table post_translations add column if not exists content_updated_at timestamptz;

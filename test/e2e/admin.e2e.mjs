@@ -338,10 +338,15 @@ test("robots.txt: edited in /admin/files and served as saved; bad lines refused;
   assert.equal((await stack.sql("select count(*)::int as n from site_settings where key = 'files.robots'")).rows[0].n, 0, "the default is not stored");
 });
 
-test("llms.txt: edited in /admin/files and served as saved; a missing title or HTML is refused", async () => {
+test("llms.txt: edited in /admin/files and served as saved, with the Blog section below; a missing title or HTML is refused", async () => {
   const llms = () => fetch(`${stack.base}/llms.txt`);
-  assert.equal(await (await llms()).text(), fixture("llms.txt"), "the same bytes as public/llms.txt had");
+  const first = await (await llms()).text();
+  assert.ok(first.startsWith(`${fixture("llms.txt")}\n## Blog\n`), "the default text, then the generated Blog section");
+  const blog = first.slice(fixture("llms.txt").length);
+  assert.match(blog, /^### Articles in Arabic$/m);
+  assert.match(blog, /^- \[[^\]]+\]\(https:\/\/www\.ogpdigital\.com\/en\/blog\/roas-vs-roi\)$/m, "an imported article, under its live URL");
   await page.goto(`${stack.base}/admin/files`);
+  await page.getByText("adds a Blog section below this text by itself", { exact: false }).waitFor();
   const form = page.locator("form", { has: page.getByRole("heading", { name: "llms.txt", exact: true }) });
   const box = form.locator('textarea[name="text"]');
   const saveIt = () => form.getByRole("button", { name: "Save llms.txt" }).click();
@@ -357,7 +362,8 @@ test("llms.txt: edited in /admin/files and served as saved; a missing title or H
   await form.getByRole("status").filter({ hasText: "Saved" }).waitFor();
   const res = await llms();
   assert.equal(res.headers.get("content-type"), "text/plain; charset=utf-8");
-  assert.equal(await res.text(), text);
+  assert.equal(await res.text(), `${text}${blog}`, "the saved text as typed, then the same Blog section");
+  assert.equal(await form.locator('textarea[name="text"]').inputValue(), text, "the editor holds the edited part only");
 });
 
 test("sitemap rules: a page type left out leaves sitemap.xml but stays indexable; this screen and Pages say why", async () => {

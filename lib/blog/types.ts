@@ -62,8 +62,10 @@ export type BlogPost = {
   createdAt: string;
   /** Last save in the editor. */
   updatedAt: string;
-  /** The "Updated" date set by hand (YYYY-MM-DD), or null for the date of the last save. See postUpdatedOn in rules.ts. */
+  /** The "Updated" date set by hand (YYYY-MM-DD), or null for the date of the last text change. See postUpdatedOn in rules.ts. */
   updatedOn: string | null;
+  /** ISO time each language's text (title, lead, takeaways, body, cover alt) or the cover last changed. */
+  contentAt: Record<Lang, string>;
   /** Cover image on Vercel Blob, or null. */
   cover: string | null;
   /** Show a table of contents built from the H2/H3 headings. */
@@ -95,7 +97,7 @@ export type PostInput = {
   relatedService: string | null;
   relatedPosts: number[];
   cover: string | null;
-  /** YYYY-MM-DD, "" = the date of the last save. */
+  /** YYYY-MM-DD, "" = the date of the last text change in each language. */
   updatedOn: string;
   t: Record<Lang, { title: string; lead: string; summary: string; body: unknown; coverAlt: string }>;
 };

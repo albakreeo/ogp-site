@@ -40,8 +40,8 @@ export async function loadBlog(pool: Pool): Promise<BlogData> {
       `select id, slug, category_id, author_id, status, publish_at, cover_url, toc, related_service, related_posts, created_at, updated_at,
          updated_on::text as updated_on, updated_at::text as version from posts order by publish_at desc nulls last, id asc`,
     ),
-    pool.query<{ post_id: number; lang: Lang; title: string; lead: string; summary: string; body: unknown; cover_alt: string }>(
-      "select post_id, lang, title, lead, summary, body, cover_alt from post_translations",
+    pool.query<{ post_id: number; lang: Lang; title: string; lead: string; summary: string; body: unknown; cover_alt: string; content_updated_at: Date | null }>(
+      "select post_id, lang, title, lead, summary, body, cover_alt, content_updated_at from post_translations",
     ),
     pool.query<{ id: number; slug: string; service: string | null; position: number; updated_at: Date }>("select id, slug, service, position, updated_at from blog_categories order by position, id"),
     pool.query<{ category_id: number; lang: Lang; name: string; description: string }>("select category_id, lang, name, description from blog_category_translations"),
@@ -69,6 +69,11 @@ export async function loadBlog(pool: Pool): Promise<BlogData> {
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
       updatedOn: r.updated_on,
+      // a row saved before the column existed: the post's last save
+      contentAt: {
+        ar: (postText.get(`${r.id}|ar`)?.content_updated_at ?? r.updated_at).toISOString(),
+        en: (postText.get(`${r.id}|en`)?.content_updated_at ?? r.updated_at).toISOString(),
+      },
       cover: r.cover_url,
       toc: r.toc,
       relatedService: r.related_service,
@@ -160,11 +165,13 @@ export async function createPost(a: { slug: string; categoryId: number | null })
 
 /**
  * Save a post, both languages. `input.version` is what the editor loaded; another save in between is a conflict
- * unless `force`. `services` is every service slug (for the related-service check).
+ * unless `force`. `services` is every service slug (for the related-service check). A language's content date
+ * (content_updated_at, the post's date in that language) moves only when its title, lead, takeaways, body or cover
+ * alt text, or the cover itself, changes; updated_at moves on every save and stays the version for the conflict check.
  */
 export async function savePost(input: PostInput, services: string[], force = false): Promise<BlogResult<{ version: string }>> {
   return tx(async (c) => {
-    const cur = await c.query<{ version: string }>("select updated_at::text as version from posts where id = $1 for update", [input.id]);
+    const cur = await c.query<{ version: string; cover_url: string | null }>("select updated_at::text as version, cover_url from posts where id = $1 for update", [input.id]);
     if (!cur.rows[0]) return { ok: false as const, error: "This post no longer exists." };
     if (!force && input.version !== cur.rows[0].version) {
       return { ok: false as const, conflict: true, error: "Someone saved this post after you opened it. Reload to see their changes." };
@@ -189,12 +196,19 @@ export async function savePost(input: PostInput, services: string[], force = fal
         input.updatedOn?.trim() || null,
       ],
     );
+    const coverChanged = (input.cover || null) !== cur.rows[0].cover_url;
     for (const lang of LANGS) {
+      // jsonb compares the body by value (key order does not count); a row from before the column keeps the last save as its date
       await c.query(
-        `insert into post_translations (post_id, lang, title, lead, summary, body, cover_alt) values ($1, $2, $3, $4, $5, $6::jsonb, $7)
+        `insert into post_translations (post_id, lang, title, lead, summary, body, cover_alt, content_updated_at)
+         values ($1, $2, $3, $4, $5, $6::jsonb, $7, clock_timestamp())
          on conflict (post_id, lang) do update set title = excluded.title, lead = excluded.lead, summary = excluded.summary, body = excluded.body,
-           cover_alt = excluded.cover_alt`,
-        [input.id, lang, t[lang].title, t[lang].lead, t[lang].summary, JSON.stringify(t[lang].body), t[lang].coverAlt],
+           cover_alt = excluded.cover_alt,
+           content_updated_at = case
+             when $8::boolean or (post_translations.title, post_translations.lead, post_translations.summary, post_translations.body, post_translations.cover_alt)
+               is distinct from (excluded.title, excluded.lead, excluded.summary, excluded.body, excluded.cover_alt) then clock_timestamp()
+             else coalesce(post_translations.content_updated_at, $9::timestamptz) end`,
+        [input.id, lang, t[lang].title, t[lang].lead, t[lang].summary, JSON.stringify(t[lang].body), t[lang].coverAlt, coverChanged, cur.rows[0].version],
       );
     }
     return { ok: true as const, version: rows[0].version };

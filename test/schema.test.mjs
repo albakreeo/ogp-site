@@ -33,6 +33,8 @@ test("the blog tables hold what the editor saves", () => {
   // added after the first release of the blog tables: new columns only, so an existing database keeps its rows
   assert.match(BLOG_SCHEMA, /alter table posts add column if not exists updated_on date;/);
   assert.match(BLOG_SCHEMA, /alter table post_translations add column if not exists summary text not null default '';/);
+  // when the text of a language (or the cover) last changed: the post's date in that language; null = the post's last save
+  assert.match(BLOG_SCHEMA, /alter table post_translations add column if not exists content_updated_at timestamptz;/);
   assert.match(BLOG_SCHEMA, /body jsonb not null/);
   assert.match(BLOG_SCHEMA, /check \(status in \('draft', 'published'\)\)/);
 });

@@ -54,6 +54,16 @@ const target = (res) => {
 const sitemap = async () => [...(await html("/sitemap.xml")).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
 const jsonLd = (h) => [...h.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
 const routes = () => new Promise((r) => setTimeout(r, 1200)); // the proxy re-reads its route table every 500 ms here
+/** llms.txt split into its parts: the Blog section's categories and the articles per language. */
+async function llms() {
+  const text = await html("/llms.txt");
+  const [, blog = ""] = text.split(/^## Blog$/m);
+  const part = (h) => blog.split(/^### /m).find((x) => x.startsWith(`${h}\n`)) ?? "";
+  return { text, cats: part("Categories"), ar: part("Articles in Arabic"), en: part("Articles in English") };
+}
+/** The lastmod of one URL in sitemap.xml ("" when it is not listed). */
+const lastmodOf = async (p) =>
+  new RegExp(`<loc>https://www\\.ogpdigital\\.com${p}</loc>(?:(?!</url>)[^])*?<lastmod>([^<]+)</lastmod>`).exec(await html("/sitemap.xml"))?.[1] ?? "";
 /** Riyadh wall-clock time `ms` from now, as the date-time picker takes it. */
 const riyadh = (ms) => new Date(Date.now() + ms + 3 * 3600e3).toISOString().slice(0, 19);
 /** The Riyadh date `days` from today, as the date picker takes it. */
@@ -180,7 +190,15 @@ test("a scheduled post appears on its page, in the lists and in the sitemap once
   assert.ok(en.includes(encodeURIComponent(IMG)), "the image goes through the image optimizer");
   const d = readPage(en);
   assert.equal(d.h1, 1);
-  assert.deepEqual(Object.keys(d.hreflang).sort(), ["ar", "en", "x-default"]);
+  assert.deepEqual(d.hreflang, {}, "the Arabic and English posts are separate articles: no hreflang");
+  assert.equal(d.canonical, "https://www.ogpdigital.com/en/blog/e2e-post");
+  assert.match(en, /<a[^>]*class="btn o lang"[^>]*href="\/blog"/, "the language switch goes to the Arabic blog");
+  assert.doesNotMatch(await html("/sitemap.xml"), /<xhtml:link[^>]+e2e-post/, "no language alternates for the post in sitemap.xml");
+  const listed = await until(async () => {
+    const l = await llms();
+    return l.ar.includes("- [مقال الاختبار المجدول](https://www.ogpdigital.com/blog/e2e-post)") && l;
+  }, "the new post in llms.txt");
+  assert.ok(listed.en.includes("- [The scheduled test article](https://www.ogpdigital.com/en/blog/e2e-post)"), "and its English article");
   const post = jsonLd(en).find((x) => x["@type"] === "BlogPosting");
   assert.equal(post.headline, "The scheduled test article");
   assert.match(post.datePublished, /^\d{4}-\d{2}-\d{2}$/);
@@ -423,20 +441,59 @@ test("the updated date: shown on the article, in BlogPosting dateModified and as
   const lastmod = async () => /<loc>https:\/\/www\.ogpdigital\.com\/blog\/e2e-post<\/loc>(?:(?!<\/url>)[^])*?<lastmod>([^<]+)<\/lastmod>/.exec(await html("/sitemap.xml"))?.[1] ?? "";
   await until(async () => (await lastmod()).startsWith(updated), "the sitemap date");
 
-  // cleared: the date of the last save again (today), which the editor shows next to the empty field
+  // cleared: the date of the last text change again (today: the texts were written in this run), which the editor shows next to the empty field
   await openEditor("ar");
   assert.equal(await page.inputValue('form#post [name="updatedOn"]'), updated);
-  await page.getByRole("button", { name: "Last save" }).click();
+  await page.getByRole("button", { name: "Last text change" }).click();
   assert.equal(await savePost(), "");
   const today = riyadhDay(0);
   const again = await until(async () => {
     const x = await html("/blog/e2e-post");
     return x.includes(`<time dateTime="${today}">`) && x;
-  }, "the last save as the updated date");
+  }, "the last text change as the updated date");
   assert.equal(jsonLd(again).find((x) => x["@type"] === "BlogPosting").dateModified, today);
   await openEditor("ar");
   assert.equal(await page.inputValue('form#post [name="updatedOn"]'), "");
-  await page.getByText(`the date of the last save (now ${today})`, { exact: false }).waitFor();
+  await page.getByText(`the date of the last text change in each language (now ${today})`, { exact: false }).waitFor();
+});
+
+test("the date follows real text changes only: a save that changes nothing keeps it; an English edit moves the English date alone", async () => {
+  // the texts were last changed five days ago (the editor cannot write a past time)
+  await stack.sql("update post_translations set content_updated_at = now() - interval '5 days' where post_id = $1", [postId]);
+  const old = riyadhDay(-5);
+  const today = riyadhDay(0);
+  const shows = async (p, day) => (await html(p)).includes(`<time dateTime="${day}">`);
+  const dates = async () => (await stack.sql("select lang, content_updated_at::text as at from post_translations where post_id = $1 order by lang", [postId])).rows;
+  const version = async () => (await stack.sql("select updated_at::text as v from posts where id = $1", [postId])).rows[0].v;
+  await until(async () => (await shows("/blog/e2e-post", old)) && (await shows("/en/blog/e2e-post", old)), "the older date on both articles");
+
+  const before = await dates();
+  const v = await version();
+  await openEditor("ar");
+  assert.equal(await savePost(), "");
+  assert.notEqual(await version(), v, "the save went through");
+  assert.deepEqual(await dates(), before, "nothing changed in the texts: their dates stay");
+  await page.getByText(`(now ${old})`, { exact: false }).waitFor();
+
+  await openEditor("en");
+  await tab("en");
+  await page.fill('form#post [name="lead_en"]', "Lead of the test article, edited.");
+  assert.equal(await savePost(), "");
+  const after = await dates();
+  assert.equal(after.find((r) => r.lang === "ar").at, before.find((r) => r.lang === "ar").at, "the Arabic date stays");
+  assert.notEqual(after.find((r) => r.lang === "en").at, before.find((r) => r.lang === "en").at, "the English date moves");
+
+  const en = await until(async () => {
+    const x = await html("/en/blog/e2e-post");
+    return x.includes(`<time dateTime="${today}">`) && x;
+  }, "the new English date on the article");
+  assert.equal(jsonLd(en).find((x) => x["@type"] === "BlogPosting").dateModified, today);
+  assert.equal(metaTags(en)["article:modified_time"]?.[0], today);
+  assert.ok(await shows("/blog/e2e-post", old), "the Arabic article keeps its date");
+  await until(async () => (await lastmodOf("/en/blog/e2e-post")).startsWith(today), "the English sitemap date");
+  assert.ok((await lastmodOf("/blog/e2e-post")).startsWith(old), "the Arabic sitemap date stays");
+  await openEditor("en");
+  await page.getByText(`(now ${old} Arabic, ${today} English)`, { exact: false }).waitFor();
 });
 
 test("questions added in the post's SEO panel show on the article and as matching FAQPage schema, which goes with them", async () => {
@@ -481,6 +538,7 @@ test("questions added in the post's SEO panel show on the article and as matchin
   }, "the questions to go");
   assert.equal(faqOf(gone), undefined, "no FAQPage once the questions are removed");
   assert.ok(!gone.includes('id="faq"'), "and no questions band");
+  assert.ok((await lastmodOf("/blog/e2e-post")).startsWith(riyadhDay(-5)), "saving the SEO panel does not move the post's sitemap date");
 });
 
 test("an author gets a page in both languages, the post a byline and a Person author", async () => {
@@ -562,7 +620,7 @@ test("a post with questions, its own search and share texts: the share tags and 
   const post = jsonLd(h).find((x) => x["@type"] === "BlogPosting");
   assert.equal(one("article:published_time"), post.datePublished, "the share dates are the article's dates");
   assert.equal(one("article:modified_time"), post.dateModified);
-  assert.equal(post.description, "Lead of the test article.", "BlogPosting describes the article with the lead it shows");
+  assert.equal(post.description, "Lead of the test article, edited.", "BlogPosting describes the article with the lead it shows (as edited in the date test)");
   assert.ok(jsonLd(h).some((x) => x["@type"] === "FAQPage"));
   assert.deepEqual(postProblems(h, "/en/blog/e2e-post"), [], "headline, author, category, dates, breadcrumbs and questions agree with the page");
   assert.deepEqual(postProblems(await html("/blog/e2e-post"), "/blog/e2e-post"), [], "the Arabic article too");
@@ -586,6 +644,12 @@ test("a new URL for the post answers, and the old one returns a 301 to it", asyn
   assert.equal(readPage(moved).canonical, "https://www.ogpdigital.com/blog/e2e-renamed");
   assert.equal((await get("/en/blog/e2e-post")).status, 200, "the English URL is its own");
   await until(async () => (await html("/blog")).includes('href="/blog/e2e-renamed"'), "lists link to the new URL");
+  const l = await until(async () => {
+    const x = await llms();
+    return x.ar.includes("(https://www.ogpdigital.com/blog/e2e-renamed)") && x;
+  }, "llms.txt to list the new URL");
+  assert.ok(!l.text.includes("https://www.ogpdigital.com/blog/e2e-post)"), "and not the old one");
+  assert.ok(l.en.includes("(https://www.ogpdigital.com/en/blog/e2e-post)"), "the English article keeps its address");
 });
 
 test("without the Blob token, image upload says so and everything else works", async () => {
@@ -613,6 +677,11 @@ test("a new category gets its page and a place in the category strip", async () 
   }, "the category page");
   assert.ok(h.includes("Test category"));
   await until(async () => (await html("/en/blog")).includes('href="/en/blog/category/e2e-cat"'), "the category strip");
+  const l = await until(async () => {
+    const x = await llms();
+    return x.cats.includes("- [Test category](https://www.ogpdigital.com/en/blog/category/e2e-cat) ([Arabic: تصنيف الاختبار](https://www.ogpdigital.com/blog/category/e2e-cat))") && x;
+  }, "the category in llms.txt");
+  assert.equal(l.cats.split("\n").filter((x) => x.startsWith("- [")).length, 5, "the four categories of the import and the new one");
 });
 
 test("back to draft: the post leaves the site", async () => {
@@ -622,6 +691,11 @@ test("back to draft: the post leaves the site", async () => {
   await until(async () => (await get("/blog/e2e-renamed")).status === 404, "the post page to go");
   await until(async () => !(await html("/blog")).includes("e2e-renamed"), "the post to leave /blog");
   await until(async () => !(await sitemap()).some((p) => /e2e-(post|renamed)/.test(p)), "the post to leave sitemap.xml");
+  const l = await until(async () => {
+    const x = await llms();
+    return !/e2e-(post|renamed)/.test(x.text) && x;
+  }, "the post to leave llms.txt");
+  assert.equal(l.ar.split("\n").filter((x) => x.startsWith("- [")).length, 6, "the six imported articles stay");
   assert.equal((await get("/authors/e2e-writer")).status, 200, "the author page stays");
 });
 

@@ -47,13 +47,26 @@ test("the public URLs match the recorded baseline", async (t) => {
   for (const p of Object.keys(was.pages)) await t.test(p, () => assert.deepEqual(now.pages[p], was.pages[p]));
 });
 
-test("every page has one H1, a canonical, both languages and the lead form", async () => {
+/** A blog post: each language is a separate article, with no hreflang to the other. */
+const isPost = (p) => /^(\/en)?\/blog\/(?!category\/)[a-z0-9-]+$/.test(p);
+
+test("every page has one H1, a canonical, both languages (posts: none) and the lead form", async () => {
   const { pages } = await snapshot();
+  assert.ok(Object.keys(pages).filter(isPost).length >= 12, "the posts are in the sitemap");
   for (const [p, d] of Object.entries(pages)) {
     assert.equal(d.status, 200, p);
     assert.equal(d.h1, 1, p);
     assert.ok(d.title && d.description && d.canonical && d.gtm, p);
-    assert.deepEqual(Object.keys(d.hreflang).sort(), ["ar", "en", "x-default"], p);
+    assert.equal(d.canonical, `https://www.ogpdigital.com${p === "/" ? "" : p}`, `${p} is canonical to itself`);
+    assert.deepEqual(Object.keys(d.hreflang).sort(), isPost(p) ? [] : ["ar", "en", "x-default"], p);
     if (!p.endsWith("/privacy")) assert.deepEqual(d.formFields, ["company", "name required", "phone required", "email", "site", "need", "consent required"], p);
   }
+});
+
+test("a post's language switch (header button and mobile menu) goes to the blog in the other language; other pages keep their pair", async () => {
+  const switches = async (p) => [...(await (await fetch(site.base + p)).text()).matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*\shrefLang="(ar|en)"/gi)].map((m) => `${m[2]} ${m[1]}`);
+  assert.deepEqual(await switches("/blog/roas-vs-roi"), ["en /en/blog", "en /en/blog"]);
+  assert.deepEqual(await switches("/en/blog/roas-vs-roi"), ["ar /blog", "ar /blog"]);
+  assert.deepEqual(await switches("/blog/category/paid-advertising"), ["en /en/blog/category/paid-advertising", "en /en/blog/category/paid-advertising"]);
+  assert.deepEqual(await switches("/en/services/seo"), ["ar /services/seo", "ar /services/seo"]);
 });

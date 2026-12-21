@@ -133,7 +133,8 @@ export function effective(d: PageDefaults, data: SiteData): Effective {
   const noindex = r?.noindex ?? false;
   const inSitemap = r?.inSitemap ?? true;
   const typeExcluded = excludedTypes(data.settings).includes(d.type);
-  let lastmod = later(d.updated, r?.updatedAt);
+  // a post's date is its own updated date (see blogDefaults): a save of its SEO fields does not move it
+  let lastmod = d.type === "article" ? d.updated : later(d.updated, r?.updatedAt);
   if (d.key === "/") lastmod = later(lastmod, data.settingsUpdatedAt);
   const chosen = data.schemaTypes[d.key];
   return {
@@ -171,8 +172,12 @@ export function effective(d: PageDefaults, data: SiteData): Effective {
   };
 }
 
-/** hreflang for a page pair: both languages only when both are indexable and canonical to themselves. */
+/**
+ * hreflang for a page pair: both languages only when both are indexable and canonical to themselves. Never for a
+ * blog post: the Arabic and the English post are separate articles, not translations of one page.
+ */
 export function hreflang(ar: Effective, en: Effective): Record<string, string> | null {
+  if (ar.type === "article") return null;
   const ok = (e: Effective) => !e.noindex && e.canonicalSelf;
   return ok(ar) && ok(en) ? { ar: ar.url, en: en.url, "x-default": ar.url } : null;
 }

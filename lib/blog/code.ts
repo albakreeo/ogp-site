@@ -47,6 +47,7 @@ export function codeBlog(): BlogData {
       createdAt: at,
       updatedAt: at,
       updatedOn: null,
+      contentAt: { ar: at, en: at },
       cover: null,
       toc: false,
       relatedService: null,

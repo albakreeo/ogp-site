@@ -101,6 +101,8 @@ export type Page = {
   /** The main JSON-LD objects, without BreadcrumbList and FAQPage. */
   schema?: (v: View) => object[];
   body: (v: View) => React.ReactNode;
+  /** The page key the language switch leads to, when not this page's own (a post: "/blog"). */
+  switchKey?: string;
 };
 
 const NAMES = {
@@ -1530,7 +1532,7 @@ export function InnerView({ lang, path, page: p, defaults, data }: { lang: Lang;
     ...(e.faqSchema ? [faqSchema(lang, view.faq)] : []),
   ];
   return (
-    <Frame lang={lang} path={path}>
+    <Frame lang={lang} path={path} switchKey={p.switchKey}>
       {schema.map((s, n) => (
         <JsonLd data={s} key={n} />
       ))}

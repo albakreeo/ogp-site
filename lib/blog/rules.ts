@@ -86,19 +86,23 @@ export function isDate(s: string): boolean {
   return d.toISOString().slice(0, 10) === s;
 }
 
-/**
- * The date a post was last updated (YYYY-MM-DD): the one set by hand in the editor, else the Riyadh date of its last
- * save. The "Updated" line, BlogPosting dateModified and the sitemap lastmod all come from it.
- */
-export const postUpdatedOn = (p: { updatedOn: string | null; updatedAt: string }): string => p.updatedOn ?? riyadhDate(p.updatedAt);
+type Dated = { updatedOn: string | null; updatedAt: string; contentAt?: Record<Lang, string> };
 
 /**
- * The dates an article shows (YYYY-MM-DD, Riyadh): published = its publish time (the creation time without one),
- * modified = the updated date, never earlier than published. BlogPosting and article:published_time/modified_time use them.
+ * The date a post was last updated in one language (YYYY-MM-DD): the one set by hand in the editor, else the Riyadh
+ * date of the last change to that language's text or to the cover (a save that changes nothing there keeps it), else
+ * of the last save. The "Updated" line, BlogPosting dateModified and the sitemap lastmod all come from it.
  */
-export function postDates(p: { publishAt: string | null; createdAt: string; updatedOn: string | null; updatedAt: string }): { published: string; modified: string } {
+export const postUpdatedOn = (p: Dated, lang: Lang): string => p.updatedOn ?? riyadhDate(p.contentAt?.[lang] ?? p.updatedAt);
+
+/**
+ * The dates an article shows in one language (YYYY-MM-DD, Riyadh): published = its publish time (the creation time
+ * without one), modified = the updated date, never earlier than published. BlogPosting, article:published_time /
+ * modified_time and the sitemap lastmod use them.
+ */
+export function postDates(p: Dated & { publishAt: string | null; createdAt: string }, lang: Lang): { published: string; modified: string } {
   const published = riyadhDate(p.publishAt ?? p.createdAt);
-  const edited = postUpdatedOn(p);
+  const edited = postUpdatedOn(p, lang);
   return { published, modified: edited > published ? edited : published };
 }
 

@@ -2772,11 +2772,7 @@
    "ogTitle": "كيف تحسب ميزانية إعلاناتك الشهرية | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget",
-    "en": "https://www.ogpdigital.com/en/blog/how-to-calculate-ad-budget",
-    "x-default": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph 56b4c7c9e1",
     "BreadcrumbList cbf728ccf2",
@@ -2784,7 +2780,7 @@
    ],
    "h1": 1,
    "text": "c7751ee568ac 9059",
-   "links": "6033f82897c6 73",
+   "links": "a8e42441b5f6 73",
    "formFields": [
     "company",
     "name required",
@@ -2805,11 +2801,7 @@
    "ogTitle": "How to Calculate Your Monthly Ad Budget | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/en/blog/how-to-calculate-ad-budget",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget",
-    "en": "https://www.ogpdigital.com/en/blog/how-to-calculate-ad-budget",
-    "x-default": "https://www.ogpdigital.com/blog/how-to-calculate-ad-budget"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph aa49663e65",
     "BreadcrumbList d9853dab3d",
@@ -2817,7 +2809,7 @@
    ],
    "h1": 1,
    "text": "aae3f21674c4 10051",
-   "links": "dbd2e39c6f83 73",
+   "links": "5c9de95ce162 73",
    "formFields": [
     "company",
     "name required",
@@ -2838,11 +2830,7 @@
    "ogTitle": "ROAS أم ROI أم CAC: أي مقياس تعتمد؟ | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/blog/roas-vs-roi",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/roas-vs-roi",
-    "en": "https://www.ogpdigital.com/en/blog/roas-vs-roi",
-    "x-default": "https://www.ogpdigital.com/blog/roas-vs-roi"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph 56b4c7c9e1",
     "BreadcrumbList ba13b30d18",
@@ -2850,7 +2838,7 @@
    ],
    "h1": 1,
    "text": "9d70f489685c 8566",
-   "links": "2e43e0d04707 73",
+   "links": "29d181bef505 73",
    "formFields": [
     "company",
     "name required",
@@ -2871,11 +2859,7 @@
    "ogTitle": "ROAS vs ROI vs CAC: Which Ad Metric to Use | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/en/blog/roas-vs-roi",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/roas-vs-roi",
-    "en": "https://www.ogpdigital.com/en/blog/roas-vs-roi",
-    "x-default": "https://www.ogpdigital.com/blog/roas-vs-roi"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph aa49663e65",
     "BreadcrumbList 8359636f17",
@@ -2883,7 +2867,7 @@
    ],
    "h1": 1,
    "text": "e62cd68f7e3d 9511",
-   "links": "be755d36f03d 73",
+   "links": "ec069697356d 73",
    "formFields": [
     "company",
     "name required",
@@ -2904,11 +2888,7 @@
    "ogTitle": "كيف تتتبع تحويلات واتساب والمكالمات | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions",
-    "en": "https://www.ogpdigital.com/en/blog/track-whatsapp-and-call-conversions",
-    "x-default": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph 56b4c7c9e1",
     "BreadcrumbList e707baa73b",
@@ -2916,7 +2896,7 @@
    ],
    "h1": 1,
    "text": "f314ca8f61a0 8748",
-   "links": "55cc66f25b04 73",
+   "links": "b0161dc9fb07 73",
    "formFields": [
     "company",
     "name required",
@@ -2937,11 +2917,7 @@
    "ogTitle": "How to Track WhatsApp and Call Conversions | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/en/blog/track-whatsapp-and-call-conversions",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions",
-    "en": "https://www.ogpdigital.com/en/blog/track-whatsapp-and-call-conversions",
-    "x-default": "https://www.ogpdigital.com/blog/track-whatsapp-and-call-conversions"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph aa49663e65",
     "BreadcrumbList 42ecb0d1a2",
@@ -2949,7 +2925,7 @@
    ],
    "h1": 1,
    "text": "70e66ede2b99 9638",
-   "links": "7953470313fb 73",
+   "links": "91c6a46b327b 73",
    "formFields": [
     "company",
     "name required",
@@ -2970,11 +2946,7 @@
    "ogTitle": "قائمة فحص تتبع المشتريات في GA4 للمتاجر السعودية | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores",
-    "en": "https://www.ogpdigital.com/en/blog/ga4-tracking-checklist-for-online-stores",
-    "x-default": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph 56b4c7c9e1",
     "BreadcrumbList 2f75ff5fba",
@@ -2982,7 +2954,7 @@
    ],
    "h1": 1,
    "text": "07e334a3c675 9639",
-   "links": "bb60ff4a26d5 73",
+   "links": "feb4f9ab9108 73",
    "formFields": [
     "company",
     "name required",
@@ -3003,11 +2975,7 @@
    "ogTitle": "GA4 Purchase Tracking Checklist for Saudi Stores | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/en/blog/ga4-tracking-checklist-for-online-stores",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores",
-    "en": "https://www.ogpdigital.com/en/blog/ga4-tracking-checklist-for-online-stores",
-    "x-default": "https://www.ogpdigital.com/blog/ga4-tracking-checklist-for-online-stores"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph aa49663e65",
     "BreadcrumbList 817ecaea07",
@@ -3015,7 +2983,7 @@
    ],
    "h1": 1,
    "text": "56ae1b7b6383 10361",
-   "links": "84f3ad336d1e 73",
+   "links": "7c426318ceee 73",
    "formFields": [
     "company",
     "name required",
@@ -3036,11 +3004,7 @@
    "ogTitle": "إصلاحات صفحة الهبوط حين لا تتحول زيارات الإعلانات | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes",
-    "en": "https://www.ogpdigital.com/en/blog/landing-page-conversion-fixes",
-    "x-default": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph 56b4c7c9e1",
     "BreadcrumbList 1fc98748ff",
@@ -3048,7 +3012,7 @@
    ],
    "h1": 1,
    "text": "48b2ec998279 8958",
-   "links": "167535420f12 73",
+   "links": "92a768eb3a4e 73",
    "formFields": [
     "company",
     "name required",
@@ -3069,11 +3033,7 @@
    "ogTitle": "Landing Page Fixes When Paid Traffic Won't Convert | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/en/blog/landing-page-conversion-fixes",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes",
-    "en": "https://www.ogpdigital.com/en/blog/landing-page-conversion-fixes",
-    "x-default": "https://www.ogpdigital.com/blog/landing-page-conversion-fixes"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph aa49663e65",
     "BreadcrumbList e7b954439d",
@@ -3081,7 +3041,7 @@
    ],
    "h1": 1,
    "text": "8ca1d111a79b 9796",
-   "links": "27632efc7551 73",
+   "links": "9214f1cce64f 73",
    "formFields": [
     "company",
     "name required",
@@ -3102,11 +3062,7 @@
    "ogTitle": "تحسين محركات البحث بالعربية في السعودية | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia",
-    "en": "https://www.ogpdigital.com/en/blog/arabic-seo-saudi-arabia",
-    "x-default": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph 56b4c7c9e1",
     "BreadcrumbList 728edd09f1",
@@ -3114,7 +3070,7 @@
    ],
    "h1": 1,
    "text": "b35beca69a6a 9119",
-   "links": "92311739e0b6 73",
+   "links": "c9af172f1bab 73",
    "formFields": [
     "company",
     "name required",
@@ -3135,11 +3091,7 @@
    "ogTitle": "Arabic SEO in Saudi Arabia: Ranking on Google | OGP",
    "ogImage": "https://www.ogpdigital.com/og-default.png",
    "canonical": "https://www.ogpdigital.com/en/blog/arabic-seo-saudi-arabia",
-   "hreflang": {
-    "ar": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia",
-    "en": "https://www.ogpdigital.com/en/blog/arabic-seo-saudi-arabia",
-    "x-default": "https://www.ogpdigital.com/blog/arabic-seo-saudi-arabia"
-   },
+   "hreflang": {},
    "jsonLd": [
     "graph aa49663e65",
     "BreadcrumbList c1ba2fcea4",
@@ -3147,7 +3099,7 @@
    ],
    "h1": 1,
    "text": "12d269cf6948 10079",
-   "links": "c6bddff6dfc8 73",
+   "links": "7242168f9c91 73",
    "formFields": [
     "company",
     "name required",
