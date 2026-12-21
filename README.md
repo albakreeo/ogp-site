@@ -20,8 +20,9 @@ npm run build && npm start
 - `app/global-not-found.tsx` — the 404 page; `app/sitemap.ts` — sitemap with lastmod and language alternates
 - `app/site.css` — all public styles; `public/site.js` — mobile menu, growth simulator, form, animations
 - `public/img/` — client logos and photos; `public/icons/`, `public/favicon.ico` — site icons
-- `app/robots.txt/route.ts`, `app/llms.txt/route.ts` — robots.txt and the company summary for AI assistants, edited in
-  `/admin/files` and stored in `site_settings` (`files.robots`, `files.llms`); the defaults are in `lib/files.ts`
+- `app/robots.txt/route.ts`, `app/llms.txt/route.ts` — robots.txt and the company summary for AI assistants (in English, with
+  a short summary in Arabic), edited in `/admin/files` and stored in `site_settings` (`files.robots`, `files.llms`); the
+  defaults are in `lib/files.ts`. llms.txt also gets a generated "## Blog" section below the edited text (`llmsBlogSection`)
 
 When you edit a page or the privacy text, bump the dates in `lib/pages/updated.ts` (the sitemap lastmod).
 
@@ -79,13 +80,21 @@ llms.txt and which page types sitemap.xml leaves out), `/admin/blog` (posts with
 publishing, the Tiptap text editor with simple tables, key takeaways and an editable "Updated" date, covers and pictures
 uploaded to Vercel Blob with required alt text, authors and their pages at `/authors/<slug>`, categories).
 
+Posts are separate articles in each language, not translations of one page: a post has no hreflang (neither in its
+head nor in sitemap.xml) and is canonical to itself, and its language switch (the EN/AR button and the mobile menu)
+goes to the blog in the other language. Every other page, the blog index, the categories and the author pages keep
+their Arabic/English hreflang pair.
+
 The blog lives in the database (`lib/blog/schema.ts`). On first use the articles in `lib/site/content/` are imported once
 with the same URLs, dates and texts (`lib/blog/import.ts`); after that only `/admin/blog` changes them, and without a
 database the site shows the articles from the code. Blog pages refresh every 10 minutes, so a scheduled post goes live
 within about 10 minutes of its time with no cron. Post bodies are Tiptap JSON kept to a whitelist (`lib/blog/body.ts`) on
 save and when shown; tables are plain-text cells, at most 40 rows by 8 columns, with no merged cells. Every article ends
-with a box with the free-audit and WhatsApp buttons. The "Updated" date (empty = the last save) is also the article's
-`dateModified` and its sitemap lastmod. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
+with a box with the free-audit and WhatsApp buttons. The "Updated" date of a post in each language is the date set by
+hand in the editor, else the date of the last change to that language's text (title, lead, key takeaways, body, cover
+alt text) or to the cover (`post_translations.content_updated_at`; a save that changes none of them keeps it), and never
+before the publish date. It is also the article's `dateModified`, its `article:modified_time` and its sitemap lastmod;
+saving the post's SEO panel in `/admin/pages` does not move it. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
 admin login) hands out a 10-minute permit for one PNG, JPEG, WebP or AVIF of at most 8 MB in the blog folders.
 Everything is stored in the database as overrides: a value equal to the text in the code is not stored, so the code stays
 the default. A page keeps its key (its original path) when its URL changes: `proxy.ts` serves the new URL from that route
@@ -119,7 +128,12 @@ read in the browser. Posts get `og:type` article with `article:published_time` a
 `/admin/files`: robots.txt is checked before saving (known directives only, rules after a User-agent line, at most
 10,000 characters), the site's Sitemap line is added back when removed, and "Disallow: /" for every robot needs a ticked
 confirmation. llms.txt must start with a "# " title, has no HTML and at most 30,000 characters. "Reset to default" goes back
-to the text in the code. Saving serves the new text at once. Sitemap rules leave whole page types out of sitemap.xml
+to the text in the code. Saving serves the new text at once. Below the edited text the site adds a "## Blog" section by
+itself: `/blog` and `/en/blog`, every category page in both languages and every live, indexable post under "Articles in
+Arabic" and "Articles in English", with its title and live address. Publishing, editing or unpublishing a post refreshes
+it at once (otherwise every 10 minutes, so a scheduled post is listed soon after its time); the checks and the limit
+apply to the edited text only. A copy of llms.txt saved in `/admin/files` before the Arabic summary existed keeps its own
+text: add the Arabic line there by hand (or use "Reset to default"). Sitemap rules leave whole page types out of sitemap.xml
 (`sitemap.exclude_types`); the pages stay indexable, and `/admin/pages` shows them as not in the sitemap.
 
 With `DATABASE_URL` set, the build reads the overrides and fails if the database cannot be reached (Vercel then keeps the
