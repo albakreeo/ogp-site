@@ -7,7 +7,7 @@ import { privacyDefaults } from "../privacy-content";
 import { INNER_PATHS, innerDefaults } from "../site/pages";
 import { blogDefaults } from "../site/blog-pages";
 import { authorKey, categoryKey, isLive, parseBlogKey, postKey } from "../blog/rules";
-import type { BlogData } from "../blog/types";
+import type { BlogData, BlogPost } from "../blog/types";
 import { PAGE_KEY_LIST } from "./keys";
 import { effective, publicPath } from "./rules";
 import type { Effective, Lang, PageDefaults, PageType, SiteData } from "./types";
@@ -23,21 +23,20 @@ if (missing.length || extra.length) {
   throw new Error(`lib/pages/keys.ts is out of date. Add: ${missing.join(", ") || "-"}. Remove: ${extra.join(", ") || "-"}.`);
 }
 
-/** Keys of the blog's pages: categories, posts (live ones; `all` adds drafts and scheduled posts) and authors. */
-export function blogKeys(blog: BlogData, all = false, now = Date.now()): string[] {
-  return [
-    ...blog.categories.map((c) => categoryKey(c.slug)),
-    ...blog.posts.filter((p) => all || isLive(p, now)).map((p) => postKey(p.slug)),
-    ...blog.authors.map((a) => authorKey(a.slug)),
-  ];
-}
+/** The articles of both languages, in blog order: live ones, or with `all` drafts and scheduled ones too. */
+const articles = (blog: BlogData, all: boolean, now = Date.now()): BlogPost[] => blog.posts.filter((p) => all || isLive(p, now));
+
+/** Keys of the pages that exist in both languages, before and after the articles in sitemap order. */
+const beforeArticles = (blog: BlogData) => [...CODE_HEAD, ...blog.categories.map((c) => categoryKey(c.slug))];
+const afterArticles = (blog: BlogData) => [...blog.authors.map((a) => authorKey(a.slug)), "/privacy"];
 
 /**
- * Every page key in sitemap order. The public side (sitemap, hreflang) uses the live pages only; the admin passes
- * `all` so a post's SEO fields and URL can be set before it goes live.
+ * Every page key of one language in sitemap order. The public side uses the live pages only; the admin passes
+ * `all` so an article's SEO fields and URL can be set before it goes live.
  */
-export function pageKeys(data: SiteData, all = false): string[] {
-  return [...CODE_HEAD, ...blogKeys(data.blog, all), "/privacy"];
+export function pageKeys(data: SiteData, lang: Lang, all = false): string[] {
+  const { blog } = data;
+  return [...beforeArticles(blog), ...articles(blog, all).filter((p) => p.lang === lang).map((p) => postKey(p.slug)), ...afterArticles(blog)];
 }
 
 const isBlogKey = (key: string) => parseBlogKey(key) !== null;
@@ -55,29 +54,48 @@ export function pageDefaults(lang: Lang, key: string, blog?: BlogData): PageDefa
   return codeCache.get(id)!;
 }
 
-export type PagePair = { key: string; type: PageType; ar: Effective; en: Effective };
+/** A page in both languages. An article is written for one language: it is an entry of its own, null in the other. */
+export type PagePair = { key: string; type: PageType; ar: Effective | null; en: Effective | null };
 
-/** The values in effect for every page and language (`all`: drafts and scheduled posts too). */
+/** The values in effect for every page and language (`all`: drafts and scheduled articles too). */
 export function allEffective(data: SiteData, all = false): PagePair[] {
-  return pageKeys(data, all).flatMap((key) => {
-    const ar = pageDefaults("ar", key, data.blog);
-    const en = pageDefaults("en", key, data.blog);
-    return ar && en ? [{ key, type: ar.type, ar: effective(ar, data), en: effective(en, data) }] : [];
-  });
+  const one = (lang: Lang, key: string) => {
+    const d = pageDefaults(lang, key, data.blog);
+    return d && effective(d, data);
+  };
+  const both = (key: string): PagePair[] => {
+    const [ar, en] = [one("ar", key), one("en", key)];
+    return ar && en ? [{ key, type: ar.type, ar, en }] : [];
+  };
+  return [
+    ...beforeArticles(data.blog).flatMap(both),
+    ...articles(data.blog, all).map((p): PagePair => {
+      const key = postKey(p.slug);
+      return { key, type: "article", ar: null, en: null, [p.lang]: one(p.lang, key) };
+    }),
+    ...afterArticles(data.blog).flatMap(both),
+  ];
 }
 
+/** The same as one list: every page in every language it exists in. */
+export const effectivePages = (data: SiteData, all = false): Effective[] => allEffective(data, all).flatMap((p) => [p.ar, p.en]).filter((e): e is Effective => e !== null);
+
 /** Every public path a page lives at now, drafts included: a redirect from such a path would hide the page. */
-export const livePublicPaths = (data: SiteData) => new Set(allEffective(data, true).flatMap((p) => [p.ar.url, p.en.url]));
+export const livePublicPaths = (data: SiteData) => new Set(effectivePages(data, true).map((e) => e.url));
+
+const BLOG_ROUTES: Record<Lang, string[]> = { ar: ["/(ar)/blog", "/(ar)/authors"], en: ["/(en)/en/blog", "/(en)/en/authors"] };
 
 /**
  * After a save: every page links to every other one (menus, cards, breadcrumbs, hreflang), so all pages, the
  * sitemap and llms.txt (its Blog section) are marked stale and rebuilt on their next visit. The blog and author
  * routes render any slug, so everything cached under them goes stale at once, the "not found" answers for
- * unpublished posts included.
+ * unpublished posts included. An article shows on the pages of its own language only: its save passes that one.
  */
-export function revalidatePublic(): void {
-  for (const k of CODE_KEYS) for (const lang of ["ar", "en"] as const) revalidatePath(publicPath(lang, k));
-  for (const route of ["/(ar)/blog", "/(en)/en/blog", "/(ar)/authors", "/(en)/en/authors"]) revalidatePath(route, "layout");
+export function revalidatePublic(langs: Lang[] = ["ar", "en"]): void {
+  for (const lang of langs) {
+    for (const k of CODE_KEYS) revalidatePath(publicPath(lang, k));
+    for (const route of BLOG_ROUTES[lang]) revalidatePath(route, "layout");
+  }
   revalidatePath("/sitemap.xml");
   revalidatePath("/llms.txt");
 }

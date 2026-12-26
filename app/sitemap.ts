@@ -11,8 +11,9 @@ const absolute = (links: Record<string, string>) => Object.fromEntries(Object.en
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return allEffective(await getSiteData()).flatMap(({ ar, en }) => {
-    const links = hreflang(ar, en);
+    // an article is in one language: no alternates
+    const links = ar && en ? hreflang(ar, en) : null;
     const alternates = links ? { languages: absolute(links) } : undefined;
-    return [ar, en].filter((e) => e.listed).map((e) => ({ url: `${SITE_URL}${e.url}`, lastModified: new Date(e.lastmod), alternates }));
+    return [ar, en].filter((e) => e !== null).filter((e) => e.listed).map((e) => ({ url: `${SITE_URL}${e.url}`, lastModified: new Date(e.lastmod), alternates }));
   });
 }

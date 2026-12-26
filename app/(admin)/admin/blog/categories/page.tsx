@@ -4,7 +4,7 @@ import { loadBlog } from "@/lib/blog/store";
 import { loadSiteData } from "@/lib/pages/store";
 import { SERVICES } from "@/lib/site/data";
 import { gate } from "../gate";
-import { urlOf } from "../labels";
+import { countByLang, urlOf } from "../labels";
 import { CategoryForm } from "./category-form";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   const services = SERVICES.map((s) => ({ value: s.slug as string, label: s.name.en }));
   const serviceName = new Map(services.map((s) => [s.value, s.label]));
   const nextPosition = blog.categories.reduce((n, c) => Math.max(n, c.position + 1), 0);
-  const posts = (id: number) => blog.posts.filter((p) => p.categoryId === id).length;
+  const posts = (id: number) => countByLang(blog.posts.filter((p) => p.categoryId === id));
 
   return (
     <div className="stack">

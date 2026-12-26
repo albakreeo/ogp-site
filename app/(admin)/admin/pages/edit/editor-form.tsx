@@ -1,11 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { ContentField } from "@/lib/pages/content";
 import { HINTS, LIMITS } from "@/lib/pages/rules";
 import type { FaqItem, Lang } from "@/lib/pages/types";
 import { saveTranslationAction } from "../actions";
 import type { PageLink } from "../../blog/body-editor";
+import { formText, useLeaveWarning } from "../../leave-warning";
 import { ContentEditor } from "./content-editor";
 import { FaqEditor } from "./faq-editor";
 import { ShareFields, type ShareContext } from "./share-fields";
@@ -24,6 +25,7 @@ export function EditorForm({
   uploadOn,
   fields = [],
   pages = [],
+  warnOnLeave = false,
 }: {
   pageKey: string;
   lang: Lang;
@@ -40,6 +42,8 @@ export function EditorForm({
   fields?: ContentField[];
   /** The pages of the site in this language, for the link picker of the text cards. */
   pages?: PageLink[];
+  /** Ask before leaving the page with changes that are not saved (the post editor). */
+  warnOnLeave?: boolean;
 }) {
   const [state, run, pending] = useActionState<SaveState, FormData>(saveTranslationAction, { status: "idle" });
   // Held in state: a page refresh must not swap the fields (or the version) under the editor's hands.
@@ -51,6 +55,13 @@ export function EditorForm({
   const home = pageKey === "/";
   const shownWarnings = state.warnings ?? warnings;
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const savedText = useLeaveWarning(formRef, warnOnLeave);
+  useEffect(() => {
+    // the fields were filled again with what was stored
+    if (state.saved && formRef.current) savedText.current = formText(formRef.current);
+  }, [state.saved, savedText]);
+
   // Submitted by hand rather than through `action`, so React never resets the fields to what was loaded.
   function submit(form: HTMLFormElement, force: boolean) {
     if (pending) return;
@@ -61,6 +72,7 @@ export function EditorForm({
 
   return (
     <form
+      ref={formRef}
       className="card form editor"
       noValidate
       onSubmit={(e) => {

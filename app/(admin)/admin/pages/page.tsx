@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { isAdminAuthorized } from "@/lib/admin-auth";
 import { isDbConfigured } from "@/lib/db";
-import { allEffective } from "@/lib/pages/registry";
+import { effectivePages } from "@/lib/pages/registry";
 import { loadSiteData } from "@/lib/pages/store";
 import type { Effective, PageType } from "@/lib/pages/types";
 import { LANG_LABEL, TYPE_LABEL, editHref } from "./labels";
@@ -73,7 +73,7 @@ export default async function PagesPage({
   const lang = sp.lang === "ar" || sp.lang === "en" ? sp.lang : "";
 
   // drafts and scheduled posts too: their SEO fields and URL can be set before they go live
-  const all = allEffective(await loadSiteData(), true).flatMap((p) => [p.ar, p.en]);
+  const all = effectivePages(await loadSiteData(), true);
   const needle = q.toLowerCase();
   const rows = all.filter(
     (e) =>

@@ -95,6 +95,7 @@ export type SiteData = {
   /** Keyed `${key}|${lang}`. For "/" the title, description and H1 come from the /admin/seo settings. */
   translations: Record<string, StoredTranslation>;
   /** Chosen schema type per page key ("none" = no main schema); missing = the code's default. */
+  /** By page key, for both languages; an article's own choice is under "key|lang" and comes first (see schemaChoice). */
   schemaTypes: Record<string, string>;
   settings: Record<string, string>;
   /** Latest /admin/seo edit, which moves the homepage lastmod. */

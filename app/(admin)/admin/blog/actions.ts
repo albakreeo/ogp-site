@@ -10,8 +10,9 @@ import type { AuthorInput, BlogResult, CategoryInput, Lang, PostInput } from "@/
 import { revalidatePublic } from "@/lib/pages/registry";
 import { SERVICES } from "@/lib/site/data";
 
-const LANGS: Lang[] = ["ar", "en"];
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "");
+/** The language of the article a form is for; null when it names none. */
+const langOf = (fd: FormData): Lang | null => (["ar", "en"] as const).find((l) => l === str(fd, "lang")) ?? null;
 const idOf = (s: string): number | null => (/^\d{1,9}$/.test(s.trim()) && Number(s) > 0 ? Number(s) : null);
 const orNull = (s: string) => s.trim() || null;
 const NO_ANSWER = "Not saved: the database did not answer. Try again.";
@@ -36,13 +37,15 @@ function refreshAdmin() {
 
 export type NewPostState = { error?: string; field?: string };
 
-/** Creates an empty draft and opens it. A draft is on no public page, so the site is not purged. */
+/** Creates an empty draft in one language and opens it. A draft is on no public page, so the site is not purged. */
 export async function createPostAction(_prev: NewPostState, fd: FormData): Promise<NewPostState> {
   assertAdmin((await headers()).get("authorization"));
-  const res = await run(() => createPost({ slug: str(fd, "slug").trim(), categoryId: idOf(str(fd, "category")) }));
+  const lang = langOf(fd);
+  if (!lang) return { error: "Choose the language of the article.", field: "lang" };
+  const res = await run(() => createPost({ slug: str(fd, "slug").trim(), lang, categoryId: idOf(str(fd, "category")) }));
   if (!res.ok) return { error: res.error, field: res.field };
   refreshAdmin();
-  redirect(`/admin/blog/edit?id=${res.id}`);
+  redirect(`/admin/blog/edit?id=${res.id}&lang=${lang}`);
 }
 
 // ---- save post ----
@@ -66,19 +69,17 @@ function parseBody(s: string): unknown {
   }
 }
 
+/** Saves one article. The article with the same address in the other language is another one: it is never touched. */
 export async function savePostAction(prev: PostState, fd: FormData): Promise<PostState> {
   assertAdmin((await headers()).get("authorization"));
   const keep = { version: prev.version };
   const id = idOf(str(fd, "id"));
-  if (!id) return { ...keep, status: "error", message: "This post does not exist." };
+  const lang = langOf(fd);
+  if (!id || !lang) return { ...keep, status: "error", message: "This post does not exist." };
 
-  const t = {} as PostInput["t"];
-  for (const l of LANGS) {
-    const body = parseBody(str(fd, `body_${l}`));
-    if (body === undefined) {
-      return { ...keep, status: "error", field: `body_${l}`, message: `The ${l === "ar" ? "Arabic" : "English"} text could not be read. Reload the page and try again.` };
-    }
-    t[l] = { title: str(fd, `title_${l}`), lead: str(fd, `lead_${l}`), summary: str(fd, `summary_${l}`), body, coverAlt: str(fd, `coverAlt_${l}`) };
+  const body = parseBody(str(fd, "body"));
+  if (body === undefined) {
+    return { ...keep, status: "error", field: "body", message: "The text could not be read. Reload the page and try again." };
   }
 
   const rawTime = str(fd, "publishAt").trim();
@@ -90,6 +91,7 @@ export async function savePostAction(prev: PostState, fd: FormData): Promise<Pos
 
   const input: PostInput = {
     id,
+    lang,
     version: str(fd, "version"),
     status: str(fd, "status") === "published" ? "published" : "draft",
     publishAt,
@@ -99,9 +101,13 @@ export async function savePostAction(prev: PostState, fd: FormData): Promise<Pos
     relatedService: orNull(str(fd, "relatedService")),
     relatedPosts: related,
     cover: orNull(str(fd, "cover")),
-    // a date input sends YYYY-MM-DD, or "" when cleared (= the date of the last text change in each language)
+    // a date input sends YYYY-MM-DD, or "" when cleared (= the date of the last text change)
     updatedOn: str(fd, "updatedOn").trim(),
-    t,
+    title: str(fd, "title"),
+    lead: str(fd, "lead"),
+    summary: str(fd, "summary"),
+    body,
+    coverAlt: str(fd, "coverAlt"),
   };
 
   const res = await run(() => savePost(input, services(), str(fd, "force") === "1"));
@@ -109,7 +115,7 @@ export async function savePostAction(prev: PostState, fd: FormData): Promise<Pos
     if (res.conflict) return { ...keep, status: "conflict", message: res.error };
     return { ...keep, status: "error", message: res.error, field: res.field };
   }
-  revalidatePublic();
+  revalidatePublic([lang]);
   refreshAdmin();
   return { status: "saved", version: res.version };
 }

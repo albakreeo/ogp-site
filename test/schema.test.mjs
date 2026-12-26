@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { BLOG_SCHEMA } from "../lib/blog/schema.ts";
+import { ARTICLES_SCHEMA, BLOG_SCHEMA } from "../lib/blog/schema.ts";
 import { PAGES_CONTENT_SCHEMA, PAGES_OG_SCHEMA, PAGES_SCHEMA } from "../lib/pages/schema.ts";
 
 for (const [file, schema, from] of [
@@ -10,6 +10,7 @@ for (const [file, schema, from] of [
   ["2026-12-20-blog.sql", BLOG_SCHEMA, "lib/blog/schema.ts"],
   ["2026-12-22-page-og.sql", PAGES_OG_SCHEMA, "lib/pages/schema.ts (PAGES_OG_SCHEMA)"],
   ["2026-12-23-page-content.sql", PAGES_CONTENT_SCHEMA, "lib/pages/schema.ts (PAGES_CONTENT_SCHEMA)"],
+  ["2026-12-26-blog-articles.sql", ARTICLES_SCHEMA, "lib/blog/schema.ts (ARTICLES_SCHEMA)"],
 ]) {
   test(`db/migrations/${file} matches ${from} and is additive only`, () => {
     const text = fs.readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
@@ -70,4 +71,13 @@ test("the page content column is added to page_translations (nullable jsonb, exi
   const store = fs.readFileSync(new URL("../lib/pages/store.ts", import.meta.url), "utf8");
   assert.match(store, /content = excluded\.content/, "a save writes it");
   assert.match(store, /og_image_height, content,/, "the public read selects it");
+});
+
+test("each language of an article gets settings of its own: new nullable columns on post_translations, added after the blog tables", () => {
+  const cols = ["status", "publish_at", "category_id", "author_id", "cover_url", "toc", "related_service", "related_posts", "updated_on", "saved_at"];
+  for (const col of cols) assert.match(ARTICLES_SCHEMA, new RegExp(`alter table post_translations add column if not exists ${col} `), col);
+  assert.equal(ARTICLES_SCHEMA.match(/;/g).length, cols.length, "nothing else");
+  assert.doesNotMatch(ARTICLES_SCHEMA, /not null|default/i, "nullable: null = never saved on its own, the shared value in posts applies");
+  const db = fs.readFileSync(new URL("../lib/db.ts", import.meta.url), "utf8");
+  assert.match(db, /BLOG_SCHEMA \+ ARTICLES_SCHEMA/);
 });

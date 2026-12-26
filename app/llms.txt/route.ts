@@ -11,7 +11,7 @@ import { SITE_URL } from "@/lib/seo";
 export const revalidate = 600;
 
 const BLOG_TYPES = new Set(["blog", "category", "article"]);
-const link = (e: Effective) => ({ url: e.url, title: e.h1, indexable: !e.noindex && e.canonicalSelf });
+const link = (e: Effective | null) => e && ({ url: e.url, title: e.h1, indexable: !e.noindex && e.canonicalSelf });
 
 export async function GET() {
   const [text, data] = await Promise.all([servedFile(LLMS_KEY), getSiteData()]);

@@ -49,10 +49,13 @@ export function postState(p: Timed, now: number = Date.now()): PostState {
 
 export const isLive = (p: Timed, now: number = Date.now()): boolean => postState(p, now) === "published";
 
-/** The posts the public site shows, in blog order. */
-export function livePosts(blog: BlogData, now: number = Date.now()): BlogPost[] {
-  return blog.posts.filter((p) => isLive(p, now));
+/** The articles the public site shows in one language, in blog order. */
+export function livePosts(blog: BlogData, lang: Lang, now: number = Date.now()): BlogPost[] {
+  return blog.posts.filter((p) => p.lang === lang && isLive(p, now));
 }
+
+/** The article at an address in one language, live or not. The other language may have its own there, or none. */
+export const findPost = (blog: Pick<BlogData, "posts">, lang: Lang, slug: string): BlogPost | undefined => blog.posts.find((p) => p.lang === lang && p.slug === slug);
 
 const RIYADH_MS = 3 * 3600 * 1000;
 
@@ -86,23 +89,22 @@ export function isDate(s: string): boolean {
   return d.toISOString().slice(0, 10) === s;
 }
 
-type Dated = { updatedOn: string | null; updatedAt: string; contentAt?: Record<Lang, string> };
+type Dated = { updatedOn: string | null; updatedAt: string; contentAt?: string };
 
 /**
- * The date a post was last updated in one language (YYYY-MM-DD): the one set by hand in the editor, else the Riyadh
- * date of the last change to that language's text or to the cover (a save that changes nothing there keeps it), else
- * of the last save. The "Updated" line, BlogPosting dateModified and the sitemap lastmod all come from it.
+ * The date an article was last updated (YYYY-MM-DD): the one set by hand in the editor, else the Riyadh date of the
+ * last change to its text or its cover (a save that changes nothing there keeps it), else of the last save. The "Updated" line, BlogPosting dateModified and the sitemap lastmod all come from it.
  */
-export const postUpdatedOn = (p: Dated, lang: Lang): string => p.updatedOn ?? riyadhDate(p.contentAt?.[lang] ?? p.updatedAt);
+export const postUpdatedOn = (p: Dated): string => p.updatedOn ?? riyadhDate(p.contentAt ?? p.updatedAt);
 
 /**
- * The dates an article shows in one language (YYYY-MM-DD, Riyadh): published = its publish time (the creation time
+ * The dates an article shows (YYYY-MM-DD, Riyadh): published = its publish time (the creation time
  * without one), modified = the updated date, never earlier than published. BlogPosting, article:published_time /
  * modified_time and the sitemap lastmod use them.
  */
-export function postDates(p: Dated & { publishAt: string | null; createdAt: string }, lang: Lang): { published: string; modified: string } {
+export function postDates(p: Dated & { publishAt: string | null; createdAt: string }): { published: string; modified: string } {
   const published = riyadhDate(p.publishAt ?? p.createdAt);
-  const edited = postUpdatedOn(p, lang);
+  const edited = postUpdatedOn(p);
   return { published, modified: edited > published ? edited : published };
 }
 
@@ -113,47 +115,42 @@ export const summaryPoints = (s: string): string[] =>
     .map((x) => x.trim().replace(/^[-•*–·]\s+/, "").trim())
     .filter(Boolean);
 
+/** `posts`: the ids of the articles in the same language. */
 export type PostContext = { categories: number[]; authors: number[]; posts: number[]; services: string[] };
 
 const str = (x: unknown) => (typeof x === "string" ? x.trim() : "");
 
 /**
- * Everything checked before a post is saved. A draft may be half written; a published post needs both languages,
- * a category and a publish time. Images must have alt text whatever the status. The updated date, when set, lies
- * between the publish date and today (Riyadh dates; `now` is the clock). `t` holds the cleaned texts and the
- * sanitised bodies, ready to store.
+ * Everything checked before an article is saved, in its own language only. A draft may be half written; a published
+ * article needs its texts, a category and a publish time. Images must have alt text whatever the status. The updated
+ * date, when set, lies between the publish date and today (Riyadh dates; `now` is the clock). `text` holds the cleaned
+ * texts and the sanitised body, ready to store.
  */
-export function validatePost(input: PostInput, ctx: PostContext, now: number = Date.now()): { errors: Record<string, string>; t: Record<Lang, PostText> } {
+export function validatePost(input: PostInput, ctx: PostContext, now: number = Date.now()): { errors: Record<string, string>; text: PostText } {
   const errors: Record<string, string> = {};
   const publish = input.status === "published";
+  if (!LANGS.includes(input.lang)) errors.lang = "Choose Arabic or English.";
   if (input.status !== "draft" && input.status !== "published") errors.status = "Choose Draft or Published.";
 
-  const t = {} as Record<Lang, PostText>;
-  for (const lang of LANGS) {
-    const src = input.t?.[lang];
-    const title = str(src?.title);
-    const lead = str(src?.lead);
-    const points = summaryPoints(typeof src?.summary === "string" ? src.summary : "");
-    const summary = points.join("\n");
-    const coverAlt = str(src?.coverAlt);
-    const { doc, errors: bodyErrors } = sanitizeDoc(src?.body);
-    t[lang] = { title, lead, summary, body: doc, coverAlt };
-    // the form shows one language at a time, so every message says which one
-    const say = (m: string) => `${lang === "ar" ? "Arabic" : "English"}: ${m}`;
-    if (title.length > LIMITS.title) errors[`title_${lang}`] = say(`The title is too long (at most ${LIMITS.title} characters).`);
-    if (lead.length > LIMITS.lead) errors[`lead_${lang}`] = say(`The lead is too long (at most ${LIMITS.lead} characters).`);
-    if (points.length > LIMITS.summaryPoints) errors[`summary_${lang}`] = say(`Keep the key takeaways to at most ${LIMITS.summaryPoints} points (one a line).`);
-    else if (summary.length > LIMITS.summary) errors[`summary_${lang}`] = say(`The key takeaways are too long (at most ${LIMITS.summary} characters).`);
-    if (coverAlt.length > LIMITS.coverAlt) errors[`coverAlt_${lang}`] = say(`The cover description is too long (at most ${LIMITS.coverAlt} characters).`);
-    if (bodyErrors.length) errors[`body_${lang}`] = say(bodyErrors[0]);
-    else if (JSON.stringify(doc).length > LIMITS.body) errors[`body_${lang}`] = say("The article is too long.");
-    if (publish) {
-      if (!title) errors[`title_${lang}`] ??= say("Add a title before publishing.");
-      if (!lead) errors[`lead_${lang}`] ??= say("Add a lead (the paragraph under the title) before publishing.");
-      if (isEmptyDoc(doc)) errors[`body_${lang}`] ??= say("Add the article text before publishing.");
-    }
-    if (input.cover && !input.t?.[lang]?.coverAlt?.trim()) errors[`coverAlt_${lang}`] ??= say("Add alt text for the cover image.");
+  const title = str(input.title);
+  const lead = str(input.lead);
+  const points = summaryPoints(typeof input.summary === "string" ? input.summary : "");
+  const summary = points.join("\n");
+  const coverAlt = str(input.coverAlt);
+  const { doc, errors: bodyErrors } = sanitizeDoc(input.body);
+  if (title.length > LIMITS.title) errors.title = `The title is too long (at most ${LIMITS.title} characters).`;
+  if (lead.length > LIMITS.lead) errors.lead = `The lead is too long (at most ${LIMITS.lead} characters).`;
+  if (points.length > LIMITS.summaryPoints) errors.summary = `Keep the key takeaways to at most ${LIMITS.summaryPoints} points (one a line).`;
+  else if (summary.length > LIMITS.summary) errors.summary = `The key takeaways are too long (at most ${LIMITS.summary} characters).`;
+  if (coverAlt.length > LIMITS.coverAlt) errors.coverAlt = `The cover description is too long (at most ${LIMITS.coverAlt} characters).`;
+  if (bodyErrors.length) errors.body = bodyErrors[0];
+  else if (JSON.stringify(doc).length > LIMITS.body) errors.body = "The article is too long.";
+  if (publish) {
+    if (!title) errors.title ??= "Add a title before publishing.";
+    if (!lead) errors.lead ??= "Add a lead (the paragraph under the title) before publishing.";
+    if (isEmptyDoc(doc)) errors.body ??= "Add the article text before publishing.";
   }
+  if (input.cover && !coverAlt) errors.coverAlt ??= "Add alt text for the cover image.";
 
   if (input.categoryId === null || input.categoryId === undefined) {
     if (publish) errors.category = "Choose a category before publishing.";
@@ -179,9 +176,9 @@ export function validatePost(input: PostInput, ctx: PostContext, now: number = D
   if (related.length > 3) errors.relatedPosts = "Pick at most three related posts.";
   else if (new Set(related).size !== related.length) errors.relatedPosts = "Each related post can be picked once.";
   else if (related.includes(input.id)) errors.relatedPosts = "A post cannot be related to itself.";
-  else if (related.some((id) => !ctx.posts.includes(id))) errors.relatedPosts = "One of the related posts does not exist.";
+  else if (related.some((id) => !ctx.posts.includes(id))) errors.relatedPosts = "One of the related posts does not exist in this language.";
 
-  return { errors, t };
+  return { errors, text: { title, lead, summary, body: doc, coverAlt } };
 }
 
 /** Field errors of a category form. `slug` is checked even for an existing category (it is never changed there). */

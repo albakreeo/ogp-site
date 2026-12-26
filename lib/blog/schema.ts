@@ -62,3 +62,24 @@ alter table posts add column if not exists updated_on date;
 alter table post_translations add column if not exists summary text not null default '';
 alter table post_translations add column if not exists content_updated_at timestamptz;
 `;
+
+/**
+ * The Arabic and the English article at an address are separate articles, each with its own state, times, category,
+ * author, cover and related pages. Those settings sit beside the texts, one set per language; `posts` keeps the
+ * address and the settings the two languages shared before. saved_at null (or older than posts.updated_at, which only
+ * the version of the site before the split moves) = the shared settings of `posts` apply, so nothing is copied, no
+ * row changes on upgrade, and that version goes on working (see ARTICLE_SQL in store.ts). Runs after BLOG_SCHEMA;
+ * db/migrations/2026-12-26-blog-articles.sql is the same SQL (test/schema.test.mjs keeps them equal).
+ */
+export const ARTICLES_SCHEMA = `
+alter table post_translations add column if not exists status text check (status = 'draft' or status = 'published');
+alter table post_translations add column if not exists publish_at timestamptz;
+alter table post_translations add column if not exists category_id integer references blog_categories (id);
+alter table post_translations add column if not exists author_id integer references authors (id);
+alter table post_translations add column if not exists cover_url text;
+alter table post_translations add column if not exists toc boolean;
+alter table post_translations add column if not exists related_service text;
+alter table post_translations add column if not exists related_posts integer[];
+alter table post_translations add column if not exists updated_on date;
+alter table post_translations add column if not exists saved_at timestamptz;
+`;

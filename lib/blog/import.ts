@@ -38,7 +38,10 @@ async function run(pool: Pool): Promise<void> {
         }
       }
       const slugOfCat = new Map(blog.categories.map((cat) => [cat.id, cat.slug]));
+      // the settings go to `posts`, for both languages, as they always did: an article gets its own when it is saved
+      const ids = new Map<string, number>();
       for (const post of blog.posts) {
+        if (ids.has(post.slug)) continue;
         const category = post.categoryId === null ? null : (catIds.get(slugOfCat.get(post.categoryId) ?? "") ?? null);
         await c.query(
           `insert into posts (slug, category_id, author_id, status, publish_at, cover_url, toc, related_service, related_posts, created_at, updated_at)
@@ -47,14 +50,14 @@ async function run(pool: Pool): Promise<void> {
           [post.slug, category, post.status, post.publishAt, post.createdAt, post.updatedAt],
         );
         const { rows } = await c.query<{ id: number }>("select id from posts where slug = $1", [post.slug]);
-        for (const lang of ["ar", "en"] as const) {
-          const t = post.t[lang];
-          await c.query(
-            `insert into post_translations (post_id, lang, title, lead, body, cover_alt) values ($1, $2, $3, $4, $5::jsonb, $6)
-             on conflict (post_id, lang) do nothing`,
-            [rows[0].id, lang, t.title, t.lead, JSON.stringify(t.body), t.coverAlt],
-          );
-        }
+        ids.set(post.slug, rows[0].id);
+      }
+      for (const post of blog.posts) {
+        await c.query(
+          `insert into post_translations (post_id, lang, title, lead, body, cover_alt) values ($1, $2, $3, $4, $5::jsonb, $6)
+           on conflict (post_id, lang) do nothing`,
+          [ids.get(post.slug), post.lang, post.title, post.lead, JSON.stringify(post.body), post.coverAlt],
+        );
       }
       // The pages' current titles and descriptions. A row an editor saved in /admin/pages (a new URL, say) keeps
       // its values; only its empty fields, which showed these same code values until now, get them.

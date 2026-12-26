@@ -121,6 +121,9 @@ const later = (a: string, b: string | null | undefined) => (b && new Date(b).get
 
 const isSelf = (canonical: string, url: string) => canonical === url || SITE_ORIGINS.some((o) => canonical === `${o}${url === "/" ? "" : url}` || canonical === `${o}${url}`);
 
+/** The schema type picked for a page: an article's own, else the one picked for the page key (both languages). */
+export const schemaChoice = (data: Pick<SiteData, "schemaTypes">, key: string, lang: Lang): string | undefined => data.schemaTypes[`${key}|${lang}`] ?? data.schemaTypes[key];
+
 /** The values a page uses in one language: what is stored, else the code default. */
 export function effective(d: PageDefaults, data: SiteData): Effective {
   const r = data.translations[`${d.key}|${d.lang}`];
@@ -136,7 +139,7 @@ export function effective(d: PageDefaults, data: SiteData): Effective {
   // a post's date is its own updated date (see blogDefaults): a save of its SEO fields does not move it
   let lastmod = d.type === "article" ? d.updated : later(d.updated, r?.updatedAt);
   if (d.key === "/") lastmod = later(lastmod, data.settingsUpdatedAt);
-  const chosen = data.schemaTypes[d.key];
+  const chosen = schemaChoice(data, d.key, d.lang);
   return {
     key: d.key,
     lang: d.lang,

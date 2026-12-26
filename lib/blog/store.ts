@@ -1,7 +1,8 @@
 // Database access for the blog: one read for the public pages, and the writes behind /admin/blog.
-// Every write runs in a transaction; nothing is ever deleted (a post is taken down by making it a draft). Server only.
+// Every write runs in a transaction; nothing is ever deleted (an article is taken down by making it a draft). Server only.
 import type { Pool, PoolClient } from "pg";
 import { db } from "../db";
+import { publicPath } from "../pages/rules";
 import { sanitizeDoc } from "./body";
 import { ensureBlogImported } from "./import";
 import { authorKey, categoryKey, postKey, slugError, validateAuthor, validateCategory, validatePost } from "./rules";
@@ -15,7 +16,13 @@ const TAKEN = "This address is taken by another page or by a redirect (see Redir
 
 type PostRow = {
   id: number;
+  lang: Lang;
   slug: string;
+  title: string;
+  lead: string;
+  summary: string;
+  body: unknown;
+  cover_alt: string;
   category_id: number | null;
   author_id: number | null;
   status: PostStatus;
@@ -25,63 +32,71 @@ type PostRow = {
   related_service: string | null;
   related_posts: number[];
   created_at: Date;
-  updated_at: Date;
+  content_at: Date;
+  saved_at: Date;
   /** YYYY-MM-DD (read as text: pg would turn a date into a local-midnight Date). */
   updated_on: string | null;
   version: string;
 };
 
-/** Everything the public pages and the admin lists read, in six small queries. A database error is thrown on purpose. */
+/**
+ * Every article with the settings in effect (`s`): its own once it was saved on its own, else the ones its two
+ * languages shared in `posts`. Nothing here ever changes a `posts` row, so a posts.updated_at later than the
+ * article's own save means the version of the site before the split saved the post since (an editor open during a
+ * deploy, or that version deployed again): the later save counts.
+ */
+const ARTICLE_SQL = `
+select p.id, p.slug, p.created_at, t.lang, t.title, t.lead, t.summary, t.body, t.cover_alt,
+  coalesce(t.content_updated_at, p.updated_at) as content_at, s.*, s.saved_at::text as version
+from posts p join post_translations t on t.post_id = p.id
+cross join lateral (
+  select t.category_id, t.author_id, t.status, t.publish_at, t.cover_url, t.toc, t.related_service, t.related_posts, t.updated_on::text as updated_on, t.saved_at
+    where t.saved_at >= p.updated_at
+  union all
+  select p.category_id, p.author_id, p.status, p.publish_at, p.cover_url, p.toc, p.related_service, p.related_posts, p.updated_on::text, p.updated_at
+    where t.saved_at is null or t.saved_at < p.updated_at
+) s`;
+
+const postOf = (r: PostRow): BlogPost => ({
+  id: r.id,
+  lang: r.lang,
+  slug: r.slug,
+  title: r.title,
+  lead: r.lead,
+  summary: r.summary,
+  // The body was cleaned when it was saved; cleaning it again keeps a hand-edited row from reaching the page.
+  body: sanitizeDoc(r.body).doc,
+  coverAlt: r.cover_alt,
+  categoryId: r.category_id,
+  authorId: r.author_id,
+  status: r.status,
+  publishAt: r.publish_at ? r.publish_at.toISOString() : null,
+  createdAt: r.created_at.toISOString(),
+  updatedAt: r.saved_at.toISOString(),
+  updatedOn: r.updated_on,
+  contentAt: r.content_at.toISOString(),
+  cover: r.cover_url,
+  toc: r.toc,
+  relatedService: r.related_service,
+  relatedPosts: r.related_posts ?? [],
+  version: r.version,
+});
+
+/** Everything the public pages and the admin lists read, in five small queries. A database error is thrown on purpose. */
 export async function loadBlog(pool: Pool): Promise<BlogData> {
   // the admin screens may be the first to read: the articles from the code must be in before anything is listed
   await ensureBlogImported(pool);
-  const [posts, postTexts, cats, catTexts, authors, authorTexts] = await Promise.all([
-    pool.query<PostRow>(
-      `select id, slug, category_id, author_id, status, publish_at, cover_url, toc, related_service, related_posts, created_at, updated_at,
-         updated_on::text as updated_on, updated_at::text as version from posts order by publish_at desc nulls last, id asc`,
-    ),
-    pool.query<{ post_id: number; lang: Lang; title: string; lead: string; summary: string; body: unknown; cover_alt: string; content_updated_at: Date | null }>(
-      "select post_id, lang, title, lead, summary, body, cover_alt, content_updated_at from post_translations",
-    ),
+  const [posts, cats, catTexts, authors, authorTexts] = await Promise.all([
+    pool.query<PostRow>(`${ARTICLE_SQL} order by s.publish_at desc nulls last, p.id, t.lang`),
     pool.query<{ id: number; slug: string; service: string | null; position: number; updated_at: Date }>("select id, slug, service, position, updated_at from blog_categories order by position, id"),
     pool.query<{ category_id: number; lang: Lang; name: string; description: string }>("select category_id, lang, name, description from blog_category_translations"),
     pool.query<{ id: number; slug: string; photo_url: string | null; updated_at: Date }>("select id, slug, photo_url, updated_at from authors order by id"),
     pool.query<{ author_id: number; lang: Lang; name: string; job_title: string; bio: string }>("select author_id, lang, name, job_title, bio from author_translations"),
   ]);
 
-  const postText = new Map(postTexts.rows.map((r) => [`${r.post_id}|${r.lang}`, r]));
   const catText = new Map(catTexts.rows.map((r) => [`${r.category_id}|${r.lang}`, r]));
   const authorText = new Map(authorTexts.rows.map((r) => [`${r.author_id}|${r.lang}`, r]));
 
-  const postOf = (r: PostRow): BlogPost => {
-    const text = (lang: Lang) => {
-      const t = postText.get(`${r.id}|${lang}`);
-      // The body was cleaned when it was saved; cleaning it again keeps a hand-edited row from reaching the page.
-      return { title: t?.title ?? "", lead: t?.lead ?? "", summary: t?.summary ?? "", body: sanitizeDoc(t?.body).doc, coverAlt: t?.cover_alt ?? "" };
-    };
-    return {
-      id: r.id,
-      slug: r.slug,
-      categoryId: r.category_id,
-      authorId: r.author_id,
-      status: r.status,
-      publishAt: r.publish_at ? r.publish_at.toISOString() : null,
-      createdAt: r.created_at.toISOString(),
-      updatedAt: r.updated_at.toISOString(),
-      updatedOn: r.updated_on,
-      // a row saved before the column existed: the post's last save
-      contentAt: {
-        ar: (postText.get(`${r.id}|ar`)?.content_updated_at ?? r.updated_at).toISOString(),
-        en: (postText.get(`${r.id}|en`)?.content_updated_at ?? r.updated_at).toISOString(),
-      },
-      cover: r.cover_url,
-      toc: r.toc,
-      relatedService: r.related_service,
-      relatedPosts: r.related_posts ?? [],
-      t: { ar: text("ar"), en: text("en") },
-      version: r.version,
-    };
-  };
   const catOf = (r: (typeof cats.rows)[number]): BlogCat => {
     const text = (lang: Lang) => ({ name: catText.get(`${r.id}|${lang}`)?.name ?? "", description: catText.get(`${r.id}|${lang}`)?.description ?? "" });
     return { id: r.id, slug: r.slug, service: r.service, position: r.position, t: { ar: text("ar"), en: text("en") }, updatedAt: r.updated_at.toISOString() };
@@ -127,34 +142,44 @@ function refuse(errors: Record<string, string>): { ok: false; error: string; fie
 }
 
 /**
- * Whether `/path` is already in use: the address of a page whose URL was changed in /admin/pages, or the old
- * address of a redirect (in either language), which the proxy would keep sending elsewhere.
+ * Whether `path` is already in use in one of `langs`: the address of a page whose URL was changed in /admin/pages, or
+ * the old address of a redirect, which the proxy would keep sending elsewhere.
  */
-async function pathUsed(c: PoolClient, path: string): Promise<boolean> {
+async function pathUsed(c: PoolClient, path: string, langs: Lang[] = LANGS): Promise<boolean> {
   const { rowCount } = await c.query(
-    "select 1 from page_translations where path = $1 union all select 1 from redirects where from_path = $1 or from_path = $2",
-    [path, `/en${path}`],
+    "select 1 from page_translations where path = $1 and lang = any($2) union all select 1 from redirects where from_path = any($3)",
+    [path, langs, langs.map((l) => publicPath(l, path))],
   );
   return Boolean(rowCount);
 }
 
 const num = (rows: { id: number }[]) => rows.map((r) => r.id);
 
-/** A new draft with both languages empty. The address (slug) never changes afterwards. */
-export async function createPost(a: { slug: string; categoryId: number | null }): Promise<BlogResult<{ id: number }>> {
+/**
+ * A new empty draft in one language. The address (slug) never changes afterwards; the other language can have an
+ * article at the same address, now or later. The row in `posts` stays a draft for good: the version of the site before
+ * the split reads it, and cannot show an article that exists in one language only.
+ */
+export async function createPost(a: { slug: string; lang: Lang; categoryId: number | null }): Promise<BlogResult<{ id: number }>> {
+  if (!LANGS.includes(a.lang)) return { ok: false, error: "Choose the language of the article.", field: "lang" };
   const slug = a.slug.trim();
   const bad = slugError(slug);
   if (bad) return { ok: false, error: bad, field: "slug" };
   try {
     return await tx(async (c) => {
-      const taken = await c.query("select 1 from posts where slug = $1", [slug]);
-      if (taken.rowCount || (await pathUsed(c, postKey(slug)))) return { ok: false as const, error: TAKEN, field: "slug" };
+      const taken = await c.query("select 1 from posts p join post_translations t on t.post_id = p.id where p.slug = $1 and t.lang = $2", [slug, a.lang]);
+      if (taken.rowCount || (await pathUsed(c, postKey(slug), [a.lang]))) return { ok: false as const, error: TAKEN, field: "slug" };
       if (a.categoryId !== null) {
         const cat = await c.query("select 1 from blog_categories where id = $1", [a.categoryId]);
         if (!cat.rowCount) return { ok: false as const, error: "This category does not exist.", field: "category" };
       }
-      const { rows } = await c.query<{ id: number }>("insert into posts (slug, category_id) values ($1, $2) returning id", [slug, a.categoryId]);
-      for (const lang of LANGS) await c.query("insert into post_translations (post_id, lang, body) values ($1, $2, $3::jsonb)", [rows[0].id, lang, EMPTY_BODY]);
+      await c.query("insert into posts (slug, category_id) values ($1, $2) on conflict (slug) do nothing", [slug, a.categoryId]);
+      const { rows } = await c.query<{ id: number }>(
+        `insert into post_translations (post_id, lang, body, category_id, status, toc, related_posts, content_updated_at, saved_at)
+         select id, $2, $3::jsonb, $4, 'draft', false, '{}', clock_timestamp(), greatest(clock_timestamp(), updated_at) from posts where slug = $1
+         returning post_id as id`,
+        [slug, a.lang, EMPTY_BODY, a.categoryId],
+      );
       return { ok: true as const, id: rows[0].id };
     }, true);
   } catch (err) {
@@ -164,53 +189,60 @@ export async function createPost(a: { slug: string; categoryId: number | null })
 }
 
 /**
- * Save a post, both languages. `input.version` is what the editor loaded; another save in between is a conflict
- * unless `force`. `services` is every service slug (for the related-service check). A language's content date
- * (content_updated_at, the post's date in that language) moves only when its title, lead, takeaways, body or cover
- * alt text, or the cover itself, changes; updated_at moves on every save and stays the version for the conflict check.
+ * Save one article: its text and its settings, in its own language. The article in the other language is never touched,
+ * nor is the shared row in `posts` (see ARTICLE_SQL). `input.version` is what the editor loaded; another save of this
+ * article in between is a conflict unless `force`. `services` is every service slug (for the related-service check).
+ * The content date (content_updated_at) moves only when the title, lead, takeaways, body, cover alt text or the cover
+ * changes; saved_at moves on every save and is the version for the conflict check.
  */
 export async function savePost(input: PostInput, services: string[], force = false): Promise<BlogResult<{ version: string }>> {
   return tx(async (c) => {
-    const cur = await c.query<{ version: string; cover_url: string | null }>("select updated_at::text as version, cover_url from posts where id = $1 for update", [input.id]);
-    if (!cur.rows[0]) return { ok: false as const, error: "This post no longer exists." };
-    if (!force && input.version !== cur.rows[0].version) {
+    // the row every writer of the post locks first, the version of the site before the split included
+    await c.query("select 1 from posts where id = $1 for update", [input.id]);
+    const cur = (await c.query<PostRow>(`${ARTICLE_SQL} where p.id = $1 and t.lang = $2`, [input.id, input.lang])).rows[0];
+    if (!cur) return { ok: false as const, error: "This post no longer exists." };
+    if (!force && input.version !== cur.version) {
       return { ok: false as const, conflict: true, error: "Someone saved this post after you opened it. Reload to see their changes." };
     }
-    const [cats, authors, posts] = await Promise.all([c.query<{ id: number }>("select id from blog_categories"), c.query<{ id: number }>("select id from authors"), c.query<{ id: number }>("select id from posts")]);
-    const { errors, t } = validatePost(input, { categories: num(cats.rows), authors: num(authors.rows), posts: num(posts.rows), services });
+    const [cats, authors, posts] = await Promise.all([
+      c.query<{ id: number }>("select id from blog_categories"),
+      c.query<{ id: number }>("select id from authors"),
+      c.query<{ id: number }>("select post_id as id from post_translations where lang = $1", [input.lang]),
+    ]);
+    const { errors, text } = validatePost(input, { categories: num(cats.rows), authors: num(authors.rows), posts: num(posts.rows), services });
     if (Object.keys(errors).length) return refuse(errors);
 
+    const cover = input.cover || null;
+    // jsonb compares the body by value (key order does not count); a row from before content_updated_at keeps the post's
+    // last save as its date. greatest(): should the server's clock ever step back, this save still counts as the later one.
     const { rows } = await c.query<{ version: string }>(
-      `update posts set category_id = $2, author_id = $3, status = $4, publish_at = $5, cover_url = $6, toc = $7, related_service = $8,
-         related_posts = $9, updated_on = $10::date, updated_at = clock_timestamp() where id = $1 returning updated_at::text as version`,
+      `update post_translations t set title = $3, lead = $4, summary = $5, body = $6::jsonb, cover_alt = $7, category_id = $8, author_id = $9, status = $10,
+         publish_at = $11, cover_url = $12, toc = $13, related_service = $14, related_posts = $15, updated_on = $16::date,
+         content_updated_at = case
+           when $17::boolean or (t.title, t.lead, t.summary, t.body, t.cover_alt) is distinct from ($3::text, $4::text, $5::text, $6::jsonb, $7::text) then clock_timestamp()
+           else coalesce(t.content_updated_at, p.updated_at) end,
+         saved_at = greatest(clock_timestamp(), p.updated_at)
+       from posts p where p.id = t.post_id and t.post_id = $1 and t.lang = $2 returning t.saved_at::text as version`,
       [
         input.id,
+        input.lang,
+        text.title,
+        text.lead,
+        text.summary,
+        JSON.stringify(text.body),
+        text.coverAlt,
         input.categoryId,
         input.authorId,
         input.status,
         input.publishAt ? new Date(input.publishAt).toISOString() : null,
-        input.cover || null,
+        cover,
         Boolean(input.toc),
         input.relatedService || null,
         input.relatedPosts,
         input.updatedOn?.trim() || null,
+        cover !== cur.cover_url,
       ],
     );
-    const coverChanged = (input.cover || null) !== cur.rows[0].cover_url;
-    for (const lang of LANGS) {
-      // jsonb compares the body by value (key order does not count); a row from before the column keeps the last save as its date
-      await c.query(
-        `insert into post_translations (post_id, lang, title, lead, summary, body, cover_alt, content_updated_at)
-         values ($1, $2, $3, $4, $5, $6::jsonb, $7, clock_timestamp())
-         on conflict (post_id, lang) do update set title = excluded.title, lead = excluded.lead, summary = excluded.summary, body = excluded.body,
-           cover_alt = excluded.cover_alt,
-           content_updated_at = case
-             when $8::boolean or (post_translations.title, post_translations.lead, post_translations.summary, post_translations.body, post_translations.cover_alt)
-               is distinct from (excluded.title, excluded.lead, excluded.summary, excluded.body, excluded.cover_alt) then clock_timestamp()
-             else coalesce(post_translations.content_updated_at, $9::timestamptz) end`,
-        [input.id, lang, t[lang].title, t[lang].lead, t[lang].summary, JSON.stringify(t[lang].body), t[lang].coverAlt, coverChanged, cur.rows[0].version],
-      );
-    }
     return { ok: true as const, version: rows[0].version };
   });
 }

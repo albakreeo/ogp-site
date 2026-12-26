@@ -1,4 +1,4 @@
-// Types of the blog kept in the database (/admin/blog): posts, categories and authors, in Arabic and English.
+// Types of the blog kept in the database (/admin/blog): the Arabic and the English articles, categories and authors.
 // Type-only module: the pure modules (body.ts, rules.ts) import it and must stay runnable by `node --test`.
 import type { Lang } from "../pages/types";
 
@@ -46,11 +46,17 @@ export type PostText = {
   /** Key takeaways shown in a box at the top of the article, one point per line ("" = no box). */
   summary: string;
   body: TiptapDoc;
-  /** Alt text of the cover image in this language ("" without a cover). */
+  /** Alt text of the cover image ("" without a cover). */
   coverAlt: string;
 };
-export type BlogPost = {
+/**
+ * One article in one language. The Arabic and the English article at the same address are two of these, with their own
+ * settings; either may exist without the other.
+ */
+export type BlogPost = PostText & {
+  /** Names the address (slug); the article is the pair of `id` and `lang`. */
   id: number;
+  lang: Lang;
   /** The post page is /blog/<slug> (its page key). Never changes after creation: a new URL goes through /admin/pages (301). */
   slug: string;
   categoryId: number | null;
@@ -64,30 +70,30 @@ export type BlogPost = {
   updatedAt: string;
   /** The "Updated" date set by hand (YYYY-MM-DD), or null for the date of the last text change. See postUpdatedOn in rules.ts. */
   updatedOn: string | null;
-  /** ISO time each language's text (title, lead, takeaways, body, cover alt) or the cover last changed. */
-  contentAt: Record<Lang, string>;
+  /** ISO time the text (title, lead, takeaways, body, cover alt) or the cover last changed. */
+  contentAt: string;
   /** Cover image on Vercel Blob, or null. */
   cover: string | null;
   /** Show a table of contents built from the H2/H3 headings. */
   toc: boolean;
   /** A ServiceSlug linked under the article, or null. */
   relatedService: string | null;
-  /** Up to three post ids picked by hand; [] = the automatic rule (same category first). */
+  /** Ids of up to three articles in the same language picked by hand; [] = the automatic rule (same category first). */
   relatedPosts: number[];
-  t: Record<Lang, PostText>;
-  /** updated_at as exact text, for the "someone saved after you opened it" check ("" in the code source). */
+  /** The time of the last save as exact text, for the "someone saved after you opened it" check ("" in the code source). */
   version: string;
 };
 
 /**
- * The whole blog. Posts newest first (publish time descending, then id), categories by position then id,
- * authors by id. `fromDb` is false when no database is connected: then it is the articles in lib/site/content.
+ * The whole blog. The articles of both languages newest first (publish time descending, then id, then language),
+ * categories by position then id, authors by id. `fromDb` is false when no database is connected: then it is the articles in lib/site/content.
  */
 export type BlogData = { fromDb: boolean; posts: BlogPost[]; categories: BlogCat[]; authors: BlogAuthor[] };
 
-/** What the post editor posts (both languages at once). Times are ISO; "" = none. */
+/** What the post editor posts: one article in one language. Times are ISO; "" = none. */
 export type PostInput = {
   id: number;
+  lang: Lang;
   version: string;
   status: PostStatus;
   publishAt: string;
@@ -97,13 +103,17 @@ export type PostInput = {
   relatedService: string | null;
   relatedPosts: number[];
   cover: string | null;
-  /** YYYY-MM-DD, "" = the date of the last text change in each language. */
+  /** YYYY-MM-DD, "" = the date of the last text change. */
   updatedOn: string;
-  t: Record<Lang, { title: string; lead: string; summary: string; body: unknown; coverAlt: string }>;
+  title: string;
+  lead: string;
+  summary: string;
+  body: unknown;
+  coverAlt: string;
 };
 
 export type CategoryInput = { id?: number; slug: string; service: string | null; position: number; t: Record<Lang, CategoryText> };
 export type AuthorInput = { id?: number; slug: string; photo: string | null; t: Record<Lang, AuthorText> };
 
-/** Outcome of an admin write. `field` names the form field to mark ("slug", "title_ar", "body_en", ...). */
+/** Outcome of an admin write. `field` names the form field to mark ("slug", "title", "name_ar", ...). */
 export type BlogResult<T = object> = ({ ok: true } & T) | { ok: false; conflict?: boolean; error: string; field?: string };

@@ -3,7 +3,7 @@ import { authorKey } from "@/lib/blog/rules";
 import { loadBlog } from "@/lib/blog/store";
 import { loadSiteData } from "@/lib/pages/store";
 import { gate, uploadOn } from "../gate";
-import { urlOf } from "../labels";
+import { countByLang, urlOf } from "../labels";
 import { AuthorForm } from "./author-form";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function AuthorsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const [blog, data] = await Promise.all([db().then(loadBlog), loadSiteData()]);
   const editing = blog.authors.find((a) => String(a.id) === sp.id);
-  const posts = (id: number) => blog.posts.filter((p) => p.authorId === id).length;
+  const posts = (id: number) => countByLang(blog.posts.filter((p) => p.authorId === id));
 
   return (
     <div className="stack">
