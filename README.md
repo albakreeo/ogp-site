@@ -35,7 +35,10 @@ JSON-LD of every article against what the article shows (`test/jsonld-check.mjs`
 category, dates, byline, cover, breadcrumbs, FAQ). `test/content.test.mjs` checks the page content rules
 (`lib/pages/content.ts`), and `test/fields.test.mjs` loads the page templates in Node (`test/tsx-hooks.mjs` compiles the TSX
 with the project's TypeScript) and checks every inner page's content fields in both languages: ids, defaults shown on the
-page, every field edited at once, icons, and rich-text links to page keys.
+page, every field edited at once, icons, and rich-text links to page keys. `test/articles.test.mjs` runs the blog's
+database code on an in-process PGlite: the upgrade of a database from before articles were split by language (twice, and
+twice at once), one-language articles, saves and conflicts per language, and the version before the split on the upgraded
+database (its queries are kept in `test/fixtures/`).
 
 `test/e2e/admin.e2e.mjs` drives `/admin/pages` and `/admin/redirects` in headless Chromium against a local PGlite database
 (Omar's acceptance list: meta title, URL change with 301, noindex and sitemap, FAQ with schema, English edit leaving the
@@ -76,25 +79,36 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 Admin pages: `/admin` (dashboard), `/admin/leads` (leads), `/admin/pages` (every page in both languages: meta title and
 description, H1, URL, focus keyword, index/noindex, canonical, sitemap, breadcrumb name, FAQ, schema type, social sharing,
 page content, version history), `/admin/redirects` (301s), `/admin/seo` (homepage tags and headings), `/admin/files` (robots.txt,
-llms.txt and which page types sitemap.xml leaves out), `/admin/blog` (posts with drafts and scheduled
-publishing, the Tiptap text editor with simple tables, key takeaways and an editable "Updated" date, covers and pictures
+llms.txt and which page types sitemap.xml leaves out), `/admin/blog` (articles, one row per
+language with a language and a state filter, drafts and scheduled publishing, the Tiptap text editor with simple tables, key takeaways and an editable "Updated" date, covers and pictures
 uploaded to Vercel Blob with required alt text, authors and their pages at `/authors/<slug>`, categories).
 
-Posts are separate articles in each language, not translations of one page: a post has no hreflang (neither in its
-head nor in sitemap.xml) and is canonical to itself, and its language switch (the EN/AR button and the mobile menu)
-goes to the blog in the other language. Every other page, the blog index, the categories and the author pages keep
-their Arabic/English hreflang pair.
+An article is written for one language, Arabic or English, chosen in New post. It has its own texts, state, publish time,
+"Updated" date, category, author, cover, table of contents, related service, related posts, search fields and URL; saving
+or unpublishing it never changes the article of the other language. The same address may be used once in each language
+(`/blog/x` and `/en/blog/x`): two articles that share only the address. An article is shown and
+listed (blog, category and author pages, related posts, sitemap.xml, llms.txt) in its own language only and only while it
+is live; the same address in the other language is a 404 unless there is an article for it. Articles have no
+hreflang (neither in the head nor in sitemap.xml) and are canonical to themselves, and their language switch (the EN/AR button
+and the mobile menu) goes to the blog in the other language. Authors and categories are shared, with names in both
+languages; they and every other page keep their Arabic/English hreflang pair.
 
 The blog lives in the database (`lib/blog/schema.ts`). On first use the articles in `lib/site/content/` are imported once
 with the same URLs, dates and texts (`lib/blog/import.ts`); after that only `/admin/blog` changes them, and without a
 database the site shows the articles from the code. Blog pages refresh every 10 minutes, so a scheduled post goes live
-within about 10 minutes of its time with no cron. Post bodies are Tiptap JSON kept to a whitelist (`lib/blog/body.ts`) on
+within about 10 minutes of its time with no cron. A row of `posts` is an address, a row of `post_translations` the article
+in one language: its texts and, since 2026-12-26, its settings (`db/migrations/2026-12-26-blog-articles.sql`). An article
+that was not saved since then (`saved_at` empty, or older than `posts.updated_at`) still uses the settings in `posts`, which
+both languages shared before; its first save gives it its own. So the upgrade only adds empty columns, and the version of
+the site from before the split keeps working on the same database if it is deployed again: it shows the articles it knew
+with their latest texts and the settings from before the split, and hides articles made since (a draft there). What it
+saves counts as the last save of both languages; nothing is lost when the newer version returns. Post bodies are Tiptap JSON kept to a whitelist (`lib/blog/body.ts`) on
 save and when shown; tables are plain-text cells, at most 40 rows by 8 columns, with no merged cells. Every article ends
-with a box with the free-audit and WhatsApp buttons. The "Updated" date of a post in each language is the date set by
-hand in the editor, else the date of the last change to that language's text (title, lead, key takeaways, body, cover
+with a box with the free-audit and WhatsApp buttons. The "Updated" date of an article is the date set by
+hand in the editor, else the date of the last change to its text (title, lead, key takeaways, body, cover
 alt text) or to the cover (`post_translations.content_updated_at`; a save that changes none of them keeps it), and never
 before the publish date. It is also the article's `dateModified`, its `article:modified_time` and its sitemap lastmod;
-saving the post's SEO panel in `/admin/pages` does not move it. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
+saving the post's SEO panel in `/admin/pages` does not move it. The post editor asks before it is left with unsaved changes. Pictures are uploaded from the browser straight to the Blob store: `/admin/blog/upload` (behind the
 admin login) hands out a 10-minute permit for one PNG, JPEG, WebP or AVIF of at most 8 MB in the blog folders.
 Everything is stored in the database as overrides: a value equal to the text in the code is not stored, so the code stays
 the default. A page keeps its key (its original path) when its URL changes: `proxy.ts` serves the new URL from that route
@@ -130,7 +144,7 @@ read in the browser. Posts get `og:type` article with `article:published_time` a
 confirmation. llms.txt must start with a "# " title, has no HTML and at most 30,000 characters. "Reset to default" goes back
 to the text in the code. Saving serves the new text at once. Below the edited text the site adds a "## Blog" section by
 itself: `/blog` and `/en/blog`, every category page in both languages and every live, indexable post under "Articles in
-Arabic" and "Articles in English", with its title and live address. Publishing, editing or unpublishing a post refreshes
+Arabic" and "Articles in English", with its title and live address. Publishing, editing or unpublishing an article refreshes
 it at once (otherwise every 10 minutes, so a scheduled post is listed soon after its time); the checks and the limit
 apply to the edited text only. A copy of llms.txt saved in `/admin/files` before the Arabic summary existed keeps its own
 text: add the Arabic line there by hand (or use "Reset to default"). Sitemap rules leave whole page types out of sitemap.xml

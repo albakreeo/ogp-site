@@ -236,7 +236,7 @@ class Refused extends Error {
  * Save one language of a page. `values` must come from toStored() (null = the code default).
  * `version` is what the editor loaded; another save in between returns { conflict } unless `force`.
  * The previous state goes to page_versions (last 20 kept). A new URL adds a 301 from the old one and
- * points older redirects straight at the new address. `allKeys` is every page key (lib/pages/registry.ts).
+ * points older redirects straight at the new address. `allKeys` is every page key of this language (lib/pages/registry.ts).
  */
 export async function saveTranslation(a: { key: string; lang: Lang; values: StoredValues; version: string; force?: boolean; allKeys: string[] }): Promise<SaveResult> {
   const { key, lang, values } = a;
@@ -258,10 +258,12 @@ export async function saveTranslation(a: { key: string; lang: Lang; values: Stor
       if (oldUrl !== newUrl) {
         const others = await c.query<{ page_key: string; path: string | null }>("select page_key, path from page_translations where lang = $1 and page_key <> $2", [lang, key]);
         const stored = new Map(others.rows.map((r) => [r.page_key, r.path]));
-        // blog posts, categories and authors are read again here: one created since the caller listed the keys
-        // (it takes the same lock) must not lose its address
+        // the articles of this language, the categories and authors are read again here: one created since the caller
+        // listed the keys (it takes the same lock) must not lose its address
         const blog = await c.query<{ k: string }>(
-          "select '/blog/' || slug as k from posts union all select '/blog/category/' || slug from blog_categories union all select '/authors/' || slug from authors",
+          `select '/blog/' || p.slug as k from posts p join post_translations t on t.post_id = p.id where t.lang = $1
+           union all select '/blog/category/' || slug from blog_categories union all select '/authors/' || slug from authors`,
+          [lang],
         );
         const keys = [...new Set([...a.allKeys, ...blog.rows.map((r) => r.k)])];
         const owner = keys.find((k) => k !== key && publicPath(lang, k === "/" ? "/" : (stored.get(k) ?? k)) === newUrl);
@@ -353,24 +355,30 @@ export async function listVersions(key: string, lang: Lang): Promise<Version[]> 
   return rows.map((r) => ({ id: Number(r.id), key, lang, createdAt: r.created_at.toISOString(), values: restoredValues(r.data) }));
 }
 
-/** Put a saved state back. It goes through saveTranslation, so the state it replaces is kept and URLs get redirects. */
-export async function restoreVersion(id: number, allKeys: string[]): Promise<SaveResult & { key?: string; lang?: Lang }> {
+/**
+ * Put a saved state back. It goes through saveTranslation, so the state it replaces is kept and URLs get redirects.
+ * `allKeys` gives every page key of a language.
+ */
+export async function restoreVersion(id: number, allKeys: (lang: Lang) => string[]): Promise<SaveResult & { key?: string; lang?: Lang }> {
   const pool = await db();
   const { rows } = await pool.query<{ page_key: string; lang: Lang; data: Partial<StoredValues> }>("select page_key, lang, data from page_versions where id = $1", [id]);
   if (!rows[0]) return { ok: false, error: "This version no longer exists." };
   const r = rows[0];
   // a version saved before the sharing fields or the page content existed puts them back to the fallbacks and defaults
-  const res = await saveTranslation({ key: r.page_key, lang: r.lang, values: restoredValues(r.data), version: "", force: true, allKeys });
+  const res = await saveTranslation({ key: r.page_key, lang: r.lang, values: restoredValues(r.data), version: "", force: true, allKeys: allKeys(r.lang) });
   return { ...res, key: r.page_key, lang: r.lang };
 }
 
 /** The main schema type of a page, both languages ("auto" = the code's default). */
-export async function setSchemaType(key: string, type: PageType, choice: SchemaChoice): Promise<void> {
+export async function setSchemaType(key: string, lang: Lang, type: PageType, choice: SchemaChoice): Promise<void> {
   const pool = await db();
+  // an article is one language's: its choice has a row of its own, "auto" included, so it also overrules a type picked
+  // for both languages before articles were split
+  const own = type === "article";
   await pool.query(
     `insert into pages (key, type, schema_type, updated_at) values ($1, $2, $3, now())
      on conflict (key) do update set type = excluded.type, schema_type = excluded.schema_type, updated_at = now()`,
-    [key, type, choice === "auto" ? null : choice],
+    [own ? `${key}|${lang}` : key, type, choice === "auto" && !own ? null : choice],
   );
 }
 

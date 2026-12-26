@@ -1,32 +1,32 @@
 import { db } from "@/lib/db";
 import { isLive, postKey, postState, riyadhDate, toRiyadhInput } from "@/lib/blog/rules";
 import { loadBlog } from "@/lib/blog/store";
-import type { Lang } from "@/lib/blog/types";
-import { allEffective, pageDefaults } from "@/lib/pages/registry";
+import { effectivePages, pageDefaults } from "@/lib/pages/registry";
 import { effective, pageWarnings } from "@/lib/pages/rules";
 import { loadSiteData } from "@/lib/pages/store";
 import { SERVICES } from "@/lib/site/data";
 import { SITE_URL } from "@/lib/seo";
 import { EditorForm } from "../../pages/edit/editor-form";
 import { formValues, shareContext } from "../../pages/edit/values";
+import { LANG_LABEL, editHref } from "../../pages/labels";
 import { gate, uploadOn } from "../gate";
 import { pageLinks } from "../page-links";
-import { STATE_LABEL, catName, editPostHref, postTitle, stateText } from "../labels";
+import { STATE_LABEL, catName, postTitle, stateText } from "../labels";
 import { PostForm, type PostFormValues } from "./post-form";
 
 export const dynamic = "force-dynamic";
 
-const LANG_LABEL: Record<Lang, string> = { ar: "Arabic", en: "English" };
-
+/** One article in one language: its texts, its settings, its search fields and its URL. */
 export default async function EditPostPage({ searchParams }: { searchParams: Promise<{ id?: string; lang?: string }> }) {
   const blocked = await gate();
   if (blocked) return blocked;
 
   const sp = await searchParams;
   const id = Number(sp.id);
-  const lang: Lang = sp.lang === "en" ? "en" : "ar";
   const blog = await loadBlog(await db());
-  const post = Number.isSafeInteger(id) ? blog.posts.find((p) => p.id === id) : undefined;
+  // the Arabic and the English article with the same address share the id; a link without a language opens the one there is
+  const articles = blog.posts.filter((p) => p.id === id).sort((a, b) => a.lang.localeCompare(b.lang));
+  const post = sp.lang ? articles.find((p) => p.lang === sp.lang) : articles[0];
   if (!post) {
     return (
       <div className="card narrow">
@@ -36,19 +36,18 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
     );
   }
 
+  const { lang } = post;
   const now = Date.now();
   const state = postState(post, now);
   const key = postKey(post.slug);
   const data = await loadSiteData();
-  const eff = (l: Lang) => {
-    const d = pageDefaults(l, key, blog);
-    return d ? { d, e: effective(d, data) } : null;
-  };
-  const seo = { ar: eff("ar"), en: eff("en") };
-  const seoNow = seo[lang];
+  const live = isLive(post, now);
+  const defaults = pageDefaults(lang, key, blog)!; // the article is in `blog`, so it has them
+  const seo = effective(defaults, data);
 
   const initial: PostFormValues = {
     id: post.id,
+    lang,
     version: post.version,
     status: post.status,
     publishAt: post.publishAt ? toRiyadhInput(post.publishAt) : "",
@@ -59,47 +58,39 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
     relatedPosts: post.relatedPosts.map(String),
     cover: post.cover ?? "",
     updatedOn: post.updatedOn ?? "",
-    t: {
-      ar: { title: post.t.ar.title, lead: post.t.ar.lead, summary: post.t.ar.summary, body: JSON.stringify(post.t.ar.body), coverAlt: post.t.ar.coverAlt },
-      en: { title: post.t.en.title, lead: post.t.en.lead, summary: post.t.en.summary, body: JSON.stringify(post.t.en.body), coverAlt: post.t.en.coverAlt },
-    },
+    title: post.title,
+    lead: post.lead,
+    summary: post.summary,
+    body: JSON.stringify(post.body),
+    coverAlt: post.coverAlt,
   };
 
   return (
     <div className="stack">
       <div className="editor-top">
         <p><a href="/admin/blog">← Blog</a></p>
-        <h1>{postTitle(post)}</h1>
+        <h1><span dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>{postTitle(post)}</span></h1>
         <p>
           <span className={`badge ${state}`}>{STATE_LABEL[state]}</span> {stateText(post, state)}
         </p>
-        <ul className="urls">
-          {(["ar", "en"] as const).map((l) => {
-            const e = seo[l]?.e;
-            if (!e) return null;
-            return (
-              <li key={l}>
-                <span className="muted">{LANG_LABEL[l]}:</span>{" "}
-                {isLive(post, now) ? <a href={e.url} target="_blank" rel="noopener">{e.url} ↗</a> : <code>{e.url}</code>}
-                {!isLive(post, now) && <span className="muted small"> (not public until it is published)</span>}
-              </li>
-            );
-          })}
-        </ul>
+        <p>
+          <span className="muted">{LANG_LABEL[lang]} article:</span>{" "}
+          {live ? <a href={seo.url} target="_blank" rel="noopener">{seo.url} ↗</a> : <code>{seo.url}</code>}
+          {!live && <span className="muted small"> (not public until it is published)</span>}
+        </p>
       </div>
 
       <PostForm
-        // keyed by the post only: a save refreshes this page, and the form must keep its fields and its message
-        key={post.id}
+        // keyed by the article only: a save refreshes this page, and the form must keep its fields and its message
+        key={`${post.id}|${lang}`}
         initial={initial}
         categories={blog.categories.map((c) => ({ value: String(c.id), label: catName(c) }))}
         authors={blog.authors.map((a) => ({ value: String(a.id), label: a.t.en.name.trim() || a.t.ar.name.trim() || a.slug }))}
         services={SERVICES.map((s) => ({ value: s.slug, label: s.h1.en }))}
-        posts={blog.posts.filter((p) => p.id !== post.id).map((p) => ({ value: String(p.id), label: postTitle(p) }))}
-        pages={pageLinks(data)}
+        posts={blog.posts.filter((p) => p.lang === lang && p.id !== post.id).map((p) => ({ value: String(p.id), label: postTitle(p) }))}
+        pages={pageLinks(data)[lang]}
         uploadOn={uploadOn()}
-        startLang={lang}
-        lastText={{ ar: riyadhDate(post.contentAt.ar), en: riyadhDate(post.contentAt.en) }}
+        lastText={riyadhDate(post.contentAt)}
         today={riyadhDate(new Date(now).toISOString())}
       />
 
@@ -109,30 +100,20 @@ export default async function EditPostPage({ searchParams }: { searchParams: Pro
           <p className="muted">
             Search title and description, social sharing, the page address (a new address adds a 301 from the old one), indexing and questions are edited like on any other page.
           </p>
-          <nav aria-label="SEO language" className="tabs">
-            {(["ar", "en"] as const).map((l) => (
-              <a key={l} href={`${editPostHref(post.id, l)}#seo`} aria-current={l === lang ? "page" : undefined} className={l === lang ? "tab on" : "tab"}>
-                {l === "ar" ? "Edit SEO and URL (Arabic)" : "Edit SEO and URL (English)"}
-              </a>
-            ))}
-            <a href={`/admin/pages/edit?${new URLSearchParams({ key, lang })}`}>Open in Pages</a>
-          </nav>
+          <p><a href={editHref(key, lang)}>Open in Pages</a></p>
         </div>
-        {seoNow ? (
-          <EditorForm
-            key={`${key}|${lang}`}
-            pageKey={key}
-            lang={lang}
-            initial={formValues(seoNow.e)}
-            defaultFaq={seoNow.d.faq}
-            origin={SITE_URL}
-            warnings={pageWarnings(seoNow.e, allEffective(data).flatMap((p) => [p.ar, p.en]))}
-            share={shareContext(seoNow.d, data, SITE_URL)}
-            uploadOn={uploadOn()}
-          />
-        ) : (
-          <p className="note warn">The search settings of this post are not available.</p>
-        )}
+        <EditorForm
+          key={`${key}|${lang}`}
+          pageKey={key}
+          lang={lang}
+          initial={formValues(seo)}
+          defaultFaq={defaults.faq}
+          origin={SITE_URL}
+          warnings={pageWarnings(seo, effectivePages(data))}
+          share={shareContext(defaults, data, SITE_URL)}
+          uploadOn={uploadOn()}
+          warnOnLeave
+        />
       </section>
     </div>
   );

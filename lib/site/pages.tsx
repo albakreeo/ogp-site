@@ -1497,25 +1497,27 @@ export function innerDefaults(lang: Lang, key: string): PageDefaults | null {
  * Title, description, canonical, hreflang and sharing tags of a page from its code defaults in both languages.
  * `article` makes a live post og:type article with the dates it shows.
  */
-export function innerMetadataFor(lang: Lang, pair: Record<Lang, PageDefaults>, data: SiteData, article?: { published: string; modified: string }): Metadata {
-  const [ar, en] = [effective(pair.ar, data), effective(pair.en, data)];
-  const e = lang === "ar" ? ar : en;
+export function innerMetadataFor(d: PageDefaults, other: PageDefaults | null, data: SiteData, article?: { published: string; modified: string }): Metadata {
+  const { lang } = d;
+  const e = effective(d, data);
+  const o = other && effective(other, data);
+  const [ar, en] = lang === "ar" ? [e, o] : [o, e];
   return pageMetadata({
     lang,
     title: e.title,
     description: e.description,
-    paths: { ar: ar.url, en: en.url },
+    paths: { ar: (ar ?? e).url, en: (en ?? e).url },
     share: { ...shareFor(e, data), article },
     canonical: e.canonical,
     noindex: e.noindex,
-    languages: hreflang(ar, en),
+    languages: ar && en ? hreflang(ar, en) : null,
   });
 }
 
 export async function innerMetadata(lang: Lang, path: string): Promise<Metadata> {
   const data = await getSiteData();
   if (!resolve(lang, path)) return {};
-  return innerMetadataFor(lang, { ar: innerDefaults("ar", path)!, en: innerDefaults("en", path)! }, data);
+  return innerMetadataFor(innerDefaults(lang, path)!, innerDefaults(lang === "ar" ? "en" : "ar", path), data);
 }
 
 /** An inner page with the effective values of its key: JSON-LD, breadcrumbs, then the page's own sections. */

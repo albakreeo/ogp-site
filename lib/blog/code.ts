@@ -16,7 +16,7 @@ const oneLang = (sections: Section[], lang: Lang) =>
 
 let blog: BlogData | undefined;
 
-/** The six articles and four categories of the code as blog data (ids follow the order in the code), no authors. */
+/** The six articles (each in Arabic and in English) and four categories of the code as blog data (ids follow the order in the code), no authors. */
 export function codeBlog(): BlogData {
   if (blog) return blog;
   const categories = BLOG_CATEGORIES.map((c, i) => ({
@@ -27,18 +27,12 @@ export function codeBlog(): BlogData {
     t: { ar: { name: c.name.ar, description: c.description.ar }, en: { name: c.name.en, description: c.description.en } },
     updatedAt: CATEGORIES_UPDATED,
   }));
-  const posts: BlogPost[] = ARTICLES.map((a, i) => {
+  const posts: BlogPost[] = ARTICLES.flatMap((a, i) => {
     // Written for Riyadh: the article's date is midnight there, so riyadhDate() gives the date back.
     const at = new Date(`${a.date}T00:00:00+03:00`).toISOString();
-    const text = (lang: Lang) => ({
-      title: a.title[lang],
-      lead: a.lead[lang],
-      summary: "",
-      body: sectionsToDoc(oneLang(a.sections, lang), { text: a.closing.text[lang], anchor: a.closing.anchor[lang], href: `/services/${a.closing.service}` }),
-      coverAlt: "",
-    });
-    return {
+    return LANGS.map((lang): BlogPost => ({
       id: i + 1,
+      lang,
       slug: a.slug,
       categoryId: categories.find((c) => c.slug === a.category)?.id ?? null,
       authorId: null,
@@ -47,14 +41,18 @@ export function codeBlog(): BlogData {
       createdAt: at,
       updatedAt: at,
       updatedOn: null,
-      contentAt: { ar: at, en: at },
+      contentAt: at,
       cover: null,
       toc: false,
       relatedService: null,
       relatedPosts: [],
-      t: { ar: text("ar"), en: text("en") },
       version: "",
-    };
+      title: a.title[lang],
+      lead: a.lead[lang],
+      summary: "",
+      body: sectionsToDoc(oneLang(a.sections, lang), { text: a.closing.text[lang], anchor: a.closing.anchor[lang], href: `/services/${a.closing.service}` }),
+      coverAlt: "",
+    }));
   });
   blog = { fromDb: false, posts, categories, authors: [] };
   return blog;

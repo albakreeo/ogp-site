@@ -3,7 +3,7 @@ import { isAdminAuthorized } from "@/lib/admin-auth";
 import { isDbConfigured } from "@/lib/db";
 import { LIMITS, LLMS_KEY, ROBOTS_KEY } from "@/lib/files";
 import { defaultFile, readFile } from "@/lib/files-store";
-import { allEffective } from "@/lib/pages/registry";
+import { effectivePages } from "@/lib/pages/registry";
 import { PAGE_TYPES, excludedTypes } from "@/lib/pages/rules";
 import { loadSiteData } from "@/lib/pages/store";
 import type { Effective } from "@/lib/pages/types";
@@ -38,15 +38,16 @@ export default async function FilesPage() {
 
   const [robots, llms, data] = await Promise.all([readFile(ROBOTS_KEY), readFile(LLMS_KEY), loadSiteData()]);
   // the live pages, as sitemap.xml lists them (drafts and scheduled posts are never in it)
-  const pairs = allEffective(data);
+  const pages = effectivePages(data);
   const excluded = excludedTypes(data.settings);
   const types = PAGE_TYPES.filter((t) => t !== "home").map((t) => ({
     type: t,
     label: TYPE_LABEL[t],
-    pages: pairs.filter((p) => p.type === t).length,
+    // a page in two languages counts once
+    pages: new Set(pages.filter((e) => e.type === t).map((e) => e.key)).size,
     excluded: excluded.includes(t),
   }));
-  const out = pairs.flatMap((p) => [p.ar, p.en]).filter((e) => !e.listed);
+  const out = pages.filter((e) => !e.listed);
 
   return (
     <div className="stack">
@@ -85,7 +86,7 @@ export default async function FilesPage() {
           <p className="none">None: every live page is in sitemap.xml.</p>
         ) : (
           <>
-            <p className="muted small">{out.length} of {pairs.length * 2} live page versions. Open a page to change its own settings.</p>
+            <p className="muted small">{out.length} of {pages.length} live page versions. Open a page to change its own settings.</p>
             <div className="table-card">
               <table className="tbl">
                 <thead>

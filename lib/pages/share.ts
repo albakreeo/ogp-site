@@ -35,8 +35,8 @@ export type ShareSource = "cover" | "photo" | "site" | "default";
  * homepage's share image from /admin/seo (no alt text field there: the default card's), else the default card.
  */
 export function fallbackShareImage(key: string, lang: Lang, data: Pick<SiteData, "blog" | "settings">): { image: ShareImage; source: ShareSource } {
-  const post = key.startsWith("/blog/") ? data.blog.posts.find((p) => `/blog/${p.slug}` === key) : undefined;
-  if (post?.cover) return { image: { url: post.cover, alt: post.t[lang].coverAlt || post.t[lang].title || post.slug }, source: "cover" };
+  const post = key.startsWith("/blog/") ? data.blog.posts.find((p) => p.lang === lang && `/blog/${p.slug}` === key) : undefined;
+  if (post?.cover) return { image: { url: post.cover, alt: post.coverAlt || post.title || post.slug }, source: "cover" };
   const author = key.startsWith("/authors/") ? data.blog.authors.find((a) => `/authors/${a.slug}` === key) : undefined;
   if (author?.photo) return { image: { url: author.photo, alt: author.t[lang].name || author.slug }, source: "photo" };
   const site = key === "/" ? (data.settings["seo.og_image"] ?? "").trim() : "";

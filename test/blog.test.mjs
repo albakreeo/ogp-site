@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BLOB_IMAGE, docHeadings, docText, isEmptyDoc, readMinutes, safeHref, sanitizeDoc, sectionsToDoc } from "../lib/blog/body.ts";
-import { authorKey, categoryKey, fromRiyadhInput, isLive, parseBlogKey, postDates, postKey, postState, postUpdatedOn, riyadhDate, slugError, toRiyadhInput, validatePost } from "../lib/blog/rules.ts";
+import { authorKey, categoryKey, findPost, fromRiyadhInput, isLive, livePosts, parseBlogKey, postDates, postKey, postState, postUpdatedOn, riyadhDate, slugError, toRiyadhInput, validatePost } from "../lib/blog/rules.ts";
 
 const IMG = "https://abc123.public.blob.vercel-storage.com/blog/chart-x1.png";
 const p = (...content) => ({ type: "paragraph", content });
@@ -271,6 +271,7 @@ test("Riyadh time for dates and the date-time picker", () => {
 
 const filled = (over = {}) => ({
   id: 1,
+  lang: "en",
   version: "v",
   status: "published",
   publishAt: "2026-12-20T06:00:00.000Z",
@@ -281,41 +282,65 @@ const filled = (over = {}) => ({
   relatedPosts: [],
   cover: null,
   updatedOn: "",
-  t: {
-    ar: { title: "عنوان", lead: "مقدمة", summary: "", body: doc(p(t("نص"))), coverAlt: "" },
-    en: { title: "Title", lead: "Lead", summary: "", body: doc(p(t("Text"))), coverAlt: "" },
-  },
+  title: "Title",
+  lead: "Lead",
+  summary: "",
+  body: doc(p(t("Text"))),
+  coverAlt: "",
   ...over,
 });
+const arabic = (over = {}) => filled({ lang: "ar", title: "عنوان", lead: "مقدمة", body: doc(p(t("نص"))), ...over });
 const ctx = { categories: [1, 2], authors: [7], posts: [1, 2, 3, 4, 5], services: ["seo", "paid-ads"] };
 
-test("a post can be published only with both languages filled in", () => {
-  assert.deepEqual(validatePost(filled(), ctx).errors, {});
-  const onlyArabic = filled({ t: { ...filled().t, en: { title: "", lead: "", body: doc(), coverAlt: "" } } });
-  const e = validatePost(onlyArabic, ctx).errors;
-  assert.ok(e.title_en && e.lead_en && e.body_en, JSON.stringify(e));
-  assert.deepEqual(validatePost({ ...onlyArabic, status: "draft" }, ctx).errors, {}, "a draft may be half written");
+test("an article is published on its own: its own title, lead, text, category and time, and nothing of the other language", () => {
+  assert.deepEqual(validatePost(filled(), ctx).errors, {}, "an English article with no Arabic one");
+  assert.deepEqual(validatePost(arabic(), ctx).errors, {}, "an Arabic article with no English one");
+  const empty = filled({ title: "", lead: "", body: doc() });
+  const e = validatePost(empty, ctx).errors;
+  assert.ok(e.title && e.lead && e.body, JSON.stringify(e));
+  assert.doesNotMatch(Object.values(e).join(" "), /Arabic|English/, "one language in the editor: the messages name none");
+  assert.deepEqual(validatePost({ ...empty, status: "draft" }, ctx).errors, {}, "a draft may be half written");
   assert.ok(validatePost(filled({ categoryId: null }), ctx).errors.category, "a published post needs a category");
   assert.ok(validatePost(filled({ categoryId: 9 }), ctx).errors.category, "an unknown category");
   assert.ok(validatePost(filled({ authorId: 9 }), ctx).errors.author, "an unknown author");
   assert.ok(validatePost(filled({ publishAt: "" }), ctx).errors.publishAt, "a published post needs its time");
+  assert.ok(validatePost(filled({ lang: "fr" }), ctx).errors.lang, "Arabic or English only");
+});
+
+test("the public lists take the live articles of their language: the same address in both, or in one only", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const post = (id, slug, lang, status, publishAt) => ({ id, slug, lang, status, publishAt });
+  const blog = {
+    posts: [
+      post(1, "both", "ar", "published", "2026-12-19T00:00:00Z"),
+      post(1, "both", "en", "draft", "2026-12-19T00:00:00Z"),
+      post(2, "later", "ar", "published", "2026-12-21T00:00:00Z"),
+      post(2, "later", "en", "published", "2026-12-18T00:00:00Z"),
+      post(3, "arabic-only", "ar", "published", "2026-12-01T00:00:00Z"),
+    ],
+  };
+  assert.deepEqual(livePosts(blog, "ar", now).map((x) => x.slug), ["both", "arabic-only"], "the scheduled Arabic article waits");
+  assert.deepEqual(livePosts(blog, "en", now).map((x) => x.slug), ["later"], "the English draft stays off, the Arabic-only article is not listed");
+  assert.equal(findPost(blog, "ar", "both"), blog.posts[0]);
+  assert.equal(findPost(blog, "en", "both"), blog.posts[1], "the same slug in the other language is another article");
+  assert.equal(findPost(blog, "en", "arabic-only"), undefined);
 });
 
 test("post checks: images need alt text, related posts and service, cover alt, lengths", () => {
   const img = (alt) => doc({ type: "image", attrs: alt === undefined ? { src: IMG } : { src: IMG, alt } });
-  const noAlt = validatePost(filled({ status: "draft", t: { ...filled().t, ar: { ...filled().t.ar, body: img() } } }), ctx);
-  assert.match(noAlt.errors.body_ar, /alt text/, "refused even in a draft");
-  const ok = validatePost(filled({ t: { ...filled().t, ar: { ...filled().t.ar, body: img("رسم بياني") } } }), ctx);
+  assert.match(validatePost(arabic({ status: "draft", body: img() }), ctx).errors.body, /alt text/, "refused even in a draft");
+  const ok = validatePost(arabic({ body: img("رسم بياني") }), ctx);
   assert.deepEqual(ok.errors, {});
-  assert.equal(ok.t.ar.body.content[0].attrs.alt, "رسم بياني", "the sanitised bodies come back for saving");
+  assert.equal(ok.text.body.content[0].attrs.alt, "رسم بياني", "the sanitised body comes back for saving");
   assert.ok(validatePost(filled({ relatedPosts: [2, 3, 4, 5] }), ctx).errors.relatedPosts, "at most three");
   assert.ok(validatePost(filled({ relatedPosts: [1] }), ctx).errors.relatedPosts, "not the post itself");
   assert.ok(validatePost(filled({ relatedPosts: [99] }), ctx).errors.relatedPosts, "an unknown post");
   assert.ok(validatePost(filled({ relatedService: "dentists" }), ctx).errors.relatedService);
-  assert.equal(validatePost(filled({ relatedService: "seo", relatedPosts: [2, 3] }), ctx).errors.relatedService, undefined);
-  assert.ok(validatePost(filled({ cover: IMG }), ctx).errors.coverAlt_ar, "a cover needs alt text in both languages");
-  assert.ok(validatePost(filled({ cover: "https://evil.com/x.png", t: { ar: { ...filled().t.ar, coverAlt: "a" }, en: { ...filled().t.en, coverAlt: "a" } } }), ctx).errors.cover);
-  assert.ok(validatePost(filled({ t: { ...filled().t, en: { ...filled().t.en, title: "x".repeat(201) } } }), ctx).errors.title_en);
+  assert.deepEqual(validatePost(filled({ relatedService: "seo", relatedPosts: [2, 3] }), ctx).errors, {});
+  assert.ok(validatePost(filled({ cover: IMG }), ctx).errors.coverAlt, "a cover needs alt text");
+  assert.deepEqual(validatePost(filled({ cover: IMG, coverAlt: "A chart" }), ctx).errors, {}, "in this language only");
+  assert.ok(validatePost(filled({ cover: "https://evil.com/x.png", coverAlt: "a" }), ctx).errors.cover);
+  assert.ok(validatePost(filled({ title: "x".repeat(201) }), ctx).errors.title);
 });
 
 test("image uploads: store paths in the blog folders and the share-image folder, picture types and size only", async () => {
@@ -336,18 +361,17 @@ test("image uploads: store paths in the blog folders and the share-image folder,
 });
 
 test("key takeaways: one point per line, cleaned, optional, at most 8 points", () => {
-  const withSummary = (lang, summary, over = {}) => filled({ ...over, t: { ...filled().t, [lang]: { ...filled().t[lang], summary } } });
-  const ok = validatePost(withSummary("ar", "  • النقطة الأولى \n\n- النقطة الثانية\r\n* third  \n   "), ctx);
+  const ok = validatePost(arabic({ summary: "  • النقطة الأولى \n\n- النقطة الثانية\r\n* third  \n   " }), ctx);
   assert.deepEqual(ok.errors, {});
-  assert.equal(ok.t.ar.summary, "النقطة الأولى\nالنقطة الثانية\nthird", "bullets typed by hand and empty lines go");
-  assert.equal(ok.t.en.summary, "", "no takeaways: the box is not shown");
+  assert.equal(ok.text.summary, "النقطة الأولى\nالنقطة الثانية\nthird", "bullets typed by hand and empty lines go");
+  assert.equal(validatePost(filled(), ctx).text.summary, "", "no takeaways: the box is not shown");
   const nine = Array.from({ length: 9 }, (_, i) => `Point ${i + 1}`).join("\n");
-  assert.match(validatePost(withSummary("en", nine), ctx).errors.summary_en, /^English: .*at most 8/);
-  assert.match(validatePost(withSummary("en", "x".repeat(1501)), ctx).errors.summary_en, /too long/);
-  assert.deepEqual(validatePost(withSummary("en", nine.split("\n").slice(0, 8).join("\n")), ctx).errors, {});
+  assert.match(validatePost(filled({ summary: nine }), ctx).errors.summary, /at most 8/);
+  assert.match(validatePost(filled({ summary: "x".repeat(1501) }), ctx).errors.summary, /too long/);
+  assert.deepEqual(validatePost(filled({ summary: nine.split("\n").slice(0, 8).join("\n") }), ctx).errors, {});
 });
 
-test("the updated date: empty means the last text change in that language; never before the publish date or in the future (Riyadh dates)", () => {
+test("the updated date: empty means the last text change; never before the publish date or in the future (Riyadh dates)", () => {
   const now = Date.parse("2026-12-20T12:00:00Z");
   // filled() publishes at 2026-12-20T06:00Z, which is 20 Dec in Riyadh
   assert.deepEqual(validatePost(filled({ updatedOn: "" }), ctx, now).errors, {});
@@ -358,20 +382,18 @@ test("the updated date: empty means the last text change in that language; never
   assert.deepEqual(validatePost(filled({ status: "draft", publishAt: "", updatedOn: "2026-12-01" }), ctx, now).errors, {}, "a draft without a time: any past date");
   assert.deepEqual(validatePost(filled({ publishAt: "2026-12-01T00:00:00+03:00", updatedOn: "2026-12-21" }), ctx, Date.parse("2026-12-20T22:00:00Z")).errors, {}, "after 21:00 UTC it is already the next day in Riyadh");
 
-  const contentAt = { ar: "2026-12-19T22:30:00Z", en: "2026-12-10T08:00:00Z" };
-  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-21T09:00:00Z", contentAt }, "ar"), "2026-12-20", "no date set: the Riyadh date of the last text change in that language");
-  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-21T09:00:00Z", contentAt }, "en"), "2026-12-10", "each language has its own");
-  assert.equal(postUpdatedOn({ updatedOn: "2026-12-05", updatedAt: "2026-12-19T22:30:00Z", contentAt }, "en"), "2026-12-05", "a date set by hand wins");
-  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-19T22:30:00Z" }, "ar"), "2026-12-20", "no text date known: the last save");
+  const contentAt = "2026-12-19T22:30:00Z";
+  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-21T09:00:00Z", contentAt }), "2026-12-20", "no date set: the Riyadh date of the article's last text change");
+  assert.equal(postUpdatedOn({ updatedOn: "2026-12-05", updatedAt: "2026-12-19T22:30:00Z", contentAt }), "2026-12-05", "a date set by hand wins");
+  assert.equal(postUpdatedOn({ updatedOn: null, updatedAt: "2026-12-19T22:30:00Z" }), "2026-12-20", "no text date known: the last save");
 });
 
 test("post dates for Open Graph and BlogPosting: published = the Riyadh publish date, modified = the updated date, never earlier", () => {
   const p = (over) => ({ publishAt: "2026-12-01T21:30:00Z", createdAt: "2026-11-20T08:00:00Z", updatedOn: null, updatedAt: "2026-12-05T10:00:00Z", ...over });
-  assert.deepEqual(postDates(p(), "ar"), { published: "2026-12-02", modified: "2026-12-05" });
-  assert.deepEqual(postDates(p({ updatedOn: "2026-12-09" }), "ar"), { published: "2026-12-02", modified: "2026-12-09" });
-  assert.deepEqual(postDates(p({ updatedAt: "2026-11-25T10:00:00Z" }), "en"), { published: "2026-12-02", modified: "2026-12-02" }, "saved before it went live");
-  assert.deepEqual(postDates(p({ publishAt: null }), "ar"), { published: "2026-11-20", modified: "2026-12-05" }, "no publish time: the creation date");
-  const perLang = p({ updatedAt: "2026-12-20T10:00:00Z", contentAt: { ar: "2026-12-07T10:00:00Z", en: "2026-11-25T10:00:00Z" } });
-  assert.deepEqual(postDates(perLang, "ar"), { published: "2026-12-02", modified: "2026-12-07" }, "the Arabic text changed on 7 Dec");
-  assert.deepEqual(postDates(perLang, "en"), { published: "2026-12-02", modified: "2026-12-02" }, "the English text last changed before it went live");
+  assert.deepEqual(postDates(p()), { published: "2026-12-02", modified: "2026-12-05" });
+  assert.deepEqual(postDates(p({ updatedOn: "2026-12-09" })), { published: "2026-12-02", modified: "2026-12-09" });
+  assert.deepEqual(postDates(p({ updatedAt: "2026-11-25T10:00:00Z" })), { published: "2026-12-02", modified: "2026-12-02" }, "saved before it went live");
+  assert.deepEqual(postDates(p({ publishAt: null })), { published: "2026-11-20", modified: "2026-12-05" }, "no publish time: the creation date");
+  assert.deepEqual(postDates(p({ updatedAt: "2026-12-20T10:00:00Z", contentAt: "2026-12-07T10:00:00Z" })), { published: "2026-12-02", modified: "2026-12-07" }, "the text changed on 7 Dec");
+  assert.deepEqual(postDates(p({ updatedAt: "2026-12-20T10:00:00Z", contentAt: "2026-11-25T10:00:00Z" })), { published: "2026-12-02", modified: "2026-12-02" }, "the text last changed before it went live");
 });

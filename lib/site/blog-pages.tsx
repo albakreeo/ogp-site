@@ -1,12 +1,13 @@
 // The blog's public pages: /blog, /blog/category/<slug>, /blog/<slug> and /authors/<slug>, each in Arabic and English.
 // Their content is in the database (BlogData, see lib/blog); without one it is the articles in the code. They render
 // through InnerView like every other inner page, so SEO overrides, breadcrumbs and JSON-LD work the same way.
-// Only LIVE posts (published, publish time passed) are shown or listed; a draft or scheduled post is a 404.
+// An article is written for one language: it is shown and listed in that language only, and only while it is LIVE
+// (published, publish time passed). A draft, a scheduled article or one that exists in the other language only is a 404.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readMinutes } from "../blog/body";
 import { PostBody, Takeaways, Toc, blobImg } from "../blog/render";
-import { authorKey, categoryKey, livePosts, parseBlogKey, postDates, postKey, riyadhDate } from "../blog/rules";
+import { authorKey, categoryKey, findPost, livePosts, parseBlogKey, postDates, postKey, riyadhDate } from "../blog/rules";
 import type { BlogAuthor, BlogCat, BlogData, BlogPost } from "../blog/types";
 import { getSiteData } from "../pages/data";
 import type { PageDefaults, SiteData } from "../pages/types";
@@ -41,7 +42,7 @@ const lastmodOf = (date: string) => (date > UPDATED.inner ? date : UPDATED.inner
 
 /**
  * What a blog page shows when nothing is stored for it (see PageDefaults), for ANY post, drafts included: the SEO
- * panel edits drafts too. null when the key names nothing in `blog`.
+ * panel edits drafts too. null when the key names nothing in `blog`, or an article the language does not have.
  */
 export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefaults | null {
   const k = parseBlogKey(key);
@@ -76,13 +77,12 @@ export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefau
     };
   }
   if (k.kind === "post") {
-    const p = blog.posts.find((x) => x.slug === k.slug);
+    const p = findPost(blog, lang, k.slug);
     if (!p) return null;
-    const { title, lead } = p.t[lang];
     // a draft may have no title yet: its address stands in
-    const name = title || p.slug;
-    // its own updated date in this language (the date the article shows), with no floor from the code's date
-    return { ...page, type: "article", title: `${name} | OGP`, description: lead, h1: name, breadcrumb: name, schemaType: "BlogPosting", updated: postDates(p, lang).modified };
+    const name = p.title || p.slug;
+    // its own updated date (the date the article shows), with no floor from the code's date
+    return { ...page, type: "article", title: `${name} | OGP`, description: p.lead, h1: name, breadcrumb: name, schemaType: "BlogPosting", updated: postDates(p).modified };
   }
   const a = blog.authors.find((x) => x.slug === k.slug);
   if (!a) return null;
@@ -101,31 +101,31 @@ export function blogDefaults(lang: Lang, key: string, blog: BlogData): PageDefau
 
 /* ---------- cards ---------- */
 
-/** A post as the cards and the line under its title show it (one language). `data` gives the post's meta description. */
-export function postCard(lang: Lang, data: SiteData, p: BlogPost): PostCard {
+/** An article as the cards and the line under its title show it. `data` gives its meta description. */
+export function postCard(data: SiteData, p: BlogPost): PostCard {
   const key = postKey(p.slug);
-  const t = p.t[lang];
+  const { lang } = p;
   const cat = data.blog.categories.find((c) => c.id === p.categoryId);
   const author = data.blog.authors.find((a) => a.id === p.authorId);
-  // the date set in the editor, else the last text change in this language
-  const { published: date, modified: edited } = postDates(p, lang);
+  // the date set in the editor, else the last text change
+  const { published: date, modified: edited } = postDates(p);
   return {
     key,
-    title: t.title,
+    title: p.title,
     // the description in effect: what was typed in /admin/pages, else the lead
-    description: data.translations[`${key}|${lang}`]?.metaDescription ?? t.lead,
+    description: data.translations[`${key}|${lang}`]?.metaDescription ?? p.lead,
     category: cat?.t[lang].name ?? "",
     date,
-    minutes: readMinutes(t.lead, t.body),
+    minutes: readMinutes(p.lead, p.body),
     cover: p.cover,
-    coverAlt: t.coverAlt,
+    coverAlt: p.coverAlt,
     author: author && { name: author.t[lang].name, href: to(lang, authorKey(author.slug)) },
     updated: edited > date ? edited : undefined,
   };
 }
 
 /** The newest live posts for the homepage. */
-export const homePosts = (lang: Lang, data: SiteData, n = 3): PostCard[] => livePosts(data.blog).slice(0, n).map((p) => postCard(lang, data, p));
+export const homePosts = (lang: Lang, data: SiteData, n = 3): PostCard[] => livePosts(data.blog, lang).slice(0, n).map((p) => postCard(data, p));
 
 /* ---------- the pages ---------- */
 
@@ -144,10 +144,10 @@ function CatStrip({ lang, cats, live, active }: { lang: Lang; cats: BlogCat[]; l
   );
 }
 
-/** /blog (all live posts) and /blog/category/<slug> (the category's). */
+/** /blog (the live articles of the language) and /blog/category/<slug> (the category's). `live` is that language's list. */
 function listPage(lang: Lang, data: SiteData, live: BlogPost[], d: PageDefaults, cat?: BlogCat): Page {
   const crumbs = cat ? [{ href: "/blog", label: BLOG[lang] }, { label: cat.t[lang].name }] : [{ label: BLOG[lang] }];
-  const list = (cat ? live.filter((p) => p.categoryId === cat.id) : live).map((p) => postCard(lang, data, p));
+  const list = (cat ? live.filter((p) => p.categoryId === cat.id) : live).map((p) => postCard(data, p));
   const service = cat?.service ? findService(cat.service) : undefined;
   return {
     type: d.type,
@@ -190,7 +190,7 @@ function listPage(lang: Lang, data: SiteData, live: BlogPost[], d: PageDefaults,
   };
 }
 
-/** The posts shown under an article: the ones picked by hand, else the same category first, then the newest others. */
+/** The posts shown under an article (`live`: its language only): the ones picked by hand, else the same category first, then the newest others. */
 function moreOf(post: BlogPost, live: BlogPost[]): BlogPost[] {
   const others = live.filter((x) => x.id !== post.id);
   const picked = post.relatedPosts.flatMap((id) => others.filter((x) => x.id === id));
@@ -199,18 +199,18 @@ function moreOf(post: BlogPost, live: BlogPost[]): BlogPost[] {
   return same.concat(others.filter((x) => x.categoryId !== post.categoryId)).slice(0, 3);
 }
 
-function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, d: PageDefaults): Page {
+function postPage(data: SiteData, live: BlogPost[], post: BlogPost, d: PageDefaults): Page {
   const { blog } = data;
+  const { lang } = post;
   const cat = blog.categories.find((c) => c.id === post.categoryId);
   const author = blog.authors.find((a) => a.id === post.authorId);
-  const t = post.t[lang];
   const key = postKey(post.slug);
   const crumbs = [{ href: "/blog", label: BLOG[lang] }, ...(cat ? [{ href: categoryKey(cat.slug), label: cat.t[lang].name }] : []), { label: d.h1 }];
-  const card = postCard(lang, data, post);
-  const more = moreOf(post, live).map((p) => postCard(lang, data, p));
+  const card = postCard(data, post);
+  const more = moreOf(post, live).map((p) => postCard(data, p));
   const service = post.relatedService ? findService(post.relatedService) : undefined;
   // the same dates as the line under the title and article:published_time / modified_time
-  const { published, modified } = postDates(post, lang);
+  const { published, modified } = postDates(post);
   return {
     type: d.type,
     title: d.title,
@@ -225,7 +225,7 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
         "@type": "BlogPosting",
         headline: v.h1,
         // the lead shown under the title (the meta description is written for search results and is not on the page)
-        description: t.lead || v.description,
+        description: post.lead || v.description,
         datePublished: published,
         // the "Updated" date when it is later than the publish date
         dateModified: modified,
@@ -242,7 +242,7 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
     ],
     body: (v) => (
       <>
-        <Band h1 id="hero" kind="dot" sub={t.lead} title={v.h1}>
+        <Band h1 id="hero" kind="dot" sub={post.lead} title={v.h1}>
           <div className="mid">
             {cat && (
               <a className="tag" href={to(lang, categoryKey(cat.slug))}>
@@ -256,12 +256,12 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
           <article className="card prose article">
             {post.cover && (
               <figure className="cover">
-                <img alt={t.coverAlt} height={630} width={1200} {...blobImg(post.cover, "(max-width: 900px) 100vw, 860px")} loading="eager" />
+                <img alt={post.coverAlt} height={630} width={1200} {...blobImg(post.cover, "(max-width: 900px) 100vw, 860px")} loading="eager" />
               </figure>
             )}
-            <Takeaways lang={lang} summary={t.summary} />
-            {post.toc && <Toc doc={t.body} lang={lang} />}
-            <PostBody doc={t.body} lang={lang} toc={post.toc} />
+            <Takeaways lang={lang} summary={post.summary} />
+            {post.toc && <Toc doc={post.body} lang={lang} />}
+            <PostBody doc={post.body} lang={lang} toc={post.toc} />
           </article>
           <CtaBox lang={lang} />
           {service && <More lang={lang} links={[{ href: `/services/${service.slug}`, label: service.h1[lang] }]} />}
@@ -282,7 +282,7 @@ function postPage(lang: Lang, data: SiteData, live: BlogPost[], post: BlogPost, 
 function authorPage(lang: Lang, data: SiteData, live: BlogPost[], author: BlogAuthor, d: PageDefaults): Page {
   const { name, jobTitle, bio } = author.t[lang];
   const key = authorKey(author.slug);
-  const posts = live.filter((p) => p.authorId === author.id).map((p) => postCard(lang, data, p));
+  const posts = live.filter((p) => p.authorId === author.id).map((p) => postCard(data, p));
   return {
     type: d.type,
     title: d.title,
@@ -340,7 +340,7 @@ function authorPage(lang: Lang, data: SiteData, live: BlogPost[], author: BlogAu
 
 type Hit = { kind: "index" } | { kind: "category"; cat: BlogCat } | { kind: "post"; post: BlogPost } | { kind: "author"; author: BlogAuthor };
 
-/** What a key shows on the public site right now: categories and authors always, posts only when live. */
+/** What a key shows on the public site right now: categories and authors always, posts only when in `live` (the language's live articles). */
 function find(key: string, data: SiteData, live: BlogPost[]): Hit | null {
   const k = parseBlogKey(key);
   if (!k) return null;
@@ -373,13 +373,15 @@ export async function blogMetadata(lang: Lang, path: string): Promise<Metadata> 
   // an address that cannot be a blog page costs no database read (bots try many)
   if (!parseBlogKey(path)) return {};
   const data = await getSiteData();
-  const live = livePosts(data.blog);
+  const live = livePosts(data.blog, lang);
   const keyPath = routeKey(lang, path, data, live);
   const hit = find(keyPath, data, live);
   if (!hit) return {};
-  const pair = { ar: blogDefaults("ar", keyPath, data.blog)!, en: blogDefaults("en", keyPath, data.blog)! };
-  // a post is og:type article with its dates; without a share image of its own it shares its cover (fallbackShareImage)
-  return innerMetadataFor(lang, pair, data, hit.kind === "post" ? postDates(hit.post, lang) : undefined);
+  const d = blogDefaults(lang, keyPath, data.blog)!;
+  // a post is og:type article with its dates and has no pair in the other language; without a share image of its own
+  // it shares its cover (fallbackShareImage)
+  if (hit.kind === "post") return innerMetadataFor(d, null, data, postDates(hit.post));
+  return innerMetadataFor(d, blogDefaults(lang === "ar" ? "en" : "ar", keyPath, data.blog), data);
 }
 
 /** The page of a blog key ("/blog", "/blog/category/seo", "/blog/<slug>", "/authors/<slug>"); 404 when it is not shown. */
@@ -387,7 +389,7 @@ export async function BlogRoute({ lang, keyPath: path }: { lang: Lang; keyPath: 
   if (!parseBlogKey(path)) notFound();
   // first: it also refreshes the live addresses that to() links to
   const data = await getSiteData();
-  const live = livePosts(data.blog);
+  const live = livePosts(data.blog, lang);
   const keyPath = routeKey(lang, path, data, live);
   const hit = find(keyPath, data, live);
   const d = hit && blogDefaults(lang, keyPath, data.blog);
@@ -398,7 +400,7 @@ export async function BlogRoute({ lang, keyPath: path }: { lang: Lang; keyPath: 
       : hit.kind === "category"
         ? listPage(lang, data, live, d, hit.cat)
         : hit.kind === "post"
-          ? postPage(lang, data, live, hit.post, d)
+          ? postPage(data, live, hit.post, d)
           : authorPage(lang, data, live, hit.author, d);
   return <InnerView data={data} defaults={d} lang={lang} page={page} path={keyPath} />;
 }

@@ -1,15 +1,17 @@
 "use client";
 
 import { useActionState } from "react";
+import type { Lang } from "@/lib/pages/types";
 import { setSchemaTypeAction, type SchemaState } from "../actions";
 
-/** Settings of the page as a whole: they apply to both languages. */
-export function SchemaCard({ pageKey, current, options }: { pageKey: string; current: string; options: { value: string; label: string }[] }) {
+/** Settings of the page as a whole: they apply to both languages, or to the one an article is written in. */
+export function SchemaCard({ pageKey, lang, title, current, options }: { pageKey: string; lang: Lang; title: string; current: string; options: { value: string; label: string }[] }) {
   const [state, action, pending] = useActionState<SchemaState, FormData>(setSchemaTypeAction, {});
   return (
     <form action={action} className="card form">
-      <h2>Page (both languages)</h2>
+      <h2>{title}</h2>
       <input type="hidden" name="key" value={pageKey} />
+      <input type="hidden" name="lang" value={lang} />
       <div className="fld">
         <label htmlFor="f-schema">Schema type</label>
         <div className="inline">

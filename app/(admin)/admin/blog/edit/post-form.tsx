@@ -2,6 +2,8 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { Lang } from "@/lib/blog/types";
+import { formText, useLeaveWarning } from "../../leave-warning";
+import { LANG_LABEL } from "../../pages/labels";
 import { savePostAction, type PostState } from "../actions";
 import { BodyEditor, type PageLink } from "../body-editor";
 import { ImageField } from "../image-field";
@@ -9,6 +11,7 @@ import { ImageField } from "../image-field";
 type Option = { value: string; label: string };
 export type PostFormValues = {
   id: number;
+  lang: Lang;
   version: string;
   status: "draft" | "published";
   /** Riyadh time as a date-time input takes it, "" = none. */
@@ -20,14 +23,18 @@ export type PostFormValues = {
   /** Up to three post ids as text. */
   relatedPosts: string[];
   cover: string;
-  /** The updated date set by hand (YYYY-MM-DD), "" = the date of the last text change in each language. */
+  /** The updated date set by hand (YYYY-MM-DD), "" = the date of the last text change. */
   updatedOn: string;
-  t: Record<Lang, { title: string; lead: string; /** One point per line. */ summary: string; /** Tiptap JSON text. */ body: string; coverAlt: string }>;
+  title: string;
+  lead: string;
+  /** One point per line. */
+  summary: string;
+  /** Tiptap JSON text. */
+  body: string;
+  coverAlt: string;
 };
 
-const LANG_NAME: Record<Lang, string> = { ar: "العربية", en: "English" };
-
-/** The post editor: both languages in tabs, the shared settings below, one Save for everything. */
+/** The post editor: one article in one language, its texts and its own settings. */
 export function PostForm({
   initial,
   categories,
@@ -36,7 +43,6 @@ export function PostForm({
   posts,
   pages,
   uploadOn,
-  startLang,
   lastText,
   today,
 }: {
@@ -44,22 +50,22 @@ export function PostForm({
   categories: Option[];
   authors: Option[];
   services: Option[];
-  /** The other posts, for "related posts". */
+  /** The other articles in this language, for "related posts". */
   posts: Option[];
-  /** The pages of the site by language, for the link panel of the body editor. */
-  pages: Record<Lang, PageLink[]>;
+  /** The pages of the site in this language, for the link panel of the body editor. */
+  pages: PageLink[];
   uploadOn: boolean;
-  startLang: Lang;
   /**
-   * Riyadh date (YYYY-MM-DD) of the last change to each language's text or the cover: the updated date in that language
-   * while none is set by hand. A save that changes no text keeps it.
+   * Riyadh date (YYYY-MM-DD) of the last change to the article's text or cover: its updated date while none is set by
+   * hand. A save that changes no text keeps it.
    */
-  lastText: Record<Lang, string>;
+  lastText: string;
   /** Today in Riyadh (YYYY-MM-DD), the latest updated date the picker offers. */
   today: string;
 }) {
   const [state, run, pending] = useActionState<PostState, FormData>(savePostAction, { status: "idle" });
-  const [lang, setLang] = useState<Lang>(startLang);
+  const { lang } = initial;
+  const dir = lang === "ar" ? "rtl" : "ltr";
   // The state the editor last submitted over: its message is hidden until the new answer arrives.
   const [seen, setSeen] = useState<PostState | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -68,15 +74,19 @@ export function PostForm({
   const field = shown && state.status === "error" ? state.field : undefined;
   const bad = (name: string) => (field === name ? true : undefined);
 
-  // On a refused save: open the language the field is in and put the cursor on it.
+  // Ask before leaving with changes that are not saved: what was sent is saved once the answer says so.
+  const savedText = useLeaveWarning(formRef);
+  const sentText = useRef("");
+  useEffect(() => {
+    if (state.status === "saved") savedText.current = sentText.current;
+  }, [state, savedText]);
+
+  // On a refused save: put the cursor on the field.
   useEffect(() => {
     if (!field) return;
-    const l = /_(ar|en)$/.exec(field)?.[1] as Lang | undefined;
-    if (l) setLang(l);
     const el = formRef.current?.elements.namedItem(field);
     const target = el instanceof HTMLInputElement && el.type === "hidden" ? formRef.current?.querySelector<HTMLElement>(`#wrap-${field}`) : el;
-    // the panel of the other language is still hidden in this render; focus once it shows
-    requestAnimationFrame(() => (target as HTMLElement | null)?.focus?.());
+    (target as HTMLElement | null)?.focus?.();
   }, [field, state]);
 
   // Submitted by hand rather than through `action`, so React never resets the fields to what was loaded.
@@ -84,6 +94,7 @@ export function PostForm({
     if (pending) return;
     const fd = new FormData(form);
     if (force) fd.set("force", "1");
+    sentText.current = formText(form);
     setSeen(state);
     startTransition(() => run(fd));
   }
@@ -110,66 +121,23 @@ export function PostForm({
       }}
     >
       <input type="hidden" name="id" value={initial.id} />
+      <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="version" value={version} />
 
-      <div role="tablist" aria-label="Language" className="tabs">
-        {(["ar", "en"] as const).map((l) => (
-          <button
-            key={l}
-            type="button"
-            role="tab"
-            id={`tab-${l}`}
-            aria-selected={lang === l}
-            aria-controls={`panel-${l}`}
-            tabIndex={lang === l ? 0 : -1}
-            className={lang === l ? "tab on" : "tab"}
-            lang={l}
-            onClick={() => setLang(l)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                const next: Lang = l === "ar" ? "en" : "ar";
-                setLang(next);
-                document.getElementById(`tab-${next}`)?.focus();
-              }
-            }}
-          >
-            {/* dir="rtl" picks the Arabic font, as on the Pages screen */}
-            {l === "ar" ? <span dir="rtl">{LANG_NAME.ar}</span> : LANG_NAME.en}
-          </button>
-        ))}
+      <div className="fld">
+        <label htmlFor="f-title">Title (also the H1)</label>
+        <input id="f-title" name="title" defaultValue={initial.title} dir={dir} lang={lang} aria-invalid={bad("title")} />
       </div>
-
-      {(["ar", "en"] as const).map((l) => (
-        <div key={l} role="tabpanel" id={`panel-${l}`} aria-labelledby={`tab-${l}`} hidden={lang !== l} className="form">
-          <div className="fld">
-            <label htmlFor={`f-title_${l}`}>Title (also the H1)</label>
-            <input id={`f-title_${l}`} name={`title_${l}`} defaultValue={initial.t[l].title} dir={l === "ar" ? "rtl" : "ltr"} lang={l} aria-invalid={bad(`title_${l}`)} />
-          </div>
-          <div className="fld">
-            <label htmlFor={`f-lead_${l}`}>Lead (the paragraph under the title)</label>
-            <textarea id={`f-lead_${l}`} name={`lead_${l}`} rows={3} defaultValue={initial.t[l].lead} dir={l === "ar" ? "rtl" : "ltr"} lang={l} aria-invalid={bad(`lead_${l}`)} />
-          </div>
-          <div className="fld">
-            <label htmlFor={`f-summary_${l}`}>Key takeaways (one point per line, up to 8)</label>
-            <textarea
-              id={`f-summary_${l}`}
-              name={`summary_${l}`}
-              rows={4}
-              defaultValue={initial.t[l].summary}
-              dir={l === "ar" ? "rtl" : "ltr"}
-              lang={l}
-              aria-invalid={bad(`summary_${l}`)}
-              aria-describedby={`f-summary_${l}-hint`}
-            />
-            <span id={`f-summary_${l}-hint`} className="muted small">Shown in a box at the top of the article, above the table of contents. Leave it empty for no box.</span>
-          </div>
-          <BodyEditor lang={l} name={`body_${l}`} initial={initial.t[l].body} uploadOn={uploadOn} pages={pages[l]} invalid={field === `body_${l}`} />
-          <div className="fld">
-            <label htmlFor={`f-coverAlt_${l}`}>Cover image description (alt text)</label>
-            <input id={`f-coverAlt_${l}`} name={`coverAlt_${l}`} defaultValue={initial.t[l].coverAlt} dir={l === "ar" ? "rtl" : "ltr"} lang={l} aria-invalid={bad(`coverAlt_${l}`)} />
-          </div>
-        </div>
-      ))}
+      <div className="fld">
+        <label htmlFor="f-lead">Lead (the paragraph under the title)</label>
+        <textarea id="f-lead" name="lead" rows={3} defaultValue={initial.lead} dir={dir} lang={lang} aria-invalid={bad("lead")} />
+      </div>
+      <div className="fld">
+        <label htmlFor="f-summary">Key takeaways (one point per line, up to 8)</label>
+        <textarea id="f-summary" name="summary" rows={4} defaultValue={initial.summary} dir={dir} lang={lang} aria-invalid={bad("summary")} aria-describedby="f-summary-hint" />
+        <span id="f-summary-hint" className="muted small">Shown in a box at the top of the article, above the table of contents. Leave it empty for no box.</span>
+      </div>
+      <BodyEditor lang={lang} name="body" initial={initial.body} uploadOn={uploadOn} pages={pages} invalid={field === "body"} />
 
       <fieldset>
         <legend>Publishing</legend>
@@ -210,8 +178,7 @@ export function PostForm({
               <button type="button" className="ghost" onClick={clearUpdated}>Last text change</button>
             </div>
             <span id="f-updatedOn-hint" className="muted small">
-              Empty = the date of the last text change in each language (now{" "}
-              {lastText.ar === lastText.en ? lastText.ar : `${lastText.ar} Arabic, ${lastText.en} English`}). Not before the publish date, not in the future.
+              Empty = the date of the last text change (now {lastText}). Not before the publish date, not in the future.
             </span>
           </div>
         </div>
@@ -232,8 +199,12 @@ export function PostForm({
           initial={initial.cover || null}
           uploadOn={uploadOn}
           invalid={field === "cover"}
-          hint="Shown at the top of the article and in the cards. Describe it in both languages in the alt text fields above."
+          hint="Shown at the top of the article and in the cards."
         />
+        <div className="fld">
+          <label htmlFor="f-coverAlt">Cover image description (alt text)</label>
+          <input id="f-coverAlt" name="coverAlt" defaultValue={initial.coverAlt} dir={dir} lang={lang} aria-invalid={bad("coverAlt")} />
+        </div>
       </fieldset>
 
       <fieldset>
@@ -249,7 +220,7 @@ export function PostForm({
           <span className="lbl">Related posts (up to three; none = chosen automatically from the same category)</span>
           <div className="two three">
             {[0, 1, 2].map((i) => (
-              <select key={i} name="relatedPosts" defaultValue={initial.relatedPosts[i] ?? ""} aria-label={`Related post ${i + 1}`}>
+              <select key={i} name="relatedPosts" defaultValue={initial.relatedPosts[i] ?? ""} dir={dir} lang={lang} aria-label={`Related post ${i + 1}`}>
                 <option value="">None</option>
                 {posts.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               </select>
@@ -275,7 +246,7 @@ export function PostForm({
           ) : shown && state.status === "error" ? (
             <p role="alert" className="err">{state.message}</p>
           ) : (
-            <span className="muted">Saves both languages and the settings.</span>
+            <span className="muted">Saves the {LANG_LABEL[lang]} article only.</span>
           )}
         </div>
         <button type="submit" disabled={pending}>Save post</button>

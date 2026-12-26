@@ -80,7 +80,8 @@ test("llms.txt: the Blog section lists the blog, its categories in both language
     pair("category", "/blog/category/paid-ads", "الإعلانات المدفوعة", "Paid ads"),
     pair("category", "/blog/category/seo", "السيو", "SEO", { ar: false }),
     pair("article", "/blog/roas-vs-roi", "ROAS أم ROI؟", "ROAS vs ROI [2026]"),
-    { type: "article", ar: link("/blog/ar-only", "مقال", true), en: link("/en/blog/moved-en", "Hidden", false) },
+    { type: "article", ar: link("/blog/ar-only", "مقال", true), en: null },
+    { type: "article", ar: null, en: link("/en/blog/moved-en", "Hidden", false) },
     { type: "article", ar: link("/blog/x", "  سطر\nثان  ", true), en: link("/en/blog/new-address", "New address", true) },
   ];
   assert.equal(

@@ -404,14 +404,17 @@ test("page types left out of sitemap.xml in /admin/files: the pages stay indexab
 test("the share image when a page has none: the post cover, the author photo, the /admin/seo image on the homepage, else the default card", () => {
   const cover = "https://abc123.public.blob.vercel-storage.com/blog/covers/c.png";
   const photo = "https://abc123.public.blob.vercel-storage.com/blog/authors/a.png";
-  const post = (over) => ({ slug: "roas", cover, t: { ar: { title: "عنوان", coverAlt: "غلاف" }, en: { title: "Title", coverAlt: "" } }, ...over });
-  const site = (over = {}) => ({ blog: { posts: [post()], authors: [{ slug: "omar", photo, t: { ar: { name: "عمر" }, en: { name: "Omar" } } }], categories: [] }, settings: { "seo.og_image": "https://cdn.example.com/og.jpg" }, ...over });
+  const post = (over) => ({ slug: "roas", lang: "ar", cover, title: "عنوان", coverAlt: "غلاف", ...over });
+  const english = { lang: "en", title: "Title", coverAlt: "" };
+  const site = (over = {}) => ({ blog: { posts: [post(), post(english)], authors: [{ slug: "omar", photo, t: { ar: { name: "عمر" }, en: { name: "Omar" } } }], categories: [] }, settings: { "seo.og_image": "https://cdn.example.com/og.jpg" }, ...over });
   assert.deepEqual(fallbackShareImage("/blog/roas", "ar", site()), { image: { url: cover, alt: "غلاف" }, source: "cover" });
   assert.deepEqual(fallbackShareImage("/blog/roas", "en", site()).image.alt, "Title", "a cover without alt text in this language: the post title");
   assert.deepEqual(fallbackShareImage("/authors/omar", "en", site()), { image: { url: photo, alt: "Omar" }, source: "photo" });
   assert.deepEqual(fallbackShareImage("/", "en", site()), { image: { url: "https://cdn.example.com/og.jpg", alt: DEFAULT_SHARE_ALT.en }, source: "site" });
   assert.equal(fallbackShareImage("/services/seo", "ar", site()).source, "default", "the /admin/seo image is the homepage's only");
-  assert.equal(fallbackShareImage("/blog/roas", "ar", site({ blog: { posts: [post({ cover: null })], authors: [], categories: [] } })).source, "default");
+  const noCover = site({ blog: { posts: [post({ cover: null }), post(english)], authors: [], categories: [] } });
+  assert.equal(fallbackShareImage("/blog/roas", "ar", noCover).source, "default", "the English article's cover is not the Arabic one's");
+  assert.equal(fallbackShareImage("/blog/roas", "en", noCover).source, "cover");
   const e = effective(defaults({ key: "/blog/roas", type: "article" }), data([row({ key: "/blog/roas", ogTitle: "Share" })]));
   assert.deepEqual(shareFor(e, site()), { title: "Share", description: undefined, image: { url: cover, alt: "غلاف" } });
   const own = effective(defaults({ key: "/blog/roas", type: "article" }), data([row({ key: "/blog/roas", ogImage: IMG, ogImageAlt: "Own" })]));

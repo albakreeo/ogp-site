@@ -1,13 +1,14 @@
 import { headers } from "next/headers";
 import { isAdminAuthorized } from "@/lib/admin-auth";
 import { isDbConfigured } from "@/lib/db";
-import { parseBlogKey } from "@/lib/blog/rules";
-import { allEffective, pageDefaults } from "@/lib/pages/registry";
-import { SCHEMA_TYPES, effective, pageWarnings } from "@/lib/pages/rules";
+import { findPost, parseBlogKey } from "@/lib/blog/rules";
+import { effectivePages, pageDefaults } from "@/lib/pages/registry";
+import { SCHEMA_TYPES, effective, pageWarnings, schemaChoice } from "@/lib/pages/rules";
 import { listVersions, loadSiteData } from "@/lib/pages/store";
 import type { Lang } from "@/lib/pages/types";
 import { SITE_URL } from "@/lib/seo";
 import { LANG_LABEL, TYPE_LABEL, editHref } from "../labels";
+import { editPostHref } from "../../blog/labels";
 import { EditorForm } from "./editor-form";
 import { SchemaCard } from "./schema-card";
 import { uploadOn } from "../../blog/gate";
@@ -38,8 +39,7 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
   const other: Lang = lang === "ar" ? "en" : "ar";
   const [data, versions] = await Promise.all([loadSiteData(), listVersions(key, lang)]);
   const defaults = pageDefaults(lang, key, data.blog);
-  const otherDefaults = pageDefaults(other, key, data.blog);
-  if (!defaults || !otherDefaults) {
+  if (!defaults) {
     return (
       <div className="card narrow">
         <h1>Page not found</h1>
@@ -51,10 +51,12 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
   const e = effective(defaults, data);
   // a blog post's text is edited in the post editor; this screen holds its SEO fields and URL
   const blogKey = parseBlogKey(key);
-  const post = blogKey?.kind === "post" ? data.blog.posts.find((p) => p.slug === blogKey.slug) : undefined;
-  const linked = effective(otherDefaults, data);
-  const warnings = pageWarnings(e, allEffective(data, true).flatMap((p) => [p.ar, p.en]));
-  const stored = data.schemaTypes[key] ?? "auto";
+  const post = blogKey?.kind === "post" ? findPost(data.blog, lang, blogKey.slug) : undefined;
+  // an article is written for one language: it has no translation to switch to
+  const otherDefaults = post ? null : pageDefaults(other, key, data.blog);
+  const linked = otherDefaults && effective(otherDefaults, data);
+  const warnings = pageWarnings(e, effectivePages(data, true));
+  const stored = schemaChoice(data, key, lang) ?? "auto";
   const schemaOptions = SCHEMA_TYPES.filter((t) => t !== "HowTo" || defaults.howTo || stored === "HowTo").map((t) => ({
     value: t,
     label: t === "auto" ? `Automatic (${defaults.schemaType ?? "none"})` : t === "none" ? "None" : t,
@@ -65,25 +67,27 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
       <div className="editor-top">
         <p>
           <a href="/admin/pages">← Pages</a>
-          {post && <> · <a href={`/admin/blog/edit?id=${post.id}`}>Post editor</a></>}
+          {post && <> · <a href={editPostHref(post.id, lang)}>Post editor</a></>}
         </p>
         <div>
           <h1><span dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>{e.breadcrumb}</span></h1>
           <p className="muted">
-            {TYPE_LABEL[e.type]} · {key}
+            {TYPE_LABEL[e.type]} · {post && `${LANG_LABEL[lang]} · `}{key}
           </p>
         </div>
-        <nav aria-label="Language" className="tabs">
-          {(["ar", "en"] as const).map((l) => (
+        <nav aria-label={linked ? "Language" : "Page"} className="tabs">
+          {linked && (["ar", "en"] as const).map((l) => (
             <a key={l} href={editHref(key, l)} lang={l} aria-current={l === lang ? "page" : undefined} className={l === lang ? "tab on" : "tab"}>
               {l === "ar" ? <span dir="rtl">العربية</span> : "English"}
             </a>
           ))}
           <a href={e.url} target="_blank" rel="noopener">View page ↗</a>
         </nav>
-        <p className="muted">
-          Linked translation ({LANG_LABEL[other]}): <a href={editHref(key, other)}>{linked.url}</a>
-        </p>
+        {linked && (
+          <p className="muted">
+            Linked translation ({LANG_LABEL[other]}): <a href={editHref(key, other)}>{linked.url}</a>
+          </p>
+        )}
       </div>
 
       {sp.error && <p className="note bad" role="alert">{sp.error.slice(0, 300)}</p>}
@@ -94,7 +98,7 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
         </p>
       )}
 
-      {key !== "/" && <SchemaCard pageKey={key} current={stored} options={schemaOptions} />}
+      {key !== "/" && <SchemaCard pageKey={key} lang={lang} title={post ? `${LANG_LABEL[lang]} article` : "Page (both languages)"} current={stored} options={schemaOptions} />}
 
       {/* a restore changes `restored`, which starts the form again from what is stored now */}
       <EditorForm

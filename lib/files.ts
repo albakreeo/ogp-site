@@ -160,7 +160,8 @@ export function checkLlms(raw: string): { text: string; errors: string[] } {
 
 /** One language of a blog page as llms.txt lists it: its live address, its title, and whether search engines may index it. */
 export type LlmsLink = { url: string; title: string; indexable: boolean };
-export type LlmsBlogPage = { type: "blog" | "category" | "article"; ar: LlmsLink; en: LlmsLink };
+/** A page in both languages; an article is null in the language it is not written in. */
+export type LlmsBlogPage = { type: "blog" | "category" | "article"; ar: LlmsLink | null; en: LlmsLink | null };
 
 /** A title as Markdown link text: on one line, with brackets and backslashes escaped. */
 const linkText = (s: string) => s.replace(/\s+/g, " ").trim().replace(/[\\[\]]/g, (c) => `\\${c}`);
@@ -172,7 +173,10 @@ const item = (origin: string, l: LlmsLink, after = "") => `- [${linkText(l.title
  * language. Pages that are noindex or canonical to another address are left out. `pages` are the live pages only.
  */
 export function llmsBlogSection(pages: LlmsBlogPage[], origin: string): string {
-  const of = (type: LlmsBlogPage["type"]) => pages.filter((p) => p.type === type);
+  // only what may be listed is left in a pair
+  const listed = (l: LlmsLink | null) => (l?.indexable ? l : null);
+  const of = (type: LlmsBlogPage["type"]) => pages.filter((p) => p.type === type).map((p) => ({ ar: listed(p.ar), en: listed(p.en) }));
+  const articles = (lang: "ar" | "en") => of("article").flatMap((p) => (p[lang] ? [item(origin, p[lang])] : []));
   const lines = [
     "## Blog",
     "",
@@ -180,19 +184,19 @@ export function llmsBlogSection(pages: LlmsBlogPage[], origin: string): string {
     "",
   ];
   for (const p of of("blog")) {
-    if (p.ar.indexable) lines.push(`- [Blog, Arabic](${origin}${p.ar.url})`);
-    if (p.en.indexable) lines.push(`- [Blog, English](${origin}${p.en.url})`);
+    if (p.ar) lines.push(`- [Blog, Arabic](${origin}${p.ar.url})`);
+    if (p.en) lines.push(`- [Blog, English](${origin}${p.en.url})`);
   }
   const cats = of("category").flatMap((p) => {
-    if (p.en.indexable && p.ar.indexable) return [item(origin, p.en, ` ([Arabic: ${linkText(p.ar.title)}](${origin}${p.ar.url}))`)];
-    if (p.en.indexable) return [item(origin, p.en)];
-    return p.ar.indexable ? [item(origin, p.ar, " (Arabic)")] : [];
+    if (p.en && p.ar) return [item(origin, p.en, ` ([Arabic: ${linkText(p.ar.title)}](${origin}${p.ar.url}))`)];
+    if (p.en) return [item(origin, p.en)];
+    return p.ar ? [item(origin, p.ar, " (Arabic)")] : [];
   });
   const block = (heading: string, items: string[]) => (items.length ? ["", `### ${heading}`, "", ...items] : []);
   lines.push(
     ...block("Categories", cats),
-    ...block("Articles in Arabic", of("article").filter((p) => p.ar.indexable).map((p) => item(origin, p.ar))),
-    ...block("Articles in English", of("article").filter((p) => p.en.indexable).map((p) => item(origin, p.en))),
+    ...block("Articles in Arabic", articles("ar")),
+    ...block("Articles in English", articles("en")),
   );
   return `${lines.join("\n")}\n`;
 }

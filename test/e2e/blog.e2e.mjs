@@ -93,17 +93,38 @@ async function openEditor(lang = "ar") {
   await page.goto(`${stack.base}/admin/blog/edit?id=${postId}&lang=${lang}`);
   await page.waitForSelector("form#post");
 }
-async function tab(lang) {
-  await page.locator("form#post").getByRole("tab", { name: lang === "ar" ? "العربية" : "English" }).click();
-}
-async function setBody(lang, d) {
-  await page.$eval(`form#post input[name="body_${lang}"]`, (el, v) => (el.value = v), JSON.stringify(d));
+async function setBody(d) {
+  await page.$eval('form#post input[name="body"]', (el, v) => (el.value = v), JSON.stringify(d));
 }
 async function savePost() {
   await page.locator("form#post").getByRole("button", { name: "Save post", exact: true }).click();
   await page.waitForSelector('form#post [role="status"]:has-text("Saved"), form#post [role="alert"]:not(:empty)');
   return (await page.locator('form#post [role="alert"]').allTextContents()).join(" ").trim();
 }
+/** Fills New post in and creates the draft; the browser ends up in its editor. */
+async function newPost(lang, slug, category = "") {
+  await page.goto(`${stack.base}/admin/blog/new`);
+  await page.selectOption('[name="lang"]', lang);
+  await page.fill('[name="slug"]', slug);
+  if (category) await page.selectOption('[name="category"]', { label: category });
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.waitForURL(new RegExp(`/admin/blog/edit\\?id=\\d+&lang=${lang}$`));
+  await page.waitForSelector("form#post");
+  return Number(new URL(page.url()).searchParams.get("id"));
+}
+const TEXT = {
+  ar: { title: "مقال الاختبار المجدول", lead: "مقدمة مقال الاختبار.", body: doc(h2("القسم الأول"), para("نص القسم الأول."), h2("القسم الثاني"), para("نص القسم الثاني.")) },
+  en: { title: "The scheduled test article", lead: "Lead of the test article.", body: doc(h2("Part one"), para("<script>alert(1)</script>"), { type: "image", attrs: { src: IMG, alt: "Chart of ROAS by month" } }, h2("Part two"), para("Text two.")) },
+};
+async function fillText({ title, lead, body }) {
+  await page.fill('form#post [name="title"]', title);
+  await page.fill('form#post [name="lead"]', lead);
+  await setBody(body);
+}
+/** The article rows of the list on screen: [title, language, state]. */
+const rows = () => page.locator(".tbl tbody tr").evaluateAll((trs) => trs.map((tr) => [tr.querySelector("td a").textContent, ...["Language", "State"].map((l) => tr.querySelector(`[data-label="${l}"]`).textContent)]));
+/** Everything stored for one article, to see that a save of the other one left it alone. */
+const stored = async (lang) => (await stack.sql("select to_jsonb(t) as row from post_translations t where post_id = $1 and lang = $2", [postId, lang])).rows[0].row;
 
 test("after the import the 22 blog URLs are exactly as before, now read from the database", async () => {
   assert.equal(BLOG_PATHS.length, 22);
@@ -119,61 +140,144 @@ test("after the import the 22 blog URLs are exactly as before, now read from the
   assert.equal(await n("select count(*)::int as n from authors"), 0, "imported posts are by the OGP organisation");
 });
 
-test("the blog admin lists the imported posts as published", async () => {
+test("the blog admin lists every article once per language, with a language filter next to the state filter", async () => {
   await page.goto(`${stack.base}/admin/blog`);
   await page.getByRole("heading", { name: "Blog", exact: true }).waitFor();
-  assert.match(await page.locator("a.chip", { hasText: "Published" }).innerText(), /6/);
-  assert.match(await page.locator("a.chip", { hasText: "Drafts" }).innerText(), /0/);
-  await page.getByText("ROAS", { exact: false }).first().waitFor();
+  const chips = async (nav) => Object.fromEntries((await page.getByRole("navigation", { name: nav }).locator("a").allInnerTexts()).map((t) => /^(\w+)\s+(\d+)$/.exec(t).slice(1)));
+  assert.deepEqual(await chips("State"), { All: "12", Published: "12", Scheduled: "0", Drafts: "0" });
+  assert.deepEqual(await chips("Language"), { All: "12", Arabic: "6", English: "6" });
+  assert.equal((await rows()).length, 12);
+
+  await page.getByRole("navigation", { name: "Language" }).getByRole("link", { name: /^Arabic/ }).click();
+  await page.waitForURL("**/admin/blog?lang=ar");
+  assert.ok((await rows()).every((r) => r[1] === "Arabic" && /[\u0600-\u06ff]/.test(r[0])), "Arabic articles by their Arabic titles");
+  assert.equal((await rows()).length, 6);
+  assert.deepEqual(await chips("State"), { All: "6", Published: "6", Scheduled: "0", Drafts: "0" }, "the state counts follow the language");
+  assert.deepEqual(await chips("Language"), { All: "12", Arabic: "6", English: "6" });
+  // the state filter keeps the language, and the other way round
+  await page.getByRole("navigation", { name: "State" }).getByRole("link", { name: /^Published/ }).click();
+  await page.waitForURL("**/admin/blog?state=published&lang=ar");
+  await page.getByRole("navigation", { name: "Language" }).getByRole("link", { name: /^English/ }).click();
+  await page.waitForURL("**/admin/blog?state=published&lang=en");
+  const en = await rows();
+  assert.ok(en.length === 6 && en.every((r) => r[1] === "English" && r[2] === "Published" && !/[\u0600-\u06ff]/.test(r[0])));
+  assert.equal(await page.locator(".tbl tbody tr").first().getByRole("link", { name: /^View/ }).count(), 1, "one address each");
+  await page.goto(`${stack.base}/admin/blog?state=drafts&lang=en`);
+  await page.getByText("No posts here yet").waitFor();
+  assert.ok((await page.getByRole("link", { name: "New post" }).getAttribute("href")).endsWith("?lang=en"), "New post starts with the language on screen");
 });
 
-test("a new post starts as a draft: 404 on the site and listed nowhere", async () => {
+test("a new post asks for its language and is written in that one only: 404 on the site and listed nowhere", async () => {
   await page.goto(`${stack.base}/admin/blog/new`);
   await page.fill('[name="slug"]', "e2e-post");
-  await page.selectOption('[name="category"]', { label: "Paid advertising in Saudi Arabia" });
+  assert.equal(await page.inputValue('[name="lang"]'), "", "no language is assumed");
   await page.getByRole("button", { name: "Create draft" }).click();
-  await page.waitForURL(/\/admin\/blog\/edit\?id=\d+/);
-  postId = Number(new URL(page.url()).searchParams.get("id"));
+  assert.equal(await page.$eval('[name="lang"]', (el) => el.matches(":invalid")), true, "it has to be chosen");
+  assert.equal(new URL(page.url()).pathname, "/admin/blog/new");
+  const prefix = page.locator(".with-prefix span");
+  await page.selectOption('[name="lang"]', "en");
+  assert.equal(await prefix.innerText(), "/en/blog/");
+  await page.selectOption('[name="lang"]', "ar");
+  assert.equal(await prefix.innerText(), "/blog/");
+
+  postId = await newPost("ar", "e2e-post", "Paid advertising in Saudi Arabia");
+  const langs = async () => (await stack.sql("select lang from post_translations where post_id = $1 order by lang", [postId])).rows.map((r) => r.lang);
+  assert.deepEqual(await langs(), ["ar"], "an Arabic article, no empty English one");
+  await page.goto(`${stack.base}/admin/blog/edit?id=${postId}&lang=en`);
+  await page.getByText("Post not found").waitFor();
+
+  await page.goto(`${stack.base}/admin/blog/new?lang=ar`);
+  await page.fill('[name="slug"]', "e2e-post");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.locator('[role="alert"].err').waitFor();
+  assert.equal(await page.getAttribute('[name="slug"]', "aria-invalid"), "true", "the address is taken in Arabic");
+  assert.equal(await newPost("en", "e2e-post"), postId, "and free in English");
+  assert.deepEqual(await langs(), ["ar", "en"]);
   for (const p of ["/blog/e2e-post", "/en/blog/e2e-post"]) assert.equal((await get(p)).status, 404, p);
   assert.ok(!(await html("/blog")).includes("/blog/e2e-post"));
   assert.ok(!(await sitemap()).includes("/blog/e2e-post"));
 });
 
-test("publishing needs both languages, and every image needs alt text", async () => {
-  await openEditor();
-  await tab("ar");
-  await page.fill('form#post [name="title_ar"]', "مقال الاختبار المجدول");
-  await page.fill('form#post [name="lead_ar"]', "مقدمة مقال الاختبار.");
-  await setBody("ar", doc(h2("القسم الأول"), para("نص القسم الأول."), h2("القسم الثاني"), para("نص القسم الثاني.")));
-  await page.selectOption('form#post [name="status"]', "published");
-  await page.fill('form#post [name="publishAt"]', riyadh(-60_000));
-  assert.match(await savePost(), /English/, "the English version is missing");
-
-  await tab("en");
-  await page.fill('form#post [name="title_en"]', "The scheduled test article");
-  await page.fill('form#post [name="lead_en"]', "Lead of the test article.");
-  await setBody("en", doc(h2("Part one"), para("<script>alert(1)</script>"), { type: "image", attrs: { src: IMG } }, h2("Part two"), para("Text two.")));
-  assert.match(await savePost(), /alt text/);
-  assert.equal((await get("/en/blog/e2e-post")).status, 404, "nothing was published");
+test("the editor holds one article: its texts, its settings, its search fields and address, nothing of the other language", async () => {
+  for (const [lang, dir, name, url, other] of [["ar", "rtl", "Arabic", "/blog/e2e-post", "/en/blog/e2e-post"], ["en", "ltr", "English", "/en/blog/e2e-post", "/blog/e2e-post"]]) {
+    await openEditor(lang);
+    await page.waitForSelector("form#post .rich[contenteditable]");
+    for (const field of ["title", "lead", "summary", "coverAlt"]) {
+      const el = page.locator(`form#post [name="${field}"]`);
+      assert.equal(await el.count(), 1, field);
+      assert.deepEqual([await el.getAttribute("dir"), await el.getAttribute("lang")], [dir, lang], field);
+    }
+    assert.equal(await page.locator("form#post .rich").getAttribute("dir"), dir);
+    assert.equal(await page.locator("form#post .rich").count(), 1);
+    assert.equal(await page.locator('[name$="_ar"], [name$="_en"], [role="tab"], main .tabs').count(), 0, "no tabs, no fields per language");
+    assert.equal(await page.locator('form.editor input[name="lang"]').inputValue(), lang);
+    const text = await page.locator("main").innerText();
+    assert.ok(text.includes(`${name} article: ${url}`) && text.includes(`Saves the ${name} article only.`));
+    assert.ok(!new RegExp(`(^|\\s)${other}\\b`).test(text), "the other address is not mentioned");
+  }
 });
 
-test("a scheduled post appears on its page, in the lists and in the sitemap once its time passes", async () => {
-  // the refused saves above stored nothing, so both languages are filled in again
+test("publishing needs the article's own texts only, and every image needs alt text", async () => {
   await openEditor("en");
-  await tab("ar");
-  await page.fill('form#post [name="title_ar"]', "مقال الاختبار المجدول");
-  await page.fill('form#post [name="lead_ar"]', "مقدمة مقال الاختبار.");
-  await setBody("ar", doc(h2("القسم الأول"), para("نص القسم الأول."), h2("القسم الثاني"), para("نص القسم الثاني.")));
-  await tab("en");
-  await page.fill('form#post [name="title_en"]', "The scheduled test article");
-  await page.fill('form#post [name="lead_en"]', "Lead of the test article.");
-  await setBody("en", doc(h2("Part one"), para("<script>alert(1)</script>"), { type: "image", attrs: { src: IMG, alt: "Chart of ROAS by month" } }, h2("Part two"), para("Text two.")));
   await page.selectOption('form#post [name="status"]', "published");
-  await page.fill('form#post [name="publishAt"]', riyadh(15_000));
+  await page.fill('form#post [name="publishAt"]', riyadh(-60_000));
+  assert.match(await savePost(), /title/i, "no title yet");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("name")), "title", "the cursor is on the refused field");
+  await fillText({ ...TEXT.en, body: doc(h2("Part one"), { type: "image", attrs: { src: IMG } }) });
+  assert.match(await savePost(), /alt text/);
+  assert.equal((await get("/en/blog/e2e-post")).status, 404, "nothing was published");
+  assert.equal((await stored("en")).title, "", "nor stored");
+});
+
+test("the browser asks before leaving with changes that are not saved, in the article and in its search fields", async () => {
+  /** What the browser asks when "← Blog" is clicked ("" = it leaves without a word, and the editor is opened again). */
+  const leave = async () => {
+    let asked = "";
+    const on = (d) => ((asked = d.type()), d.dismiss());
+    page.on("dialog", on);
+    await page.getByRole("link", { name: "← Blog" }).click();
+    await page.waitForTimeout(700);
+    page.off("dialog", on);
+    if (!asked) await openEditor("ar");
+    return asked;
+  };
+  await openEditor("ar");
+  assert.equal(await leave(), "", "nothing was changed");
+  await page.fill('form#post [name="lead"]', "مسودة");
+  assert.equal(await leave(), "beforeunload");
+  assert.equal(await page.inputValue('form#post [name="lead"]'), "مسودة", "staying keeps the text");
   assert.equal(await savePost(), "");
-  const due = Date.now() + 15_000;
+  assert.equal(await leave(), "", "saved");
+  const seo = page.locator("form.editor");
+  await seo.locator('[name="focusKeyword"]').fill("اختبار");
+  assert.equal(await leave(), "beforeunload");
+  await seo.getByRole("button", { name: "Save", exact: true }).click();
+  await seo.locator('[role="status"]:has-text("Saved")').waitFor();
+  assert.equal(await leave(), "");
+});
+
+test("each language is published on its own; a scheduled article appears on its page, in the lists and in the sitemap once its time passes", async () => {
+  await openEditor("ar");
+  await fillText(TEXT.ar);
+  await page.selectOption('form#post [name="status"]', "published");
+  const due = Date.now() + 20_000;
+  await page.fill('form#post [name="publishAt"]', riyadh(20_000));
+  assert.equal(await savePost(), "", "the empty English draft is not in the way");
+  const arabic = await stored("ar");
+
+  await openEditor("en");
+  await fillText(TEXT.en);
+  await page.selectOption('form#post [name="status"]', "published");
+  await page.selectOption('form#post [name="category"]', { label: "Paid advertising in Saudi Arabia" });
+  await page.fill('form#post [name="publishAt"]', riyadh(-60_000));
+  assert.equal(await savePost(), "");
+  await until(async () => (await get("/en/blog/e2e-post")).status === 200, "the English article", due - Date.now());
+  assert.deepEqual(await stored("ar"), arabic, "publishing in English leaves the Arabic article as it was");
   assert.equal((await get("/blog/e2e-post")).status, 404, "not before its time");
   assert.ok(!(await html("/blog")).includes("/blog/e2e-post"));
+  await page.goto(`${stack.base}/admin/blog`);
+  const mine = (await rows()).filter((r) => [TEXT.ar.title, TEXT.en.title].includes(r[0]));
+  assert.deepEqual(mine.sort((a, b) => a[1].localeCompare(b[1])), [[TEXT.ar.title, "Arabic", "Scheduled"], [TEXT.en.title, "English", "Published"]]);
   await new Promise((r) => setTimeout(r, Math.max(0, due - Date.now())));
   const ar = await until(async () => {
     const r = await get("/blog/e2e-post");
@@ -207,7 +311,7 @@ test("a scheduled post appears on its page, in the lists and in the sitemap once
 
 test("the table of contents can be switched on", async () => {
   assert.ok(!(await html("/blog/e2e-post")).includes("محتويات المقال"));
-  await openEditor();
+  await openEditor("ar");
   await page.check('form#post [name="toc"]');
   assert.equal(await savePost(), "");
   const h = await until(async () => {
@@ -215,12 +319,17 @@ test("the table of contents can be switched on", async () => {
     return x.includes("محتويات المقال") && x;
   }, "the contents box");
   assert.ok(h.includes('href="#s-1"') && h.includes('id="s-1"') && h.includes('href="#s-2"'));
+  assert.ok(!(await html("/en/blog/e2e-post")).includes('class="toc"'), "the English article has its own switch");
+  await openEditor("en");
+  assert.equal(await page.isChecked('form#post [name="toc"]'), false);
+  await page.check('form#post [name="toc"]');
+  assert.equal(await savePost(), "");
+  await until(async () => (await html("/en/blog/e2e-post")).includes('class="toc"'), "the English contents box");
 });
 
 test("the text editor writes headings, links and lists into the body, refuses unsafe links, and leaves the other language alone", async () => {
   await openEditor("en");
-  await tab("en");
-  const panel = page.locator("#panel-en");
+  const panel = page.locator("form#post");
   const ed = panel.locator(".rich");
   await ed.waitFor();
   assert.ok(await panel.getByRole("button", { name: UPLOAD_OFF }).isDisabled(), "no picture upload without a Blob store");
@@ -285,8 +394,7 @@ const TABLES = {
 test("a table typed in the editor (rows, columns, header row) reaches the article in Arabic and English", async () => {
   for (const lang of ["ar", "en"]) {
     await openEditor(lang);
-    await tab(lang);
-    const panel = page.locator(`#panel-${lang}`);
+    const panel = page.locator("form#post");
     const ed = panel.locator(".rich");
     await ed.click();
     await page.keyboard.press("Control+End");
@@ -363,13 +471,12 @@ test("a table typed in the editor (rows, columns, header row) reaches the articl
 
 test("key takeaways show in a box above the contents, and not at all when empty; the CTA box comes after the article, before the related service", async () => {
   assert.ok(!(await html("/blog/e2e-post")).includes('class="takeaways"'), "no box before there are takeaways");
-  await openEditor("ar");
-  await tab("ar");
-  await page.fill('form#post [name="summary_ar"]', "النقطة الأولى للاختبار\nالنقطة الثانية للاختبار");
-  await tab("en");
-  await page.fill('form#post [name="summary_en"]', "First test takeaway\n\n• Second test takeaway");
-  await page.selectOption('form#post [name="relatedService"]', "seo");
-  assert.equal(await savePost(), "");
+  for (const [lang, points] of [["ar", "النقطة الأولى للاختبار\nالنقطة الثانية للاختبار"], ["en", "First test takeaway\n\n• Second test takeaway"]]) {
+    await openEditor(lang);
+    await page.fill('form#post [name="summary"]', points);
+    await page.selectOption('form#post [name="relatedService"]', "seo");
+    assert.equal(await savePost(), "");
+  }
 
   const ar = await until(async () => {
     const x = await html("/blog/e2e-post");
@@ -410,8 +517,7 @@ test("key takeaways show in a box above the contents, and not at all when empty;
   assert.ok(ar.includes("هل تريد تطبيق هذا على نشاطك؟") && ar.includes('href="/services/seo"'));
 
   await openEditor("en");
-  await tab("en");
-  await page.fill('form#post [name="summary_en"]', "  \n ");
+  await page.fill('form#post [name="summary"]', "  \n ");
   assert.equal(await savePost(), "");
   await until(async () => !(await html("/en/blog/e2e-post")).includes('class="takeaways"'), "the English box to go");
   assert.ok((await html("/blog/e2e-post")).includes('class="takeaways"'), "the Arabic box stays");
@@ -427,7 +533,9 @@ test("the updated date: shown on the article, in BlogPosting dateModified and as
   await page.fill('form#post [name="updatedOn"]', riyadhDay(-12));
   assert.match(await savePost(), /before the publish date/);
   await page.fill('form#post [name="updatedOn"]', updated);
+  const english = await stored("en");
   assert.equal(await savePost(), "");
+  assert.deepEqual(await stored("en"), english, "the English article keeps its own dates");
 
   const h = await until(async () => {
     const x = await html("/blog/e2e-post");
@@ -454,17 +562,20 @@ test("the updated date: shown on the article, in BlogPosting dateModified and as
   assert.equal(jsonLd(again).find((x) => x["@type"] === "BlogPosting").dateModified, today);
   await openEditor("ar");
   assert.equal(await page.inputValue('form#post [name="updatedOn"]'), "");
-  await page.getByText(`the date of the last text change in each language (now ${today})`, { exact: false }).waitFor();
+  await page.getByText(`the date of the last text change (now ${today})`, { exact: false }).waitFor();
 });
 
 test("the date follows real text changes only: a save that changes nothing keeps it; an English edit moves the English date alone", async () => {
+  await openEditor("en");
+  await page.fill('form#post [name="publishAt"]', `${riyadhDay(-10)}T09:00:00`);
+  assert.equal(await savePost(), "");
   // the texts were last changed five days ago (the editor cannot write a past time)
   await stack.sql("update post_translations set content_updated_at = now() - interval '5 days' where post_id = $1", [postId]);
   const old = riyadhDay(-5);
   const today = riyadhDay(0);
   const shows = async (p, day) => (await html(p)).includes(`<time dateTime="${day}">`);
   const dates = async () => (await stack.sql("select lang, content_updated_at::text as at from post_translations where post_id = $1 order by lang", [postId])).rows;
-  const version = async () => (await stack.sql("select updated_at::text as v from posts where id = $1", [postId])).rows[0].v;
+  const version = async () => (await stored("ar")).saved_at;
   await until(async () => (await shows("/blog/e2e-post", old)) && (await shows("/en/blog/e2e-post", old)), "the older date on both articles");
 
   const before = await dates();
@@ -476,8 +587,7 @@ test("the date follows real text changes only: a save that changes nothing keeps
   await page.getByText(`(now ${old})`, { exact: false }).waitFor();
 
   await openEditor("en");
-  await tab("en");
-  await page.fill('form#post [name="lead_en"]', "Lead of the test article, edited.");
+  await page.fill('form#post [name="lead"]', "Lead of the test article, edited.");
   assert.equal(await savePost(), "");
   const after = await dates();
   assert.equal(after.find((r) => r.lang === "ar").at, before.find((r) => r.lang === "ar").at, "the Arabic date stays");
@@ -493,7 +603,7 @@ test("the date follows real text changes only: a save that changes nothing keeps
   await until(async () => (await lastmodOf("/en/blog/e2e-post")).startsWith(today), "the English sitemap date");
   assert.ok((await lastmodOf("/blog/e2e-post")).startsWith(old), "the Arabic sitemap date stays");
   await openEditor("en");
-  await page.getByText(`(now ${old} Arabic, ${today} English)`, { exact: false }).waitFor();
+  await page.getByText(`(now ${today})`, { exact: false }).waitFor();
 });
 
 test("questions added in the post's SEO panel show on the article and as matching FAQPage schema, which goes with them", async () => {
@@ -572,7 +682,9 @@ test("an author gets a page in both languages, the post a byline and a Person au
   const person = jsonLd(a).map((x) => (x["@type"] === "Person" ? x : x.mainEntity)).find((x) => x?.["@type"] === "Person");
   assert.equal(person.name, "كاتب الاختبار");
   assert.equal(person.jobTitle, "مختص تسويق بالأداء");
-  assert.ok((await html("/en/authors/e2e-writer")).includes("Test Writer"));
+  const enPage = await html("/en/authors/e2e-writer");
+  assert.ok(enPage.includes("Test Writer"));
+  assert.ok(!enPage.includes("/blog/e2e-post"), "the English article has no author yet: its page does not list it");
 
   const post = await until(async () => {
     const x = await html("/blog/e2e-post");
@@ -684,17 +796,114 @@ test("a new category gets its page and a place in the category strip", async () 
   assert.equal(l.cats.split("\n").filter((x) => x.startsWith("- [")).length, 5, "the four categories of the import and the new one");
 });
 
-test("back to draft: the post leaves the site", async () => {
-  await openEditor();
+test("a save conflict stays in its language", async () => {
+  const other = await ctx.newPage();
+  try {
+    await openEditor("ar"); // opened before the saves below
+    await other.goto(`${stack.base}/admin/blog/edit?id=${postId}&lang=en`);
+    const saveOther = async () => {
+      await other.locator("form#post").getByRole("button", { name: "Save post", exact: true }).click();
+      await other.waitForSelector('form#post [role="status"]:has-text("Saved")');
+    };
+    await other.waitForSelector("form#post");
+    await saveOther();
+    assert.equal(await savePost(), "", "an English save in between is no conflict for the Arabic article");
+    await other.goto(`${stack.base}/admin/blog/edit?id=${postId}&lang=ar`);
+    await other.waitForSelector("form#post");
+    await saveOther();
+    const [ar, en] = [await stored("ar"), await stored("en")];
+    await page.fill('form#post [name="title"]', "عنوان من نافذة قديمة");
+    assert.match(await savePost(), /Save anyway/, "someone saved this article in between");
+    assert.deepEqual([await stored("ar"), await stored("en")], [ar, en], "nothing was changed in either language");
+    assert.equal(await page.locator("form#post").getByRole("link", { name: "Reload" }).getAttribute("href"), `/admin/blog/edit?id=${postId}&lang=ar`);
+  } finally {
+    await other.close();
+  }
+});
+
+test("an article in one language only: the other language's address is the ordinary 404 and lists it nowhere", async () => {
+  const id = await newPost("en", "e2e-solo", "Test category");
+  await fillText({ title: "English only article", lead: "Only in English.", body: doc(para("Text.")) });
+  await page.selectOption('form#post [name="author"]', { label: "Test Writer" });
+  await page.selectOption('form#post [name="status"]', "published");
+  await page.fill('form#post [name="publishAt"]', riyadh(-60_000));
+  const related = await page.locator('form#post [name="relatedPosts"]').first().locator("option").allTextContents();
+  assert.ok(related.includes("The scheduled test article") && !related.some((x) => /[\u0600-\u06ff]/.test(x)), "related posts offer the English articles only");
+  assert.equal(await savePost(), "");
+  const en = await until(async () => {
+    const r = await get("/en/blog/e2e-solo");
+    return r.status === 200 && (await r.text());
+  }, "the English article");
+  assert.match(en, /<a[^>]*class="btn o lang"[^>]*href="\/blog"/, "the language switch goes to the Arabic blog");
+  assert.deepEqual(readPage(en).hreflang, {});
+  const gone = await get("/blog/e2e-solo");
+  assert.equal(gone.status, 404);
+  assert.equal(visibleText(await gone.text()), visibleText(await html("/blog/no-such-article")), "the ordinary not found page");
+  await until(async () => (await html("/en/blog")).includes('href="/en/blog/e2e-solo"'), "the English blog");
+  await until(async () => (await html("/en/authors/e2e-writer")).includes('href="/en/blog/e2e-solo"'), "the English author page");
+  await until(async () => (await html("/en/blog/category/e2e-cat")).includes('href="/en/blog/e2e-solo"'), "the English category page");
+  for (const p of ["/blog", "/authors/e2e-writer", "/blog/category/e2e-cat", "/"]) assert.ok(!(await html(p)).includes("e2e-solo"), p);
+  const listed = (await sitemap()).filter((p) => p.includes("e2e-solo"));
+  assert.deepEqual(listed, ["/en/blog/e2e-solo"]);
+  const l = await until(async () => {
+    const x = await llms();
+    return x.en.includes("/en/blog/e2e-solo") && x;
+  }, "llms.txt");
+  assert.ok(!l.ar.includes("e2e-solo"));
+
+  // the Pages screens know it in English only
+  await page.goto(`${stack.base}/admin/pages?q=e2e-solo`);
+  assert.deepEqual(await page.locator('.tbl tbody [data-label="Language"]').allTextContents(), ["English"]);
+  await page.goto(`${stack.base}/admin/pages/edit?key=/blog/e2e-solo&lang=en`);
+  assert.equal(await page.getByRole("link", { name: "Post editor" }).getAttribute("href"), `/admin/blog/edit?id=${id}&lang=en`);
+  assert.equal(await page.getByText("Linked translation").count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Page (both languages)" }).count(), 0);
+  await page.getByRole("heading", { name: "English article" }).waitFor();
+  await page.goto(`${stack.base}/admin/pages/edit?key=/blog/e2e-solo&lang=ar`);
+  await page.getByText("Page not found").waitFor();
+});
+
+test("the blog admin has no sideways scroll on a phone", async () => {
+  const phone = await ctx.newPage();
+  try {
+    for (const width of [320, 390]) {
+      await phone.setViewportSize({ width, height: 800 });
+      for (const p of ["/admin/blog", "/admin/blog?lang=ar", "/admin/blog?lang=en", "/admin/blog/new", `/admin/blog/edit?id=${postId}&lang=ar`, `/admin/blog/edit?id=${postId}&lang=en`]) {
+        await phone.goto(stack.base + p);
+        if (p.includes("/edit")) await phone.waitForSelector("form#post .rich[contenteditable]");
+        assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `${p} at ${width}`);
+      }
+    }
+  } finally {
+    await phone.close();
+  }
+});
+
+test("back to draft: the article leaves the site in its language only", async () => {
+  await openEditor("ar");
+  await page.selectOption('form#post [name="status"]', "draft");
+  const english = await stored("en");
+  assert.equal(await savePost(), "");
+  await until(async () => (await get("/blog/e2e-renamed")).status === 404, "the Arabic page to go");
+  await until(async () => !(await html("/blog")).includes("e2e-renamed"), "the article to leave /blog");
+  await until(async () => !(await sitemap()).includes("/blog/e2e-renamed"), "the article to leave sitemap.xml");
+  assert.deepEqual(await stored("en"), english);
+  assert.equal((await get("/en/blog/e2e-post")).status, 200, "the English article stays");
+  assert.ok((await html("/en/blog")).includes('href="/en/blog/e2e-post"') && (await sitemap()).includes("/en/blog/e2e-post"));
+  const half = await until(async () => {
+    const x = await llms();
+    return !x.ar.includes("e2e-") && x;
+  }, "the article to leave llms.txt");
+  assert.ok(half.en.includes("/en/blog/e2e-post"));
+
+  await openEditor("en");
   await page.selectOption('form#post [name="status"]', "draft");
   assert.equal(await savePost(), "");
-  await until(async () => (await get("/blog/e2e-renamed")).status === 404, "the post page to go");
-  await until(async () => !(await html("/blog")).includes("e2e-renamed"), "the post to leave /blog");
-  await until(async () => !(await sitemap()).some((p) => /e2e-(post|renamed)/.test(p)), "the post to leave sitemap.xml");
+  await until(async () => (await get("/en/blog/e2e-post")).status === 404, "the English page to go");
   const l = await until(async () => {
     const x = await llms();
     return !/e2e-(post|renamed)/.test(x.text) && x;
-  }, "the post to leave llms.txt");
+  }, "both to leave llms.txt");
   assert.equal(l.ar.split("\n").filter((x) => x.startsWith("- [")).length, 6, "the six imported articles stay");
   assert.equal((await get("/authors/e2e-writer")).status, 200, "the author page stays");
 });
@@ -710,7 +919,7 @@ test("with a Blob store connected, pictures need alt text before they upload, an
     await p2.waitForSelector("form#post .rich");
     assert.equal(await p2.getByText(UPLOAD_OFF).count(), 0, "upload is on");
     await p2.getByLabel("Cover: choose a file").waitFor();
-    const panel = p2.locator("#panel-ar");
+    const panel = p2.locator("form#post");
     // not in a list: the editor says where a picture can go
     await panel.locator(".rich li").first().click();
     await panel.getByRole("button", { name: "Insert an image" }).click();
