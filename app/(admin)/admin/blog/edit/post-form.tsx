@@ -36,7 +36,7 @@ export type PostFormValues = {
 
 /** The post editor: one article in one language, its texts and its own settings. */
 export function PostForm({
-  initial,
+  initial: fromServer,
   categories,
   authors,
   services,
@@ -64,6 +64,9 @@ export function PostForm({
   today: string;
 }) {
   const [state, run, pending] = useActionState<PostState, FormData>(savePostAction, { status: "idle" });
+  // Held in state: a page refresh (a save of the SEO panel) must not swap the fields, or the version they are saved
+  // over, under the editor's hands. The version moves only with this form's own save; Reload replaces both.
+  const [initial] = useState(fromServer);
   const { lang } = initial;
   const dir = lang === "ar" ? "rtl" : "ltr";
   // The state the editor last submitted over: its message is hidden until the new answer arrives.

@@ -270,6 +270,23 @@ test("two editors saving the same page get a conflict warning", async () => {
   await other.close();
 });
 
+test("a page refresh under an open editor does not let it overwrite what someone else saved", async () => {
+  const other = await ctx.newPage();
+  await edit("/process", "ar");
+  await edit("/process", "ar", other);
+  await other.fill('[name="metaTitle"]', "منهجية العمل: الثالث | OGP");
+  assert.equal(await save(other), "");
+  const mine = await page.inputValue('[name="metaTitle"]');
+  // saving the schema type refreshes this page with what is stored now
+  await page.getByRole("button", { name: "Save schema type" }).click();
+  await page.locator('[role="status"]:has-text("Saved.")').waitFor();
+  assert.equal(await page.inputValue('[name="metaTitle"]'), mine, "the fields stay as they were loaded");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator(ALERT).filter({ hasText: /Someone saved/ }).waitFor();
+  assert.equal(readPage(await html("/process")).title, "منهجية العمل: الثالث | OGP");
+  await other.close();
+});
+
 test("restoring the first version brings back the default title and URL", async () => {
   await edit("/services/seo", "ar");
   const restore = page.getByRole("button", { name: "Restore" });

@@ -821,6 +821,51 @@ test("a save conflict stays in its language", async () => {
   }
 });
 
+/** Saves the SEO panel of the post editor on `p`; returns the text of its alert, "" when it saved. */
+async function saveSeo(p, keyword) {
+  const seo = p.locator("form.editor");
+  await seo.locator('[name="focusKeyword"]').fill(keyword);
+  await seo.getByRole("button", { name: "Save", exact: true }).click();
+  await seo.locator('[role="status"]:has-text("Saved"), [role="alert"]:not(:empty)').first().waitFor();
+  return (await seo.locator('[role="alert"]').allTextContents()).join(" ").trim();
+}
+
+test("a save of the SEO panel does not let the article form overwrite what someone else saved", async () => {
+  const other = await ctx.newPage();
+  try {
+    await openEditor("ar");
+    await other.goto(page.url());
+    await other.fill('form#post [name="lead"]', "نص المحرر الثاني");
+    await other.locator("form#post").getByRole("button", { name: "Save post", exact: true }).click();
+    await other.locator('form#post [role="status"]:has-text("Saved")').waitFor();
+    const theirs = await stored("ar");
+    const mine = await page.inputValue('form#post [name="lead"]');
+    // the SEO save refreshes this page with what is stored now
+    assert.equal(await saveSeo(page, "تعارض"), "");
+    assert.equal(await page.inputValue('form#post [name="lead"]'), mine, "the fields stay as they were loaded");
+    await page.fill('form#post [name="title"]', "عنوان المحرر الأول");
+    assert.match(await savePost(), /Save anyway/, "someone saved this article in between");
+    assert.deepEqual(await stored("ar"), theirs, "their text stays");
+  } finally {
+    await other.close();
+  }
+});
+
+test("a save of the article does not let the SEO panel overwrite what someone else saved", async () => {
+  const other = await ctx.newPage();
+  try {
+    await openEditor("ar");
+    await other.goto(page.url());
+    assert.equal(await saveSeo(other, "المحرر الثاني"), "");
+    assert.equal(await savePost(), "");
+    assert.match(await saveSeo(page, "المحرر الأول"), /Save anyway/, "someone saved these fields in between");
+    const { rows } = await stack.sql("select 1 from page_translations where to_jsonb(page_translations)::text like '%المحرر الثاني%'");
+    assert.equal(rows.length, 1, "their keyword stays");
+  } finally {
+    await other.close();
+  }
+});
+
 test("an article in one language only: the other language's address is the ordinary 404 and lists it nowhere", async () => {
   const id = await newPost("en", "e2e-solo", "Test category");
   await fillText({ title: "English only article", lead: "Only in English.", body: doc(para("Text.")) });
