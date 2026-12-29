@@ -53,6 +53,7 @@ Rich Results Test (https://search.google.com/test/rich-results) after a deploy t
 `/blog/track-whatsapp-and-call-conversions`.
 `test/e2e/leads.e2e.mjs` (fetch only, no browser) checks the optional email field (stored, listed, searched, exported) and
 the visit counter on the same stack: `node --test test/e2e/leads.e2e.mjs`.
+`test/e2e/leads-edit.e2e.mjs` (browser, same variables as above) saves a lead's status, tags and note in `/admin/leads`.
 
 ## Deploy (Vercel)
 Import this repository in Vercel (Add New → Project). No settings needed — Next.js is detected automatically.

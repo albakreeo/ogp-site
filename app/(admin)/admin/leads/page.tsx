@@ -8,7 +8,8 @@ import {
   type LeadStatus,
   type LeadWithChannel,
 } from "@/lib/leads-store";
-import { deleteLeadAction, updateLeadAction } from "./actions";
+import { deleteLeadAction } from "./actions";
+import { LeadEditForm } from "./edit-form";
 
 export const dynamic = "force-dynamic";
 
@@ -224,28 +225,11 @@ export default async function LeadsPage({
                   <Tracking lead={lead} />
                 </div>
 
-                <form action={updateLeadAction} className="lead-edit">
-                  <input type="hidden" name="id" value={lead.id} />
-                  <label>
-                    <span>Status</span>
-                    <select name="status" defaultValue={lead.status}>
-                      {LEAD_STATUSES.map((s) => (
-                        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Tags (comma separated)</span>
-                    <input name="tags" defaultValue={lead.tags.join(", ")} maxLength={200} placeholder="vip, call-back, spam…" />
-                  </label>
-                  <label>
-                    <span>Note</span>
-                    <textarea name="note" rows={2} maxLength={1000} defaultValue={lead.note ?? ""} />
-                  </label>
-                  <div className="row">
-                    <button type="submit">Save</button>
-                  </div>
-                </form>
+                <LeadEditForm
+                  id={lead.id}
+                  statuses={LEAD_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
+                  initial={{ status: lead.status, tags: lead.tags.join(", "), note: lead.note ?? "" }}
+                />
               </div>
               <form action={deleteLeadAction} className="del">
                 <input type="hidden" name="id" value={lead.id} />
