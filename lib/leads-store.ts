@@ -108,14 +108,15 @@ export async function leadSummary(): Promise<{
   };
 }
 
-export async function updateLead(id: string, status: LeadStatus, note: string, tags: string[]): Promise<void> {
+export async function updateLead(id: string, status: LeadStatus, note: string, tags: string[]): Promise<boolean> {
   const pool = await db();
-  await pool.query("update leads set status = $2, note = $3, tags = $4 where id = $1", [
+  const { rowCount } = await pool.query("update leads set status = $2, note = $3, tags = $4 where id = $1", [
     id,
     status,
     note.trim() || null,
     tags,
   ]);
+  return !!rowCount; // false: there is no such lead any more
 }
 
 export async function deleteLead(id: string): Promise<void> {

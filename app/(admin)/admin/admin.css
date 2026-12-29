@@ -54,7 +54,8 @@ body:has(.adm) { margin:0; }
 .kv dd { margin:0; word-break:break-all; }
 .lead-edit { display:grid; gap:10px; }
 .lead-edit label span { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
-.lead-edit .row { display:flex; justify-content:flex-end; align-items:flex-start; }
+.lead-edit .row { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
+.lead-edit .row button { flex:none; }
 .del { position:absolute; left:18px; bottom:16px; }
 .del .link-danger { background:none; color:#f87171; padding:0; font-weight:500; font-size:13px; }
 .del .link-danger:hover { background:none; text-decoration:underline; }
