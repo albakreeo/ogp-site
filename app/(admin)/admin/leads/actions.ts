@@ -7,7 +7,12 @@ import { LEAD_STATUSES, deleteLead, updateLead, type LeadStatus } from "@/lib/le
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
-export async function updateLeadAction(formData: FormData): Promise<void> {
+/** The fields of the edit form, as text. */
+export type LeadEdit = { status: string; tags: string; note: string };
+export type SaveLeadResult = { ok: true; values: LeadEdit } | { ok: false; error: string };
+
+/** Returns what was stored, so the card shows it; errors are returned because a thrown message is hidden in production. */
+export async function updateLeadAction(formData: FormData): Promise<SaveLeadResult> {
   assertAdmin((await headers()).get("authorization"));
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
@@ -18,12 +23,19 @@ export async function updateLeadAction(formData: FormData): Promise<void> {
     .filter(Boolean)
     .slice(0, 10);
 
-  if (!UUID.test(id)) throw new Error("Invalid lead id.");
-  if (!LEAD_STATUSES.includes(status as LeadStatus)) throw new Error("Invalid status.");
-  if (note.length > 1000) throw new Error("Note is too long (max 1000 characters).");
+  if (!UUID.test(id)) return { ok: false, error: "Invalid lead id." };
+  if (!LEAD_STATUSES.includes(status as LeadStatus)) return { ok: false, error: "Invalid status." };
+  if (note.length > 1000) return { ok: false, error: "Note is too long (max 1000 characters)." };
 
-  await updateLead(id, status as LeadStatus, note, [...new Set(tags)]);
+  const unique = [...new Set(tags)];
+  try {
+    await updateLead(id, status as LeadStatus, note, unique);
+  } catch (err) {
+    console.error("Could not save the lead", err);
+    return { ok: false, error: "Could not save. Try again." };
+  }
   revalidatePath("/admin/leads");
+  return { ok: true, values: { status, tags: unique.join(", "), note: note.trim() } };
 }
 
 export async function deleteLeadAction(formData: FormData): Promise<void> {
