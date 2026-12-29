@@ -1,7 +1,28 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { updateLeadAction, type LeadEdit, type SaveLeadResult } from "./actions";
+
+const KEYS = ["status", "tags", "note"] as const;
+
+type Form = {
+  values: LeadEdit;
+  /** the last values that came from the server */
+  server: LeadEdit;
+  /** fields changed here and not saved yet */
+  edited: Partial<Record<keyof LeadEdit, boolean>>;
+};
+
+/** Newer server values (another save on the page reloads them) go into every field that was not edited here. */
+function withServer(form: Form, server: LeadEdit): Form {
+  const values = { ...form.values };
+  const edited = { ...form.edited };
+  for (const k of KEYS) {
+    if (!edited[k]) values[k] = server[k];
+    else if (values[k] === server[k]) edited[k] = false;
+  }
+  return { values, server, edited };
+}
 
 /** Status, tags and note of one lead. */
 export function LeadEditForm({
@@ -13,12 +34,22 @@ export function LeadEditForm({
   statuses: { value: string; label: string }[];
   initial: LeadEdit;
 }) {
-  const [values, setValues] = useState(initial);
+  const [form, setForm] = useState<Form>({ values: initial, server: initial, edited: {} });
   const [result, setResult] = useState<SaveLeadResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const sending = useRef<LeadEdit | null>(null);
+  if (KEYS.some((k) => form.server[k] !== initial[k])) setForm(withServer(form, initial));
+  const { values } = form;
+  const unsaved = KEYS.some((k) => form.edited[k]);
 
   function change(key: keyof LeadEdit, value: string) {
-    setValues((v) => ({ ...v, [key]: value }));
+    // while a request runs, a field counts as edited when it differs from what was sent
+    const sent = sending.current;
+    setForm((now) => ({
+      ...now,
+      values: { ...now.values, [key]: value },
+      edited: { ...now.edited, [key]: value !== (sent ?? now.server)[key] },
+    }));
     setResult(null);
   }
 
@@ -27,6 +58,7 @@ export function LeadEditForm({
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
     const sent = values;
+    sending.current = sent;
     setResult(null);
     startTransition(async () => {
       let next: SaveLeadResult;
@@ -35,14 +67,19 @@ export function LeadEditForm({
       } catch {
         next = { ok: false, error: "Could not save. Check the connection and try again." };
       }
+      sending.current = null;
       if (next.ok) {
         const stored = next.values;
         // show what the server stored, except in a field changed again while the request ran
-        setValues((now) => ({
-          status: now.status === sent.status ? stored.status : now.status,
-          tags: now.tags === sent.tags ? stored.tags : now.tags,
-          note: now.note === sent.note ? stored.note : now.note,
-        }));
+        setForm((now) => {
+          const saved = { values: { ...now.values }, server: now.server, edited: { ...now.edited } };
+          for (const k of KEYS) {
+            if (now.values[k] !== sent[k]) continue;
+            saved.values[k] = stored[k];
+            saved.edited[k] = false;
+          }
+          return saved;
+        });
       }
       setResult(next);
     });
@@ -75,7 +112,8 @@ export function LeadEditForm({
         <textarea name="note" rows={2} maxLength={1000} value={values.note} onChange={(e) => change("note", e.target.value)} />
       </label>
       <div className="row">
-        {!pending && result && (result.ok ? <span role="status" className="ok">Saved</span> : <span role="alert" className="err">{result.error}</span>)}
+        {!pending && result && !result.ok && <span role="alert" className="err">{result.error}</span>}
+        {!pending && result?.ok && !unsaved && <span role="status" className="ok">Saved</span>}
         <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       </div>
     </form>

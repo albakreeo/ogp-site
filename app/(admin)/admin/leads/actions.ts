@@ -28,12 +28,15 @@ export async function updateLeadAction(formData: FormData): Promise<SaveLeadResu
   if (note.length > 1000) return { ok: false, error: "Note is too long (max 1000 characters)." };
 
   const unique = [...new Set(tags)];
+  let found: boolean;
   try {
-    await updateLead(id, status as LeadStatus, note, unique);
+    found = await updateLead(id, status as LeadStatus, note, unique);
   } catch (err) {
     console.error("Could not save the lead", err);
     return { ok: false, error: "Could not save. Try again." };
   }
+  // no revalidation here: it would remove the card together with the message and what was typed
+  if (!found) return { ok: false, error: "This lead was deleted." };
   revalidatePath("/admin/leads");
   return { ok: true, values: { status, tags: unique.join(", "), note: note.trim() } };
 }
